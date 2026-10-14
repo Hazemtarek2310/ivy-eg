@@ -11,13 +11,47 @@ const LATEST_COUNT = 4
 // Swap for the campaign photo (landscape, 2400px wide) when it is ready
 const HERO_IMAGE = '/IMGs/size-guide-3d.jpg'
 
-// Six recent Instagram photos (portrait, 3:4). Drop the files in public/IMGs/instagram/ and
-// keep these names; a missing file simply leaves an empty tile.
-const INSTAGRAM_POSTS = [1, 2, 3, 4, 5, 6].map(n => `/IMGs/instagram/${n}.jpg`)
+const INSTAGRAM_URL = 'https://www.instagram.com/ivywear.eg'
+const INSTAGRAM_COUNT = 6
+
+// Used until a feed is connected (VITE_INSTAGRAM_FEED_URL): photos in public/IMGs/instagram/1..6.jpg
+const LOCAL_POSTS = Array.from({ length: INSTAGRAM_COUNT }, (_, i) => ({
+  id: `local-${i + 1}`,
+  src: `/IMGs/instagram/${i + 1}.jpg`,
+  href: INSTAGRAM_URL
+}))
+
+// Accepts a Behold feed ({ posts: [...] }) or the Instagram Graph API shape ({ data: [...] })
+const parseFeed = (json) => {
+  const items = Array.isArray(json?.posts) ? json.posts : Array.isArray(json?.data) ? json.data : []
+  return items
+    .map(item => {
+      const isVideo = (item.mediaType || item.media_type) === 'VIDEO'
+      const src = isVideo
+        ? item.thumbnailUrl || item.thumbnail_url
+        : item.sizes?.medium?.mediaUrl || item.mediaUrl || item.media_url
+      return { id: item.id || src, src, href: item.permalink || INSTAGRAM_URL }
+    })
+    .filter(post => post.src)
+    .slice(0, INSTAGRAM_COUNT)
+}
 
 function Home() {
   const [latest, setLatest] = useState([])
   const [loadingProducts, setLoadingProducts] = useState(true)
+  const [posts, setPosts] = useState(LOCAL_POSTS)
+
+  useEffect(() => {
+    const feedUrl = import.meta.env.VITE_INSTAGRAM_FEED_URL
+    if (!feedUrl) return
+    fetch(feedUrl)
+      .then(res => (res.ok ? res.json() : Promise.reject(new Error(res.status))))
+      .then(json => {
+        const parsed = parseFeed(json)
+        if (parsed.length) setPosts(parsed)
+      })
+      .catch(() => {})
+  }, [])
 
   useEffect(() => {
     publicProductsAPI.getAll()
@@ -85,10 +119,10 @@ function Home() {
 
       <section className="hm-insta" aria-label="IVY on Instagram">
         <ul className="hm-insta-grid">
-          {INSTAGRAM_POSTS.map((src, i) => (
-            <li key={src}>
+          {posts.map(({ id, src, href }, i) => (
+            <li key={id}>
               <a
-                href="https://www.instagram.com/ivywear.eg"
+                href={href}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="hm-insta-tile"
