@@ -78,6 +78,9 @@
   --container: 1240px;
   --gutter: clamp(1rem, 4vw, 2.5rem);
   --header-offset: 120px;
+  --page-top: calc(var(--header-offset) + var(--space-10));
+  --page-bottom: var(--space-24);
+  --page-head-gap: var(--space-10);
 
   /* Legacy names kept for existing components */
   --white: var(--color-bg);
@@ -240,6 +243,87 @@ img.is-fallback {
   textarea {
     font-size: 16px !important;
   }
+}
+
+/* ---------- Page frame ----------
+   Every page: same top offset under the fixed header, same bottom space,
+   same content width and side gutter, left-aligned page header. */
+
+@media (max-width: 768px) {
+  :root {
+    --header-offset: 84px;
+    --page-top: calc(var(--header-offset) + var(--space-6));
+    --page-bottom: var(--space-16);
+    --page-head-gap: var(--space-8);
+  }
+}
+
+.app .shop,
+.app .pdp,
+.app .cart-page,
+.app .checkout-page,
+.app .contact-page,
+.app .track-orders-page,
+.app .sgp,
+.app .pol {
+  padding-top: var(--page-top);
+  padding-bottom: var(--page-bottom);
+  min-height: 0;
+}
+
+.app .pdp {
+  padding-top: calc(var(--page-top) - var(--space-4));
+}
+
+.app .sgp,
+.app .pol {
+  max-width: var(--container);
+}
+
+.app .pol > * {
+  max-width: 56rem;
+}
+
+.app .cart-page-container,
+.app .checkout-container,
+.app .contact-main,
+.app .track-orders-container,
+.app .contact-hero {
+  width: 100%;
+  max-width: var(--container);
+  margin-inline: auto;
+  padding: 0 var(--gutter);
+}
+
+.app .track-orders-page {
+  padding-inline: 0;
+}
+
+.app .checkout-header,
+.app .track-orders-header,
+.app .contact-hero {
+  text-align: left;
+  margin-bottom: var(--page-head-gap);
+}
+
+.app .contact-hero {
+  background: none;
+  border-bottom: 0;
+}
+
+.app .cart-page-header {
+  margin-bottom: var(--page-head-gap);
+}
+
+.app .checkout-title,
+.app .track-orders-header h1,
+.app .contact-hero-title,
+.app .cart-page-title {
+  margin-bottom: var(--space-3);
+}
+
+.app .cart-page-title {
+  margin-bottom: 0;
 }
 
 /* ---------- Layout ---------- */
