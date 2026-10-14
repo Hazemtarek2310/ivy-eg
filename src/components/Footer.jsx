@@ -131,7 +131,6 @@ function Footer() {
         </nav>
       </div>
 
-      <span className="footer-wordmark" aria-hidden="true">ivy</span>
       <img src="/IMGs/IVY-03.png" alt="" className="footer-mark" aria-hidden="true" />
       <p className="footer-legal">IVY &reg; Your everyday wingman</p>
     </footer>

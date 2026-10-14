@@ -163,8 +163,7 @@
   margin-bottom: var(--space-8);
 }
 
-.hm-section-head .eyebrow,
-.hm-contact .eyebrow {
+.hm-section-head .eyebrow {
   margin-bottom: var(--space-2);
 }
 
@@ -228,87 +227,9 @@
   text-underline-offset: 3px;
 }
 
-/* ---------- Contact ---------- */
-
-.hm-contact {
-  border-top: 1px solid var(--color-border);
-  background: var(--color-surface);
-}
-
-.hm-contact-inner {
-  display: grid;
-  grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
-  gap: var(--space-12);
-  align-items: end;
-  padding-top: var(--space-20);
-  padding-bottom: var(--space-20);
-}
-
-.hm-contact-text {
-  max-width: 46ch;
-  margin-top: var(--space-4);
-}
-
-.hm-contact-side {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: var(--space-5);
-}
-
-.hm-contact-email {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-2);
-  color: var(--color-text-muted);
-  font-size: var(--text-sm);
-  transition: color var(--duration-fast) var(--ease-out);
-}
-
-.hm-contact-email:hover {
-  color: var(--color-text);
-}
-
-.hm-socials {
-  display: flex;
-  gap: var(--space-2);
-}
-
-.hm-social {
-  display: grid;
-  place-items: center;
-  width: 44px;
-  height: 44px;
-  border: 1px solid var(--color-border);
-  border-radius: 50%;
-  color: var(--color-text);
-  transition: border-color var(--duration-fast) var(--ease-out), background-color var(--duration-fast) var(--ease-out), color var(--duration-fast) var(--ease-out);
-}
-
-.hm-social:hover {
-  background: var(--color-text);
-  border-color: var(--color-text);
-  color: var(--color-bg);
-}
-
 /* ---------- Responsive ---------- */
 
 @media (max-width: 768px) {
-  .hm-hero {
-    min-height: auto;
-    padding-top: calc(88px + var(--space-12));
-    padding-bottom: var(--space-12);
-  }
-
-  .hm-hero-sub {
-    font-size: var(--text-base);
-  }
-
-  .hm-hero-actions {
-    flex-direction: column;
-    align-self: stretch;
-  }
-
   .hm-latest {
     padding-top: var(--space-12);
     padding-bottom: var(--space-12);
@@ -317,28 +238,65 @@
   .hm-section-head {
     margin-bottom: var(--space-6);
   }
-
-  .hm-contact-inner {
-    grid-template-columns: minmax(0, 1fr);
-    gap: var(--space-8);
-    padding-top: var(--space-12);
-    padding-bottom: var(--space-12);
-  }
-
-  .hm-contact-side .btn {
-    align-self: stretch;
-  }
 }
 
 @media (prefers-reduced-motion: reduce) {
   .hm-marquee-track {
     animation: none;
   }
+}
 
-  .hm-hero-logo,
-  .hm-hero-title,
-  .hm-hero-sub,
-  .hm-hero-actions {
-    animation: none;
+/* ---------- Instagram strip ---------- */
+
+.hm-insta {
+  padding: 0 var(--space-2) var(--space-20);
+}
+
+.hm-insta-grid {
+  list-style: none;
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: var(--space-2);
+}
+
+.hm-insta-tile {
+  display: block;
+  aspect-ratio: 3 / 4;
+  overflow: hidden;
+  background: var(--color-surface-2);
+}
+
+.hm-insta-tile img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transition: transform var(--duration-slow) var(--ease-out);
+}
+
+@media (hover: hover) {
+  .hm-insta-tile:hover img {
+    transform: scale(1.03);
+  }
+}
+
+@media (max-width: 768px) {
+  .hm-insta {
+    padding-bottom: var(--space-12);
+  }
+
+  .hm-insta-grid {
+    display: flex;
+    overflow-x: auto;
+    scroll-snap-type: x mandatory;
+    scrollbar-width: none;
+  }
+
+  .hm-insta-grid::-webkit-scrollbar {
+    display: none;
+  }
+
+  .hm-insta-grid li {
+    flex: 0 0 42%;
+    scroll-snap-align: start;
   }
 }

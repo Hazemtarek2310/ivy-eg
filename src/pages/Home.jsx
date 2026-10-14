@@ -1,9 +1,7 @@
 import React, { useState, useEffect } from 'react'
 import { Link } from 'react-router-dom'
-import { HiArrowRight, HiMail } from 'react-icons/hi'
-import { FaInstagram, FaTiktok } from 'react-icons/fa'
-import { BiLink } from 'react-icons/bi'
-import { settingsAPI, publicProductsAPI } from '../services/api'
+import { HiArrowRight } from 'react-icons/hi'
+import { publicProductsAPI } from '../services/api'
 import ProductCard from '../components/ProductCard'
 import './HomePage.css'
 
@@ -13,22 +11,15 @@ const LATEST_COUNT = 4
 // Swap for the campaign photo (landscape, 2400px wide) when it is ready
 const HERO_IMAGE = '/IMGs/size-guide-3d.jpg'
 
-const SOCIALS = [
-  { href: 'https://www.instagram.com/ivywear.eg', label: 'Instagram', Icon: FaInstagram },
-  { href: 'https://www.tiktok.com/@ivywear.eg', label: 'TikTok', Icon: FaTiktok },
-  { href: 'https://linktr.ee/ivyeg', label: 'All links', Icon: BiLink }
-]
+// Six recent Instagram photos (portrait, 3:4). Drop the files in public/IMGs/instagram/ and
+// keep these names; a missing file simply leaves an empty tile.
+const INSTAGRAM_POSTS = [1, 2, 3, 4, 5, 6].map(n => `/IMGs/instagram/${n}.jpg`)
 
 function Home() {
-  const [storeEmail, setStoreEmail] = useState('')
   const [latest, setLatest] = useState([])
   const [loadingProducts, setLoadingProducts] = useState(true)
 
   useEffect(() => {
-    settingsAPI.getStore()
-      .then(res => { if (res?.data?.email) setStoreEmail(res.data.email) })
-      .catch(() => {})
-
     publicProductsAPI.getAll()
       .then(data => {
         const inStock = Array.isArray(data) ? data.filter(p => p.inStock) : []
@@ -92,33 +83,28 @@ function Home() {
         )}
       </section>
 
-      <section className="hm-contact">
-        <div className="hm-contact-inner container">
-          <div>
-            <p className="eyebrow">Questions?</p>
-            <h2 className="display hm-section-title">We're here to help</h2>
-            <p className="hm-muted hm-contact-text">
-              Sizing, orders or anything else — message us and we'll get back to you fast.
-            </p>
-          </div>
-          <div className="hm-contact-side">
-            <Link to="/contact" className="btn btn--primary">
-              Send us a message <HiArrowRight size={18} />
-            </Link>
-            {storeEmail && (
-              <a href={`mailto:${storeEmail}`} className="hm-contact-email">
-                <HiMail size={18} /> {storeEmail}
+      <section className="hm-insta" aria-label="IVY on Instagram">
+        <ul className="hm-insta-grid">
+          {INSTAGRAM_POSTS.map((src, i) => (
+            <li key={src}>
+              <a
+                href="https://www.instagram.com/ivywear.eg"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="hm-insta-tile"
+                aria-label={`Instagram post ${i + 1}, open @ivywear.eg`}
+              >
+                <img
+                  src={src}
+                  alt=""
+                  loading="lazy"
+                  decoding="async"
+                  onError={(e) => { e.currentTarget.remove() }}
+                />
               </a>
-            )}
-            <div className="hm-socials">
-              {SOCIALS.map(({ href, label, Icon }) => (
-                <a key={href} href={href} target="_blank" rel="noopener noreferrer" aria-label={label} className="hm-social">
-                  <Icon size={18} />
-                </a>
-              ))}
-            </div>
-          </div>
-        </div>
+            </li>
+          ))}
+        </ul>
       </section>
     </div>
   )
