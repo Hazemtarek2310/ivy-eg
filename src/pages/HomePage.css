@@ -120,7 +120,7 @@
 .hm-marquee-track {
   display: flex;
   width: max-content;
-  animation: hm-marquee 40s linear infinite;
+  animation: hm-marquee 160s linear infinite;
 }
 
 .hm-marquee-item {

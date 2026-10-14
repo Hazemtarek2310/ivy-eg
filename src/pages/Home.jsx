@@ -6,6 +6,9 @@ import ProductCard from '../components/ProductCard'
 import './HomePage.css'
 
 const MARQUEE_WORDS = ['Your Everyday Wingman', 'Cash on delivery', 'New drops']
+// The track holds this many copies and slides by half of it, so each half must be wider than
+// the widest screen (one copy is about 1000px). Keep it even.
+const MARQUEE_COPIES = 16
 const LATEST_COUNT = 4
 
 // Swap for the campaign photo (landscape, 2400px wide) when it is ready
@@ -85,10 +88,9 @@ function Home() {
 
       <div className="hm-marquee" aria-label={MARQUEE_WORDS.join(', ')}>
         <div className="hm-marquee-track" aria-hidden="true">
-          {marqueeRun}
-          {marqueeRun}
-          {marqueeRun}
-          {marqueeRun}
+          {Array.from({ length: MARQUEE_COPIES }, (_, i) => (
+            <React.Fragment key={i}>{marqueeRun}</React.Fragment>
+          ))}
         </div>
       </div>
 
