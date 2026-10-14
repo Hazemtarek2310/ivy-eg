@@ -129,9 +129,9 @@
   gap: var(--space-8);
   padding-right: var(--space-8);
   font-family: var(--font-display);
-  font-weight: 700;
-  font-size: var(--text-lg);
-  letter-spacing: 0.01em;
+  font-weight: 400;
+  font-size: clamp(1rem, 0.8rem + 0.6vw, 1.25rem);
+  letter-spacing: 0;
   white-space: nowrap;
 }
 

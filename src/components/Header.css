@@ -238,8 +238,14 @@
   .header-mobile {
     height: 100%;
     display: grid;
-    grid-template-columns: 32px 1fr 32px;
+    grid-template-columns: 32px 1fr auto;
     align-items: center;
+  }
+
+  .header-mobile-actions {
+    display: flex;
+    align-items: center;
+    gap: var(--space-1);
   }
 
   .logo-mobile .logo-img {

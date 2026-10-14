@@ -1,8 +1,9 @@
 import React, { useState, useEffect } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
-import { HiOutlineShoppingBag, HiOutlineBars2, HiOutlineXMark, HiOutlineUser } from 'react-icons/hi2'
+import { HiOutlineShoppingBag, HiOutlineBars2, HiOutlineXMark, HiOutlineUser, HiOutlineMagnifyingGlass } from 'react-icons/hi2'
 import { useCart } from '../context/CartContext'
 import { useUser } from '../context/UserContext'
+import SearchPanel from './SearchPanel'
 import './Header.css'
 
 const NAV_LINKS = [
@@ -19,6 +20,7 @@ function Header() {
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false)
   const [pastHero, setPastHero] = useState(false)
   const [showUserMenu, setShowUserMenu] = useState(false)
+  const [searchOpen, setSearchOpen] = useState(false)
   const location = useLocation()
   const navigate = useNavigate()
   const { getCartCount } = useCart()
@@ -46,12 +48,13 @@ function Header() {
     }
   }, [isHome])
 
-  const overHero = isHome && !pastHero && !isMobileMenuOpen
+  const overHero = isHome && !pastHero && !isMobileMenuOpen && !searchOpen
 
   useEffect(() => {
     // Close menus when route changes
     setIsMobileMenuOpen(false)
     setShowUserMenu(false)
+    setSearchOpen(false)
   }, [location])
 
   useEffect(() => {
@@ -94,7 +97,9 @@ function Header() {
             </Link>
 
             <div className="header-actions">
-              <Link to="/track-orders" className="header-text-link">Track order</Link>
+              <button className="icon-btn" onClick={() => setSearchOpen(true)} aria-label="Search products">
+                <HiOutlineMagnifyingGlass size={22} />
+              </button>
 
               {isAuthenticated && (
                 <div className="user-menu-wrapper">
@@ -154,13 +159,20 @@ function Header() {
               <img src="/IMGs/IVY-03.png" alt="IVY" className="logo-img" />
             </Link>
 
-            <button className="icon-btn cart-btn" onClick={handleCartClick} aria-label={`Bag, ${cartCount} items`}>
-              <HiOutlineShoppingBag size={22} />
-              {cartCount > 0 && <span className="cart-count">{cartCount}</span>}
-            </button>
+            <div className="header-mobile-actions">
+              <button className="icon-btn" onClick={() => setSearchOpen(true)} aria-label="Search products">
+                <HiOutlineMagnifyingGlass size={22} />
+              </button>
+              <button className="icon-btn cart-btn" onClick={handleCartClick} aria-label={`Bag, ${cartCount} items`}>
+                <HiOutlineShoppingBag size={22} />
+                {cartCount > 0 && <span className="cart-count">{cartCount}</span>}
+              </button>
+            </div>
           </div>
         </div>
       </header>
+
+      {searchOpen && <SearchPanel onClose={() => setSearchOpen(false)} />}
 
       {/* Mobile Menu Overlay */}
       {isMobileMenuOpen && (

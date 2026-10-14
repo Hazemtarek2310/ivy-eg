@@ -2,6 +2,7 @@ import React, { useState, useEffect, useMemo } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { publicProductsAPI } from '../services/api'
 import ProductCard from '../components/ProductCard'
+import { matchesQuery } from '../components/SearchPanel'
 import { effectivePrice } from '../utils/product'
 import './Shop.css'
 
@@ -17,6 +18,7 @@ function Products() {
   const [status, setStatus] = useState('loading')
 
   const selectedCategory = searchParams.get('category') || 'all'
+  const query = (searchParams.get('q') || '').trim()
   const sort = SORTS[searchParams.get('sort')] ? searchParams.get('sort') : 'newest'
 
   const fetchProducts = async () => {
@@ -40,11 +42,12 @@ function Products() {
   )
 
   const visibleProducts = useMemo(() => {
-    const list = selectedCategory === 'all'
+    const byCategory = selectedCategory === 'all'
       ? products
       : products.filter(p => p.category === selectedCategory)
+    const list = query ? byCategory.filter(p => matchesQuery(p, query)) : byCategory
     return [...list].sort(SORTS[sort].compare)
-  }, [products, selectedCategory, sort])
+  }, [products, selectedCategory, sort, query])
 
   const updateParam = (key, value, fallback) => {
     const next = new URLSearchParams(searchParams)
@@ -58,7 +61,7 @@ function Products() {
       <header className="shop-head container">
         <p className="eyebrow">IVY · Shop</p>
         <h1 className="display shop-title">
-          {selectedCategory === 'all' ? 'The collection' : selectedCategory}
+          {query ? `Results for “${query}”` : selectedCategory === 'all' ? 'The collection' : selectedCategory}
         </h1>
       </header>
 
@@ -116,14 +119,20 @@ function Products() {
         ) : visibleProducts.length === 0 ? (
           <div className="shop-empty">
             <h2 className="display shop-empty-title">
-              {selectedCategory === 'all' ? 'New drop coming soon' : 'Nothing here yet'}
+              {query ? 'No results' : selectedCategory === 'all' ? 'New drop coming soon' : 'Nothing here yet'}
             </h2>
             <p>
-              {selectedCategory === 'all'
-                ? 'Follow @ivywear.eg to be first to know.'
-                : 'No products in this category right now.'}
+              {query
+                ? `Nothing matches “${query}”. Try a different word.`
+                : selectedCategory === 'all'
+                  ? 'Follow @ivywear.eg to be first to know.'
+                  : 'No products in this category right now.'}
             </p>
-            {selectedCategory !== 'all' && (
+            {query ? (
+              <button type="button" className="btn btn--ghost" onClick={() => updateParam('q', '', '')}>
+                Clear search
+              </button>
+            ) : selectedCategory !== 'all' && (
               <button type="button" className="btn btn--ghost" onClick={() => updateParam('category', 'all', 'all')}>
                 View all products
               </button>
