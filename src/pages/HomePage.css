@@ -138,7 +138,7 @@
 .hm-marquee-dot {
   width: 6px;
   height: 6px;
-  background: var(--color-text-subtle);
+  background: var(--color-text);
   border-radius: 50%;
 }
 

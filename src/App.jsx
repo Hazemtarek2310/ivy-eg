@@ -30,6 +30,8 @@ const ProductDetail = lazy(() => import('./pages/ProductDetail'))
 const Contact = lazy(() => import('./pages/Contact'))
 const ReturnsPolicy = lazy(() => import('./pages/ReturnsPolicy'))
 const SizeGuidePage = lazy(() => import('./pages/SizeGuidePage'))
+const Faqs = lazy(() => import('./pages/Faqs'))
+const LegalPage = lazy(() => import('./pages/LegalPage'))
 const CartPage = lazy(() => import('./pages/CartPage'))
 const Checkout = lazy(() => import('./pages/Checkout'))
 const TrackOrders = lazy(() => import('./pages/TrackOrders'))
@@ -96,6 +98,42 @@ function App() {
                 <Header />
                 <main className="main-content">
                   {page(<ReturnsPolicy />)}
+                </main>
+                <Footer />
+              </div>
+            } />
+            <Route path="/faqs" element={
+              <div className="app">
+                <Header />
+                <main className="main-content">
+                  {page(<Faqs />)}
+                </main>
+                <Footer />
+              </div>
+            } />
+            <Route path="/privacy" element={
+              <div className="app">
+                <Header />
+                <main className="main-content">
+                  {page(<LegalPage page="privacy" />)}
+                </main>
+                <Footer />
+              </div>
+            } />
+            <Route path="/shipping" element={
+              <div className="app">
+                <Header />
+                <main className="main-content">
+                  {page(<LegalPage page="shipping" />)}
+                </main>
+                <Footer />
+              </div>
+            } />
+            <Route path="/terms" element={
+              <div className="app">
+                <Header />
+                <main className="main-content">
+                  {page(<LegalPage page="terms" />)}
                 </main>
                 <Footer />
               </div>

@@ -6,7 +6,11 @@ import './ReturnsPolicy.css'
 function ReturnsPolicy() {
   useEffect(() => {
     document.title = 'Returns & Exchanges · IVY'
-    window.scrollTo(0, 0)
+    if (window.location.hash) {
+      document.getElementById(window.location.hash.slice(1))?.scrollIntoView()
+    } else {
+      window.scrollTo(0, 0)
+    }
     return () => { document.title = 'IVY - Your Everyday Wingman' }
   }, [])
 
@@ -39,7 +43,7 @@ function ReturnsPolicy() {
         </section>
       </div>
 
-      <section className="pol-section">
+      <section className="pol-section" id="report">
         <h2 className="pol-section-title">How to report a problem</h2>
         <ol className="pol-steps">
           <li>Contact us as soon as you receive your order. Include your order number.</li>
