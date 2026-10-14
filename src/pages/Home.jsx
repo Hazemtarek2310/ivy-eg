@@ -10,6 +10,9 @@ import './HomePage.css'
 const MARQUEE_WORDS = ['Your Everyday Wingman', 'Cash on delivery', 'New drops']
 const LATEST_COUNT = 4
 
+// Swap for the campaign photo (landscape, 2400px wide) when it is ready
+const HERO_IMAGE = '/IMGs/size-guide-3d.jpg'
+
 const SOCIALS = [
   { href: 'https://www.instagram.com/ivywear.eg', label: 'Instagram', Icon: FaInstagram },
   { href: 'https://www.tiktok.com/@ivywear.eg', label: 'TikTok', Icon: FaTiktok },
@@ -43,17 +46,14 @@ function Home() {
   return (
     <div className="hm">
       <section className="hm-hero">
-        <div className="hm-hero-inner container">
-          <img src="/IMGs/IVY-03.png" alt="IVY" className="hm-hero-logo" width="160" height="160" fetchpriority="high" />
-          <h1 className="display hm-hero-title">
-            Your everyday <span>wingman</span>
-          </h1>
-          <p className="hm-hero-sub">Premium sporty menswear, made to move with you from morning to late.</p>
+        <img src={HERO_IMAGE} alt="" className="hm-hero-img" fetchpriority="high" />
+        <div className="hm-hero-shade" aria-hidden="true" />
+        <h1 className="sr-only">IVY, your everyday wingman</h1>
+        <div className="hm-hero-bar">
+          <p className="hm-hero-tag">NEW DROP | LIVE NOW</p>
           <div className="hm-hero-actions">
-            <Link to="/products" className="btn btn--primary">
-              Shop the collection <HiArrowRight size={18} />
-            </Link>
-            <Link to="/track-orders" className="btn btn--ghost">Track an order</Link>
+            <Link to="/products" className="hm-hero-btn">SHOP NOW</Link>
+            <Link to="/track-orders" className="hm-hero-btn">TRACK ORDER</Link>
           </div>
         </div>
       </section>

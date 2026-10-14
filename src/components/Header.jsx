@@ -1,20 +1,23 @@
 import React, { useState, useEffect } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
-import { HiShoppingBag, HiMenu, HiX, HiUser } from 'react-icons/hi'
+import { HiOutlineShoppingBag, HiOutlineBars2, HiOutlineXMark, HiOutlineUser } from 'react-icons/hi2'
 import { useCart } from '../context/CartContext'
 import { useUser } from '../context/UserContext'
 import './Header.css'
 
 const NAV_LINKS = [
-  { to: '/', label: 'Home' },
-  { to: '/products', label: 'Products' },
-  { to: '/size-guide', label: 'Size Guide' },
+  { to: '/products', label: 'Shop' },
+  { to: '/size-guide', label: 'Size guide' },
   { to: '/contact', label: 'Contact' }
 ]
 
+const MOBILE_LINKS = [{ to: '/', label: 'Home' }, ...NAV_LINKS]
+
+const HEADER_HEIGHT = 56
+
 function Header() {
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false)
-  const [isScrolled, setIsScrolled] = useState(false)
+  const [pastHero, setPastHero] = useState(false)
   const [showUserMenu, setShowUserMenu] = useState(false)
   const location = useLocation()
   const navigate = useNavigate()
@@ -24,14 +27,26 @@ function Header() {
 
   const isActive = (to) => (to === '/' ? location.pathname === '/' : location.pathname.startsWith(to))
 
-  useEffect(() => {
-    const handleScroll = () => {
-      setIsScrolled(window.scrollY > 50)
-    }
+  // The bar is transparent over the home hero and turns solid once the hero scrolls under it
+  const isHome = location.pathname === '/'
 
+  useEffect(() => {
+    if (!isHome) return undefined
+    const handleScroll = () => {
+      const hero = document.querySelector('.hm-hero')
+      const heroEnd = hero ? hero.offsetHeight : window.innerHeight
+      setPastHero(window.scrollY > heroEnd - HEADER_HEIGHT)
+    }
+    handleScroll()
     window.addEventListener('scroll', handleScroll, { passive: true })
-    return () => window.removeEventListener('scroll', handleScroll)
-  }, [])
+    window.addEventListener('resize', handleScroll)
+    return () => {
+      window.removeEventListener('scroll', handleScroll)
+      window.removeEventListener('resize', handleScroll)
+    }
+  }, [isHome])
+
+  const overHero = isHome && !pastHero && !isMobileMenuOpen
 
   useEffect(() => {
     // Close menus when route changes
@@ -62,62 +77,10 @@ function Header() {
 
   return (
     <>
-      <header className={`header ${isScrolled ? 'scrolled' : ''}`}>
+      <header className={`header ${overHero ? 'header--over-hero' : ''}`}>
         <div className="header-container">
-          {/* Desktop Layout */}
+          {/* Desktop: pages left, logo centre, account and bag right */}
           <div className="header-desktop">
-            <div className="header-top">
-              <span aria-hidden="true" />
-
-              <Link to="/" className="logo-center" aria-label="IVY home">
-                <img src="/IMGs/IVY-03.png" alt="IVY" className="logo-img" />
-              </Link>
-
-              <div className="header-actions">
-                {isAuthenticated && (
-                  <div className="user-menu-wrapper">
-                    <button
-                      className="user-btn"
-                      onClick={() => setShowUserMenu(!showUserMenu)}
-                      aria-label="Account"
-                      aria-expanded={showUserMenu}
-                    >
-                      {user?.picture ? (
-                        <img src={user.picture} alt={user.fullName} className="user-avatar" />
-                      ) : (
-                        <HiUser size={20} />
-                      )}
-                    </button>
-                    {showUserMenu && (
-                      <div className="user-menu">
-                        <div className="user-menu-header">
-                          <p className="user-name">{user?.fullName}</p>
-                          <p className="user-email">{user?.email}</p>
-                        </div>
-                        <Link to="/track-orders" className="user-menu-item">
-                          My Orders
-                        </Link>
-                        <button
-                          className="user-menu-item logout"
-                          onClick={() => {
-                            logout()
-                            setShowUserMenu(false)
-                          }}
-                        >
-                          Sign Out
-                        </button>
-                      </div>
-                    )}
-                  </div>
-                )}
-
-                <button className="cart-btn" onClick={handleCartClick} aria-label={`Bag, ${cartCount} items`}>
-                  <HiShoppingBag size={20} />
-                  {cartCount > 0 && <span className="cart-count">{cartCount}</span>}
-                </button>
-              </div>
-            </div>
-
             <nav className="header-nav" aria-label="Main">
               {NAV_LINKS.map(({ to, label }) => (
                 <Link key={to} to={to} className={isActive(to) ? 'active' : ''}>
@@ -125,24 +88,74 @@ function Header() {
                 </Link>
               ))}
             </nav>
-          </div>
 
-          {/* Mobile Layout */}
-          <div className="header-mobile">
-            <button
-              className="hamburger-btn"
-              onClick={toggleMobileMenu}
-              aria-label="Toggle menu"
-            >
-              {isMobileMenuOpen ? <HiX size={24} /> : <HiMenu size={24} />}
-            </button>
-
-            <Link to="/" className="logo-mobile">
+            <Link to="/" className="logo-center" aria-label="IVY home">
               <img src="/IMGs/IVY-03.png" alt="IVY" className="logo-img" />
             </Link>
 
-            <button className="cart-btn-mobile" onClick={handleCartClick} aria-label={`Bag, ${cartCount} items`}>
-              <HiShoppingBag size={20} />
+            <div className="header-actions">
+              <Link to="/track-orders" className="header-text-link">Track order</Link>
+
+              {isAuthenticated && (
+                <div className="user-menu-wrapper">
+                  <button
+                    className="icon-btn"
+                    onClick={() => setShowUserMenu(!showUserMenu)}
+                    aria-label="Account"
+                    aria-expanded={showUserMenu}
+                  >
+                    {user?.picture ? (
+                      <img src={user.picture} alt={user.fullName} className="user-avatar" />
+                    ) : (
+                      <HiOutlineUser size={22} />
+                    )}
+                  </button>
+                  {showUserMenu && (
+                    <div className="user-menu">
+                      <div className="user-menu-header">
+                        <p className="user-name">{user?.fullName}</p>
+                        <p className="user-email">{user?.email}</p>
+                      </div>
+                      <Link to="/track-orders" className="user-menu-item">
+                        My Orders
+                      </Link>
+                      <button
+                        className="user-menu-item logout"
+                        onClick={() => {
+                          logout()
+                          setShowUserMenu(false)
+                        }}
+                      >
+                        Sign Out
+                      </button>
+                    </div>
+                  )}
+                </div>
+              )}
+
+              <button className="icon-btn cart-btn" onClick={handleCartClick} aria-label={`Bag, ${cartCount} items`}>
+                <HiOutlineShoppingBag size={22} />
+                {cartCount > 0 && <span className="cart-count">{cartCount}</span>}
+              </button>
+            </div>
+          </div>
+
+          {/* Mobile */}
+          <div className="header-mobile">
+            <button
+              className="icon-btn"
+              onClick={toggleMobileMenu}
+              aria-label="Toggle menu"
+            >
+              {isMobileMenuOpen ? <HiOutlineXMark size={24} /> : <HiOutlineBars2 size={24} />}
+            </button>
+
+            <Link to="/" className="logo-mobile" aria-label="IVY home">
+              <img src="/IMGs/IVY-03.png" alt="IVY" className="logo-img" />
+            </Link>
+
+            <button className="icon-btn cart-btn" onClick={handleCartClick} aria-label={`Bag, ${cartCount} items`}>
+              <HiOutlineShoppingBag size={22} />
               {cartCount > 0 && <span className="cart-count">{cartCount}</span>}
             </button>
           </div>
@@ -157,7 +170,7 @@ function Header() {
       {/* Mobile Menu */}
       <div className={`mobile-menu ${isMobileMenuOpen ? 'open' : ''}`}>
         <nav className="mobile-nav">
-          {NAV_LINKS.map(({ to, label }, i) => (
+          {MOBILE_LINKS.map(({ to, label }, i) => (
             <Link key={to} to={to} className={isActive(to) ? 'active' : ''}>
               <span className="nav-number">{String(i + 1).padStart(2, '0')}</span>
               <span className="nav-text">{label}</span>
@@ -168,7 +181,7 @@ function Header() {
               to="/track-orders"
               className={isActive('/track-orders') ? 'active' : ''}
             >
-              <span className="nav-number">{String(NAV_LINKS.length + 1).padStart(2, '0')}</span>
+              <span className="nav-number">{String(MOBILE_LINKS.length + 1).padStart(2, '0')}</span>
               <span className="nav-text">My Orders</span>
             </Link>
           )}
