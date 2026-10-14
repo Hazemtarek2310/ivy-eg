@@ -6,9 +6,9 @@
 
 .hm-hero {
   position: relative;
-  height: 100svh;
-  min-height: 520px;
-  max-height: 1000px;
+  height: 72svh;
+  min-height: 420px;
+  max-height: 720px;
   background: #0a0a0a;
   color: #ffffff;
   overflow: hidden;

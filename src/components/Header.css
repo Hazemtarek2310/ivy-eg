@@ -74,7 +74,7 @@
 }
 
 .logo-img {
-  height: 26px;
+  height: 36px;
   width: auto;
   filter: var(--logo-filter);
   transition: filter var(--duration) var(--ease-out);
@@ -240,6 +240,10 @@
     display: grid;
     grid-template-columns: 32px 1fr 32px;
     align-items: center;
+  }
+
+  .logo-mobile .logo-img {
+    height: 32px;
   }
 
   .logo-mobile {
