@@ -1,5 +1,5 @@
 .footer {
-  background: #000000;
+  background: var(--color-bg);
   border-top: 1px solid var(--color-border);
   margin-top: auto;
   padding: 3rem 2rem 2rem;
@@ -17,12 +17,13 @@
 .footer-logo {
   height: 50px;
   width: auto;
+  filter: var(--logo-filter);
 }
 
 .footer-slogan {
-  font-size: 0.95rem;
+  font-size: var(--text-sm);
   font-weight: 500;
-  color: #ffffff;
+  color: var(--color-text);
   opacity: 0.8;
   margin: 0;
   letter-spacing: 0.5px;
@@ -34,7 +35,7 @@
 }
 
 .social-links a {
-  color: #ffffff;
+  color: var(--color-text);
   transition: opacity 0.3s ease, transform 0.3s ease;
 }
 
@@ -49,10 +50,10 @@
   gap: 0.5rem;
   padding: 0.875rem 2rem;
   background: transparent;
-  border: 2px solid #ffffff;
-  color: #ffffff;
+  border: 2px solid var(--color-text);
+  color: var(--color-text);
   border-radius: var(--radius-sm);
-  font-size: 0.9rem;
+  font-size: var(--text-sm);
   font-weight: 600;
   text-transform: uppercase;
   letter-spacing: 1.5px;
@@ -62,8 +63,8 @@
 }
 
 .contact-btn:hover {
-  background: #ffffff;
-  color: #000000;
+  background: var(--color-text);
+  color: var(--color-bg);
   transform: translateY(-2px);
 }
 
@@ -88,8 +89,8 @@
 }
 
 .copyright {
-  font-size: 0.85rem;
-  color: #ffffff;
+  font-size: var(--text-sm);
+  color: var(--color-text);
   opacity: 0.6;
   margin-top: 0.5rem;
 }
@@ -108,7 +109,7 @@
   }
   
   .footer-slogan {
-    font-size: 0.85rem;
+    font-size: var(--text-sm);
     letter-spacing: 0.3px;
   }
   
@@ -123,7 +124,7 @@
   
   .contact-btn {
     padding: 0.75rem 1.75rem;
-    font-size: 0.8rem;
+    font-size: var(--text-xs);
     letter-spacing: 1.2px;
   }
   
@@ -133,7 +134,7 @@
   }
   
   .copyright {
-    font-size: 0.75rem;
+    font-size: var(--text-xs);
   }
 }
 
@@ -151,7 +152,7 @@
   }
   
   .footer-slogan {
-    font-size: 0.75rem;
+    font-size: var(--text-xs);
   }
   
   .social-links {
@@ -165,7 +166,7 @@
   
   .contact-btn {
     padding: 0.65rem 1.5rem;
-    font-size: 0.7rem;
+    font-size: var(--text-2xs);
   }
   
   .contact-btn svg {
@@ -174,6 +175,6 @@
   }
   
   .copyright {
-    font-size: 0.7rem;
+    font-size: var(--text-2xs);
   }
 }

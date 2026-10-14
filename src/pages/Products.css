@@ -15,14 +15,14 @@
 }
 
 .products-hero-title {
-  font-size: 3rem;
+  font-size: var(--text-3xl);
   font-weight: 700;
   margin-bottom: 1rem;
-  color: #ffffff;
+  color: var(--color-text);
 }
 
 .products-hero-subtitle {
-  font-size: 1.125rem;
+  font-size: var(--text-md);
   color: var(--color-text-muted);
 }
 
@@ -47,14 +47,14 @@
 }
 
 .coming-soon-title {
-  font-size: 1.75rem;
+  font-size: var(--text-xl);
   font-weight: 700;
-  color: #ffffff;
+  color: var(--color-text);
   margin-bottom: 1rem;
 }
 
 .coming-soon-message {
-  font-size: 1rem;
+  font-size: var(--text-base);
   color: var(--color-text-muted);
   max-width: 400px;
 }
@@ -66,15 +66,15 @@
   }
 
   .coming-soon-icon {
-    font-size: 3rem;
+    font-size: var(--text-3xl);
   }
 
   .coming-soon-title {
-    font-size: 1.5rem;
+    font-size: var(--text-xl);
   }
 
   .coming-soon-message {
-    font-size: 0.95rem;
+    font-size: var(--text-sm);
   }
 }
 
@@ -86,7 +86,7 @@
   }
 
   .coming-soon-title {
-    font-size: 1.35rem;
+    font-size: var(--text-lg);
   }
 }
 
@@ -96,11 +96,11 @@
   }
   
   .products-hero-title {
-    font-size: 2rem;
+    font-size: var(--text-2xl);
   }
   
   .products-hero-subtitle {
-    font-size: 0.95rem;
+    font-size: var(--text-sm);
   }
 }
 
@@ -110,11 +110,11 @@
   }
   
   .products-hero-title {
-    font-size: 1.5rem;
+    font-size: var(--text-xl);
   }
   
   .products-hero-subtitle {
-    font-size: 0.85rem;
+    font-size: var(--text-sm);
   }
 }
 
@@ -136,10 +136,10 @@
 }
 
 .filter-label {
-  font-size: 0.875rem;
+  font-size: var(--text-sm);
   font-weight: 600;
   margin-bottom: 1rem;
-  color: #ffffff;
+  color: var(--color-text);
 }
 
 .filter-chips {
@@ -153,9 +153,9 @@
   padding: 0.75rem 1.5rem;
   background: var(--color-surface-2);
   border: 1px solid var(--color-border);
-  color: #ffffff;
+  color: var(--color-text);
   border-radius: var(--radius-sm);
-  font-size: 0.95rem;
+  font-size: var(--text-sm);
   font-weight: 500;
   cursor: pointer;
   transition: all 0.3s ease;
@@ -163,9 +163,9 @@
 
 .filter-chip:hover,
 .filter-chip.active {
-  background: #ffffff;
-  color: #000000;
-  border-color: #ffffff;
+  background: var(--color-text);
+  color: var(--color-bg);
+  border-color: var(--color-text);
 }
 
 @media (max-width: 768px) {
@@ -178,7 +178,7 @@
   }
   
   .filter-label {
-    font-size: 0.75rem;
+    font-size: var(--text-xs);
     margin-bottom: 0.75rem;
   }
   
@@ -188,7 +188,7 @@
   
   .filter-chip {
     padding: 0.5rem 1rem;
-    font-size: 0.75rem;
+    font-size: var(--text-xs);
   }
 }
 
@@ -207,7 +207,7 @@
   
   .filter-chip {
     padding: 0.4rem 0.8rem;
-    font-size: 0.65rem;
+    font-size: var(--text-2xs);
   }
 }
 
@@ -247,16 +247,16 @@
   }
   
   .product-name {
-    font-size: 0.95rem;
+    font-size: var(--text-sm);
   }
   
   .product-category {
-    font-size: 0.75rem;
+    font-size: var(--text-xs);
   }
   
   .btn-add-to-cart {
     padding: 0.625rem 1rem;
-    font-size: 0.875rem;
+    font-size: var(--text-sm);
   }
 }
 
@@ -287,8 +287,8 @@
 }
 
 .product-card:hover {
-  border-color: #ffffff;
-  box-shadow: 0 8px 24px rgba(255, 255, 255, 0.15);
+  border-color: var(--color-text);
+  box-shadow: 0 8px 24px rgba(var(--rgb-text), 0.15);
   transform: translateY(-4px);
 }
 
@@ -299,7 +299,7 @@
   background: var(--color-surface);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-md);
-  color: #ffffff;
+  color: var(--color-text);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -309,8 +309,8 @@
 }
 
 .product-card:hover .product-card-icon {
-  background: #000000;
-  border-color: #ffffff;
+  background: var(--color-bg);
+  border-color: var(--color-text);
 }
 
 .product-card-img {
@@ -362,17 +362,17 @@
 }
 
 .product-card-title {
-  font-size: 1.1rem;
+  font-size: var(--text-base);
   font-weight: 700;
-  color: #ffffff;
+  color: var(--color-text);
   line-height: 1.3;
   margin: 0;
 }
 
 .product-card-price {
-  font-size: 1.25rem;
+  font-size: var(--text-lg);
   font-weight: 700;
-  color: #ffffff;
+  color: var(--color-text);
   margin: 0;
 }
 
@@ -382,11 +382,11 @@
   }
   
   .product-card-title {
-    font-size: 0.95rem;
+    font-size: var(--text-sm);
   }
   
   .product-card-price {
-    font-size: 1.05rem;
+    font-size: var(--text-base);
   }
 }
 
@@ -397,11 +397,11 @@
   }
   
   .product-card-title {
-    font-size: 0.85rem;
+    font-size: var(--text-sm);
   }
   
   .product-card-price {
-    font-size: 0.9rem;
+    font-size: var(--text-sm);
   }
 }
 
@@ -419,7 +419,7 @@
   width: 60px;
   height: 60px;
   border: 4px solid var(--color-border);
-  border-top: 4px solid #ffffff;
+  border-top: 4px solid var(--color-text);
   border-radius: 50%;
   animation: spin 1s linear infinite;
 }
@@ -431,7 +431,7 @@
 
 .loading-text {
   margin-top: 1.5rem;
-  font-size: 1.125rem;
+  font-size: var(--text-md);
   color: var(--color-text-muted);
   font-weight: 500;
 }
@@ -457,14 +457,14 @@
 }
 
 .error-title {
-  font-size: 1.75rem;
+  font-size: var(--text-xl);
   font-weight: 700;
-  color: #ffffff;
+  color: var(--color-text);
   margin-bottom: 1rem;
 }
 
 .error-message {
-  font-size: 1rem;
+  font-size: var(--text-base);
   color: var(--color-text-muted);
   margin-bottom: 2rem;
   max-width: 400px;
@@ -472,11 +472,11 @@
 
 .btn-retry {
   padding: 1rem 2.5rem;
-  background: #ffffff;
-  color: #000000;
+  background: var(--color-text);
+  color: var(--color-bg);
   border: none;
   border-radius: var(--radius-md);
-  font-size: 1rem;
+  font-size: var(--text-base);
   font-weight: 700;
   cursor: pointer;
   transition: all 0.3s ease;
@@ -485,9 +485,9 @@
 }
 
 .btn-retry:hover {
-  background: #f0f0f0;
+  background: var(--color-text-hover);
   transform: translateY(-2px);
-  box-shadow: 0 4px 12px rgba(255, 255, 255, 0.3);
+  box-shadow: 0 4px 12px rgba(var(--rgb-text), 0.3);
 }
 
 /* Empty State */
@@ -511,14 +511,14 @@
 }
 
 .empty-title {
-  font-size: 1.75rem;
+  font-size: var(--text-xl);
   font-weight: 700;
-  color: #ffffff;
+  color: var(--color-text);
   margin-bottom: 1rem;
 }
 
 .empty-message {
-  font-size: 1rem;
+  font-size: var(--text-base);
   color: var(--color-text-muted);
   max-width: 400px;
 }
@@ -537,27 +537,27 @@
   }
 
   .loading-text {
-    font-size: 1rem;
+    font-size: var(--text-base);
   }
 
   .error-icon,
   .empty-icon {
-    font-size: 3rem;
+    font-size: var(--text-3xl);
   }
 
   .error-title,
   .empty-title {
-    font-size: 1.5rem;
+    font-size: var(--text-xl);
   }
 
   .error-message,
   .empty-message {
-    font-size: 0.95rem;
+    font-size: var(--text-sm);
   }
 
   .btn-retry {
     padding: 0.95rem 2.25rem;
-    font-size: 0.95rem;
+    font-size: var(--text-sm);
   }
 }
 
@@ -575,7 +575,7 @@
 
   .error-title,
   .empty-title {
-    font-size: 1.35rem;
+    font-size: var(--text-lg);
   }
 }
 
@@ -623,9 +623,9 @@
   position: absolute;
   top: 1.5rem;
   right: 1.5rem;
-  background: #000000;
+  background: var(--color-bg);
   border: 1px solid var(--color-border);
-  color: #ffffff;
+  color: var(--color-text);
   width: 45px;
   height: 45px;
   border-radius: 50%;
@@ -638,8 +638,8 @@
 }
 
 .modal-close:hover {
-  background: #ffffff;
-  color: #000000;
+  background: var(--color-text);
+  color: var(--color-bg);
   transform: rotate(90deg);
 }
 
@@ -678,12 +678,12 @@
   top: 50%;
   transform: translateY(-50%);
   background: rgba(0, 0, 0, 0.7);
-  border: 1px solid #ffffff;
-  color: #ffffff;
+  border: 1px solid var(--color-text);
+  color: var(--color-text);
   width: 45px;
   height: 45px;
   border-radius: 50%;
-  font-size: 2rem;
+  font-size: var(--text-2xl);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -693,8 +693,8 @@
 }
 
 .carousel-btn:hover {
-  background: #ffffff;
-  color: #000000;
+  background: var(--color-text);
+  color: var(--color-bg);
 }
 
 .carousel-btn.prev {
@@ -722,7 +722,7 @@
 }
 
 .image-indicator.active {
-  background: #ffffff;
+  background: var(--color-text);
   width: 36px;
   border-radius: var(--radius-sm);
 }
@@ -737,10 +737,10 @@
 .modal-badge {
   display: inline-block;
   padding: 0.5rem 1.25rem;
-  background: #ffffff;
-  color: #000000;
+  background: var(--color-text);
+  color: var(--color-bg);
   border-radius: var(--radius-sm);
-  font-size: 0.75rem;
+  font-size: var(--text-xs);
   font-weight: 600;
   text-transform: uppercase;
   letter-spacing: 1px;
@@ -748,22 +748,22 @@
 }
 
 .modal-title {
-  font-size: 2rem;
+  font-size: var(--text-2xl);
   font-weight: 700;
-  color: #ffffff;
+  color: var(--color-text);
   margin: 0;
   line-height: 1.2;
 }
 
 .modal-price {
-  font-size: 2.25rem;
+  font-size: var(--text-2xl);
   font-weight: 700;
-  color: #ffffff;
+  color: var(--color-text);
   margin: 0;
 }
 
 .modal-description {
-  font-size: 1rem;
+  font-size: var(--text-base);
   color: var(--color-text-muted);
   line-height: 1.7;
   margin: 0;
@@ -778,9 +778,9 @@
 }
 
 .modal-size-label {
-  font-size: 1rem;
+  font-size: var(--text-base);
   font-weight: 600;
-  color: #ffffff;
+  color: var(--color-text);
   display: flex;
   align-items: center;
   gap: 0.35rem;
@@ -788,7 +788,7 @@
 
 .required-star {
   color: var(--color-sale);
-  font-size: 1.1rem;
+  font-size: var(--text-base);
   line-height: 1;
 }
 
@@ -802,23 +802,23 @@
   padding: 0.875rem;
   background: transparent;
   border: 2px solid var(--color-border);
-  color: #ffffff;
+  color: var(--color-text);
   border-radius: var(--radius-md);
-  font-size: 1rem;
+  font-size: var(--text-base);
   font-weight: 600;
   cursor: pointer;
   transition: all 0.3s ease;
 }
 
 .modal-size-btn:hover {
-  border-color: #ffffff;
-  background: rgba(255, 255, 255, 0.05);
+  border-color: var(--color-text);
+  background: rgba(var(--rgb-text), 0.05);
 }
 
 .modal-size-btn.active {
-  background: #ffffff;
-  color: #000000;
-  border-color: #ffffff;
+  background: var(--color-text);
+  color: var(--color-bg);
+  border-color: var(--color-text);
 }
 
 .modal-size-btn.error-shake {
@@ -839,7 +839,7 @@
   border: 1px solid rgba(255, 71, 87, 0.3);
   border-radius: var(--radius-sm);
   color: var(--color-sale);
-  font-size: 0.9rem;
+  font-size: var(--text-sm);
   font-weight: 500;
   display: flex;
   align-items: center;
@@ -861,11 +861,11 @@
 .modal-add-to-cart {
   width: 100%;
   padding: 1.125rem 2rem;
-  background: #ffffff;
-  color: #000000;
+  background: var(--color-text);
+  color: var(--color-bg);
   border: none;
   border-radius: var(--radius-md);
-  font-size: 1.05rem;
+  font-size: var(--text-base);
   font-weight: 700;
   display: flex;
   align-items: center;
@@ -879,9 +879,9 @@
 }
 
 .modal-add-to-cart:hover {
-  background: #f0f0f0;
+  background: var(--color-text-hover);
   transform: translateY(-2px);
-  box-shadow: 0 8px 24px rgba(255, 255, 255, 0.3);
+  box-shadow: 0 8px 24px rgba(var(--rgb-text), 0.3);
 }
 
 /* Mobile Responsive */
@@ -908,11 +908,11 @@
   }
   
   .modal-title {
-    font-size: 1.675rem;
+    font-size: var(--text-xl);
   }
   
   .modal-price {
-    font-size: 1.9rem;
+    font-size: var(--text-2xl);
   }
 }
 
@@ -948,7 +948,7 @@
   .carousel-btn {
     width: 37px;
     height: 37px;
-    font-size: 1.45rem;
+    font-size: var(--text-xl);
   }
   
   .carousel-btn.prev {
@@ -961,38 +961,38 @@
   
   .modal-badge {
     padding: 0.425rem 0.975rem;
-    font-size: 0.7rem;
+    font-size: var(--text-2xs);
   }
   
   .modal-title {
-    font-size: 1.45rem;
+    font-size: var(--text-xl);
   }
   
   .modal-price {
-    font-size: 1.675rem;
+    font-size: var(--text-xl);
   }
   
   .modal-description {
-    font-size: 0.925rem;
+    font-size: var(--text-sm);
   }
   
   .modal-size-label {
-    font-size: 0.875rem;
+    font-size: var(--text-sm);
   }
   
   .modal-size-btn {
     padding: 0.725rem;
-    font-size: 0.875rem;
+    font-size: var(--text-sm);
   }
   
   .size-error-message {
-    font-size: 0.825rem;
+    font-size: var(--text-sm);
     padding: 0.625rem 0.85rem;
   }
   
   .modal-add-to-cart {
     padding: 0.975rem 1.65rem;
-    font-size: 0.925rem;
+    font-size: var(--text-sm);
   }
 }
 
@@ -1031,7 +1031,7 @@
   .carousel-btn {
     width: 34px;
     height: 34px;
-    font-size: 1.2rem;
+    font-size: var(--text-md);
   }
   
   .carousel-btn.prev {
@@ -1057,19 +1057,19 @@
   
   .modal-badge {
     padding: 0.375rem 0.85rem;
-    font-size: 0.65rem;
+    font-size: var(--text-2xs);
   }
   
   .modal-title {
-    font-size: 1.3rem;
+    font-size: var(--text-lg);
   }
   
   .modal-price {
-    font-size: 1.45rem;
+    font-size: var(--text-xl);
   }
   
   .modal-description {
-    font-size: 0.85rem;
+    font-size: var(--text-sm);
     line-height: 1.6;
   }
   
@@ -1079,7 +1079,7 @@
   }
   
   .modal-size-label {
-    font-size: 0.825rem;
+    font-size: var(--text-sm);
   }
   
   .modal-size-options {
@@ -1088,17 +1088,17 @@
   
   .modal-size-btn {
     padding: 0.625rem 0.475rem;
-    font-size: 0.825rem;
+    font-size: var(--text-sm);
   }
   
   .size-error-message {
-    font-size: 0.775rem;
+    font-size: var(--text-xs);
     padding: 0.575rem 0.725rem;
   }
   
   .modal-add-to-cart {
     padding: 0.925rem 1.4rem;
-    font-size: 0.825rem;
+    font-size: var(--text-sm);
     letter-spacing: 0.5px;
     margin-top: 0.725rem;
   }
@@ -1137,21 +1137,21 @@
   }
   
   .modal-title {
-    font-size: 1.2rem;
+    font-size: var(--text-md);
   }
   
   .modal-price {
-    font-size: 1.35rem;
+    font-size: var(--text-lg);
   }
   
   .modal-size-btn {
     padding: 0.6rem 0.4rem;
-    font-size: 0.8rem;
+    font-size: var(--text-xs);
   }
   
   .modal-add-to-cart {
     padding: 0.875rem 1.25rem;
-    font-size: 0.8rem;
+    font-size: var(--text-xs);
   }
 }
 
@@ -1223,26 +1223,26 @@
   background: var(--black);
   color: var(--white);
   border-radius: var(--radius-md);
-  font-size: 0.875rem;
+  font-size: var(--text-sm);
   font-weight: 600;
   margin-bottom: 1rem;
 }
 
 .modal-product-title {
-  font-size: 2.5rem;
+  font-size: var(--text-3xl);
   font-weight: 700;
   margin-bottom: 1rem;
 }
 
 .modal-product-description {
-  font-size: 1.125rem;
+  font-size: var(--text-md);
   opacity: 0.7;
   line-height: 1.7;
   margin-bottom: 1.5rem;
 }
 
 .modal-product-price {
-  font-size: 3rem;
+  font-size: var(--text-3xl);
   font-weight: 700;
   margin-bottom: 2rem;
 }
@@ -1257,7 +1257,7 @@
   color: var(--white);
   border: none;
   border-radius: var(--radius-sm);
-  font-size: 1.125rem;
+  font-size: var(--text-md);
   font-weight: 700;
   cursor: pointer;
   transition: opacity 0.3s ease;
@@ -1269,7 +1269,7 @@
 
 @media (max-width: 768px) {
   .products-hero-title {
-    font-size: 2rem;
+    font-size: var(--text-2xl);
   }
 
   .modal-grid {
@@ -1294,9 +1294,9 @@
   padding: 0.75rem 1.5rem;
   background: var(--color-surface-2);
   border: 1px solid var(--color-border);
-  color: #ffffff;
+  color: var(--color-text);
   border-radius: var(--radius-sm);
-  font-size: 0.95rem;
+  font-size: var(--text-sm);
   font-weight: 500;
   cursor: pointer;
   transition: all 0.3s ease;
@@ -1304,9 +1304,9 @@
 
 .category-btn:hover,
 .category-btn.active {
-  background: #ffffff;
-  color: #000000;
-  border-color: #ffffff;
+  background: var(--color-text);
+  color: var(--color-bg);
+  border-color: var(--color-text);
 }
 
 .btn-add-to-cart {
@@ -1315,11 +1315,11 @@
   justify-content: center;
   gap: 0.5rem;
   padding: 0.75rem 1.5rem;
-  background: #ffffff;
-  color: #000000;
-  border: 1px solid #ffffff;
+  background: var(--color-text);
+  color: var(--color-bg);
+  border: 1px solid var(--color-text);
   border-radius: var(--radius-sm);
-  font-size: 0.95rem;
+  font-size: var(--text-sm);
   font-weight: 600;
   cursor: pointer;
   transition: all 0.3s ease;
@@ -1327,7 +1327,7 @@
 
 .btn-add-to-cart:hover {
   background: transparent;
-  color: #ffffff;
+  color: var(--color-text);
 }
 
 /* Product card details (previously only defined in the admin stylesheet) */
@@ -1359,15 +1359,15 @@
 }
 
 .products-page .original-price {
-  font-size: 0.95rem;
+  font-size: var(--text-sm);
   color: var(--color-text-muted);
   text-decoration: line-through;
 }
 
 .products-page .final-price {
-  font-size: 1.25rem;
+  font-size: var(--text-lg);
   font-weight: 700;
-  color: #ffffff;
+  color: var(--color-text);
 }
 
 .products-page .discount-badge {
@@ -1376,9 +1376,9 @@
   left: 0.75rem;
   padding: 0.25rem 0.625rem;
   background: var(--color-sale);
-  color: #ffffff;
+  color: var(--color-text);
   border-radius: var(--radius-sm);
-  font-size: 0.75rem;
+  font-size: var(--text-xs);
   font-weight: 600;
 }
 
@@ -1393,6 +1393,6 @@
 
   .category-btn {
     padding: 0.6rem 1.1rem;
-    font-size: 0.85rem;
+    font-size: var(--text-sm);
   }
 }

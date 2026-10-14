@@ -14,14 +14,14 @@
 }
 
 .track-orders-header h1 {
-  font-size: 2.5rem;
+  font-size: var(--text-3xl);
   font-weight: 700;
   color: var(--color-text);
   margin-bottom: 10px;
 }
 
 .track-orders-header p {
-  font-size: 1.1rem;
+  font-size: var(--text-base);
   color: var(--color-text-muted);
 }
 
@@ -39,14 +39,14 @@
 
 .not-authenticated h2,
 .no-orders h2 {
-  font-size: 1.8rem;
+  font-size: var(--text-2xl);
   color: var(--color-text);
   margin-bottom: 10px;
 }
 
 .not-authenticated p,
 .no-orders p {
-  font-size: 1.1rem;
+  font-size: var(--text-base);
   color: var(--color-text-muted);
   line-height: 1.6;
 }
@@ -62,16 +62,17 @@
 }
 
 .order-card {
-  background: white;
+  background: var(--color-bg);
+  border: 1px solid var(--color-border);
   border-radius: var(--radius-md);
   padding: 24px;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+  box-shadow: none;
   transition: transform 0.2s, box-shadow 0.2s;
 }
 
 .order-card:hover {
   transform: translateY(-2px);
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+  border-color: var(--color-border-strong);
 }
 
 .order-header {
@@ -80,17 +81,17 @@
   align-items: flex-start;
   margin-bottom: 20px;
   padding-bottom: 20px;
-  border-bottom: 1px solid #e0e0e0;
+  border-bottom: 1px solid var(--color-border);
 }
 
 .order-info h3 {
-  font-size: 1.3rem;
-  color: var(--color-surface-2);
+  font-size: var(--text-lg);
+  color: var(--color-text);
   margin-bottom: 8px;
 }
 
 .order-date {
-  font-size: 0.9rem;
+  font-size: var(--text-sm);
   color: var(--color-text-subtle);
 }
 
@@ -99,7 +100,7 @@
   align-items: center;
   gap: 8px;
   font-weight: 600;
-  font-size: 1rem;
+  font-size: var(--text-base);
 }
 
 .order-items {
@@ -113,7 +114,7 @@
   display: flex;
   gap: 16px;
   padding: 16px;
-  background: #f8f9fa;
+  background: var(--color-surface);
   border-radius: var(--radius-md);
 }
 
@@ -136,20 +137,20 @@
 }
 
 .order-item-details h4 {
-  font-size: 1.1rem;
-  color: var(--color-surface-2);
+  font-size: var(--text-base);
+  color: var(--color-text);
   margin-bottom: 8px;
 }
 
 .order-item-details p {
-  font-size: 0.9rem;
+  font-size: var(--text-sm);
   color: var(--color-text-subtle);
   margin: 4px 0;
 }
 
 .order-item-price {
   font-weight: 600;
-  color: var(--color-surface-2) !important;
+  color: var(--color-text) !important;
   margin-top: 8px !important;
 }
 
@@ -158,7 +159,7 @@
   grid-template-columns: 1fr 1fr;
   gap: 24px;
   padding-top: 20px;
-  border-top: 1px solid #e0e0e0;
+  border-top: 1px solid var(--color-border);
 }
 
 .order-summary {
@@ -170,21 +171,21 @@
 .summary-row {
   display: flex;
   justify-content: space-between;
-  font-size: 0.95rem;
+  font-size: var(--text-sm);
   color: var(--color-text-subtle);
 }
 
 .summary-row.total {
-  font-size: 1.2rem;
+  font-size: var(--text-md);
   font-weight: 700;
-  color: var(--color-surface-2);
+  color: var(--color-text);
   padding-top: 12px;
-  border-top: 2px solid #e0e0e0;
+  border-top: 2px solid var(--color-border);
   margin-top: 4px;
 }
 
 .order-delivery {
-  font-size: 0.9rem;
+  font-size: var(--text-sm);
   color: var(--color-text-subtle);
 }
 
@@ -193,7 +194,7 @@
 }
 
 .order-delivery strong {
-  color: var(--color-surface-2);
+  color: var(--color-text);
 }
 
 @media (max-width: 768px) {
@@ -202,7 +203,7 @@
   }
   
   .track-orders-header h1 {
-    font-size: 2rem;
+    font-size: var(--text-2xl);
   }
 
   .order-header {
@@ -230,11 +231,11 @@
   }
   
   .track-orders-header h1 {
-    font-size: 1.75rem;
+    font-size: var(--text-xl);
   }
   
   .track-orders-header p {
-    font-size: 0.95rem;
+    font-size: var(--text-sm);
   }
   
   .order-card {
@@ -242,11 +243,11 @@
   }
   
   .order-info h3 {
-    font-size: 1.1rem;
+    font-size: var(--text-base);
   }
   
   .order-date {
-    font-size: 0.8rem;
+    font-size: var(--text-xs);
   }
   
   .order-item {
@@ -258,17 +259,17 @@
   }
   
   .order-item-details h4 {
-    font-size: 1rem;
+    font-size: var(--text-base);
   }
   
   .order-item-details p {
-    font-size: 0.85rem;
+    font-size: var(--text-sm);
   }
 }
 
 @media (max-width: 375px) {
   .track-orders-header h1 {
-    font-size: 1.5rem;
+    font-size: var(--text-xl);
   }
   
   .order-card {

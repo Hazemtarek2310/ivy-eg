@@ -17,23 +17,18 @@ Extracted from the existing React storefront (`src/`) so the Shopify Online Stor
 
 ### Color
 
+White page, near-black ink (storefront). Admin keeps the dark palette, scoped in `src/index.css`.
+
 | Token | Hex | Use |
 |--------|-----|-----|
-| `--color-background` | `#000000` | Page background |
-| `--color-surface` | `#0a0a0a` | Section / elevated bg |
-| `--color-surface-2` | `#1a1a1a` | Cards, panels |
-| `--color-foreground` | `#ffffff` | Primary text / icons |
-| `--color-foreground-muted` | `#b0b0b0` | Secondary text |
-| `--color-border` | `#333333` | Dividers, card borders |
-| `--color-border-subtle` | `rgba(255,255,255,0.1)` | Header / soft borders |
-| `--color-button` | `#ffffff` | Primary button fill |
-| `--color-button-text` | `#000000` | Primary button text |
-| `--color-button-outline` | `#ffffff` | Ghost / outline buttons |
-| `--color-success` | `#4ade80` | In stock |
-| `--color-warning` | `#fbbf24` | Low stock |
-| `--color-error` | `#ff4757` | Errors / sale accents |
-
-Accent in the live app is high-contrast black/white (not blue/gold despite README marketing copy). Theme follows **actual CSS**: monochrome premium.
+| `--color-bg` | `#ffffff` | Page background |
+| `--color-surface` / `-2` / `-3` | `#f6f6f6` / `#efefef` / `#e4e4e4` | Sections, cards, skeletons |
+| `--color-text` | `#0a0a0a` | Primary text, primary button fill |
+| `--color-text-hover` | `#2b2b2b` | Primary button hover |
+| `--color-text-muted` / `-subtle` | `#5c5c5c` / `#767676` | Secondary text (both pass 4.5:1) |
+| `--color-border` / `-strong` | `#e6e6e6` / `#bdbdbd` | Dividers, inputs |
+| `--color-sale` / `--color-error` | `#d62839` | Sale prices, errors |
+| `--color-success` / `--color-warning` | `#15803d` / `#b45309` | Stock states |
 
 ### Typography
 

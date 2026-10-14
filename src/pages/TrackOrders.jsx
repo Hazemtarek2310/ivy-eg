@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react'
 import { Link } from 'react-router-dom'
 import { useUser } from '../context/UserContext'
 import { userAPI, getImageUrl } from '../services/api'
+import { handleImageError } from '../utils/product'
 import { OrderSkeleton } from '../components/LoadingSkeleton'
 import { HiClock, HiCheckCircle, HiTruck, HiXCircle, HiShoppingBag } from 'react-icons/hi'
 import './TrackOrders.css'
@@ -78,7 +79,7 @@ function TrackOrders() {
       case 'cancelled':
         return '#ff4757'
       default:
-        return '#b0b0b0'
+        return '#767676'
     }
   }
 
@@ -87,7 +88,7 @@ function TrackOrders() {
       <div className="track-orders-page">
         <div className="track-orders-container">
           <div className="not-authenticated">
-            <HiShoppingBag size={64} style={{ color: '#b0b0b0', marginBottom: '20px' }} />
+            <HiShoppingBag size={64} style={{ color: '#767676', marginBottom: '20px' }} />
             <h2>Check on your order</h2>
             <p>Send us your order number and phone number and we'll update you on its status.</p>
             <Link to="/contact" className="btn btn--primary">Contact us</Link>
@@ -125,7 +126,7 @@ function TrackOrders() {
 
         {orders.length === 0 ? (
           <div className="no-orders">
-            <HiShoppingBag size={64} style={{ color: '#b0b0b0', marginBottom: '20px' }} />
+            <HiShoppingBag size={64} style={{ color: '#767676', marginBottom: '20px' }} />
             <h2>No Orders Yet</h2>
             <p>You haven't placed any orders yet. Start shopping to see your orders here!</p>
           </div>
@@ -164,9 +165,7 @@ function TrackOrders() {
                         alt={item.title}
                         loading="lazy"
                         decoding="async"
-                        onError={(e) => {
-                          e.target.src = '/IMGs/IVY-03.png'
-                        }}
+                        onError={handleImageError}
                       />
                       </div>
                       <div className="order-item-details">

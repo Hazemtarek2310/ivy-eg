@@ -1,10 +1,10 @@
-.admin-orders-page {
+.admin-layout .admin-orders-page {
   max-width: 1400px;
   margin: 0 auto;
 }
 
 /* Orders Controls */
-.orders-controls {
+.admin-layout .orders-controls {
   background: #1a1a1a;
   border: 1px solid #333333;
   border-radius: 12px;
@@ -12,7 +12,7 @@
   margin-bottom: 2rem;
 }
 
-.search-box {
+.admin-layout .search-box {
   display: flex;
   align-items: center;
   gap: 0.75rem;
@@ -23,7 +23,7 @@
   margin-bottom: 1.25rem;
 }
 
-.search-box input {
+.admin-layout .search-box input {
   flex: 1;
   background: transparent;
   border: none;
@@ -32,17 +32,17 @@
   outline: none;
 }
 
-.search-box input::placeholder {
+.admin-layout .search-box input::placeholder {
   color: #666666;
 }
 
-.status-filters {
+.admin-layout .status-filters {
   display: flex;
   gap: 0.75rem;
   flex-wrap: wrap;
 }
 
-.filter-btn {
+.admin-layout .filter-btn {
   padding: 0.625rem 1.25rem;
   background: transparent;
   border: 1px solid #333333;
@@ -55,25 +55,25 @@
   text-transform: capitalize;
 }
 
-.filter-btn:hover {
+.admin-layout .filter-btn:hover {
   background: #0a0a0a;
   color: #ffffff;
 }
 
-.filter-btn.active {
+.admin-layout .filter-btn.active {
   background: #ffffff;
   color: #000000;
   border-color: #ffffff;
 }
 
 /* Orders List */
-.orders-list {
+.admin-layout .orders-list {
   display: flex;
   flex-direction: column;
   gap: 1.25rem;
 }
 
-.no-orders {
+.admin-layout .no-orders {
   background: #1a1a1a;
   border: 1px solid #333333;
   border-radius: 12px;
@@ -82,7 +82,7 @@
   color: #b0b0b0;
 }
 
-.order-card {
+.admin-layout .order-card {
   background: #1a1a1a;
   border: 1px solid #333333;
   border-radius: 12px;
@@ -90,12 +90,12 @@
   transition: all 0.3s ease;
 }
 
-.order-card:hover {
+.admin-layout .order-card:hover {
   border-color: #ffffff20;
   transform: translateY(-2px);
 }
 
-.order-card-header {
+.admin-layout .order-card-header {
   display: flex;
   justify-content: space-between;
   align-items: center;
@@ -104,20 +104,20 @@
   border-bottom: 1px solid #333333;
 }
 
-.order-id-section {
+.admin-layout .order-id-section {
   display: flex;
   align-items: center;
   gap: 1rem;
 }
 
-.order-id {
+.admin-layout .order-id {
   font-family: monospace;
   font-size: 1.125rem;
   font-weight: 600;
   color: #ffffff;
 }
 
-.order-status-badge {
+.admin-layout .order-status-badge {
   padding: 0.375rem 0.875rem;
   border-radius: 20px;
   font-size: 0.75rem;
@@ -125,7 +125,7 @@
   text-transform: capitalize;
 }
 
-.btn-view {
+.admin-layout .btn-view {
   display: flex;
   align-items: center;
   gap: 0.5rem;
@@ -139,49 +139,49 @@
   transition: all 0.3s ease;
 }
 
-.btn-view:hover {
+.admin-layout .btn-view:hover {
   background: #ffffff;
   color: #000000;
   border-color: #ffffff;
 }
 
-.order-card-body {
+.admin-layout .order-card-body {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
   gap: 1rem;
   margin-bottom: 1.25rem;
 }
 
-.order-info-item {
+.admin-layout .order-info-item {
   display: flex;
   flex-direction: column;
   gap: 0.35rem;
 }
 
-.order-info-item .label {
+.admin-layout .order-info-item .label {
   font-size: 0.8rem;
   color: #b0b0b0;
   text-transform: uppercase;
   letter-spacing: 0.5px;
 }
 
-.order-info-item .value {
+.admin-layout .order-info-item .value {
   font-size: 0.95rem;
   color: #ffffff;
   font-weight: 500;
 }
 
-.order-info-item .value.strong {
+.admin-layout .order-info-item .value.strong {
   font-weight: 700;
   font-size: 1.125rem;
 }
 
-.order-card-actions {
+.admin-layout .order-card-actions {
   display: flex;
   gap: 1rem;
 }
 
-.status-select {
+.admin-layout .status-select {
   flex: 1;
   padding: 0.75rem 1rem;
   background: #0a0a0a;
@@ -193,13 +193,13 @@
   transition: all 0.3s ease;
 }
 
-.status-select:focus {
+.admin-layout .status-select:focus {
   outline: none;
   border-color: #ffffff;
 }
 
 /* Modal */
-.modal-overlay {
+.admin-layout .modal-overlay {
   position: fixed;
   top: 0;
   left: 0;
@@ -219,7 +219,7 @@
   to { opacity: 1; }
 }
 
-.modal-content {
+.admin-layout .modal-content {
   background: #1a1a1a;
   border: 1px solid #333333;
   border-radius: 16px;
@@ -241,7 +241,7 @@
   }
 }
 
-.modal-header {
+.admin-layout .modal-header {
   display: flex;
   justify-content: space-between;
   align-items: center;
@@ -253,13 +253,13 @@
   z-index: 1;
 }
 
-.modal-header h2 {
+.admin-layout .modal-header h2 {
   font-size: 1.5rem;
   color: #ffffff;
   font-weight: 700;
 }
 
-.modal-close-btn {
+.admin-layout .modal-close-btn {
   background: transparent;
   border: none;
   color: #b0b0b0;
@@ -268,68 +268,68 @@
   transition: color 0.3s ease;
 }
 
-.modal-close-btn:hover {
+.admin-layout .modal-close-btn:hover {
   color: #ffffff;
 }
 
-.modal-body {
+.admin-layout .modal-body {
   padding: 2rem;
 }
 
-.modal-section {
+.admin-layout .modal-section {
   margin-bottom: 2rem;
   padding-bottom: 2rem;
   border-bottom: 1px solid #333333;
 }
 
-.modal-section:last-child {
+.admin-layout .modal-section:last-child {
   border-bottom: none;
   padding-bottom: 0;
 }
 
-.modal-section h3 {
+.admin-layout .modal-section h3 {
   font-size: 1.125rem;
   color: #ffffff;
   margin-bottom: 1.25rem;
   font-weight: 600;
 }
 
-.info-grid {
+.admin-layout .info-grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
   gap: 1.25rem;
 }
 
-.info-item {
+.admin-layout .info-item {
   display: flex;
   flex-direction: column;
   gap: 0.5rem;
 }
 
-.info-item.full-width {
+.admin-layout .info-item.full-width {
   grid-column: 1 / -1;
 }
 
-.info-item .label {
+.admin-layout .info-item .label {
   font-size: 0.8rem;
   color: #b0b0b0;
   text-transform: uppercase;
   letter-spacing: 0.5px;
 }
 
-.info-item span:not(.label) {
+.admin-layout .info-item span:not(.label) {
   font-size: 1rem;
   color: #ffffff;
   font-weight: 500;
 }
 
-.items-list {
+.admin-layout .items-list {
   display: flex;
   flex-direction: column;
   gap: 1rem;
 }
 
-.item-row {
+.admin-layout .item-row {
   display: flex;
   justify-content: space-between;
   align-items: center;
@@ -338,46 +338,46 @@
   border-radius: 8px;
 }
 
-.item-details {
+.admin-layout .item-details {
   display: flex;
   flex-direction: column;
   gap: 0.35rem;
 }
 
-.item-name {
+.admin-layout .item-name {
   font-size: 1rem;
   font-weight: 600;
   color: #ffffff;
 }
 
-.item-size {
+.admin-layout .item-size {
   font-size: 0.85rem;
   color: #b0b0b0;
 }
 
-.item-price-section {
+.admin-layout .item-price-section {
   display: flex;
   align-items: center;
   gap: 1rem;
 }
 
-.item-qty {
+.admin-layout .item-qty {
   color: #b0b0b0;
 }
 
-.item-price {
+.admin-layout .item-price {
   font-weight: 700;
   color: #ffffff;
   font-size: 1.125rem;
 }
 
-.shipping-fee-control {
+.admin-layout .shipping-fee-control {
   display: flex;
   align-items: center;
   gap: 1rem;
 }
 
-.shipping-fee-control label {
+.admin-layout .shipping-fee-control label {
   display: flex;
   align-items: center;
   gap: 0.5rem;
@@ -385,7 +385,7 @@
   font-weight: 500;
 }
 
-.shipping-fee-input {
+.admin-layout .shipping-fee-input {
   padding: 0.75rem 1rem;
   background: #0a0a0a;
   border: 1px solid #333333;
@@ -395,18 +395,18 @@
   width: 150px;
 }
 
-.shipping-fee-input:focus {
+.admin-layout .shipping-fee-input:focus {
   outline: none;
   border-color: #ffffff;
 }
 
-.order-summary {
+.admin-layout .order-summary {
   background: #0a0a0a;
   border-radius: 8px;
   padding: 1.5rem;
 }
 
-.summary-row {
+.admin-layout .summary-row {
   display: flex;
   justify-content: space-between;
   padding: 0.75rem 0;
@@ -414,7 +414,7 @@
   font-size: 1rem;
 }
 
-.summary-row.total {
+.admin-layout .summary-row.total {
   border-top: 2px solid #333333;
   margin-top: 0.5rem;
   padding-top: 1rem;
@@ -422,7 +422,7 @@
   font-weight: 700;
 }
 
-.status-select-modal {
+.admin-layout .status-select-modal {
   width: 100%;
   padding: 0.875rem 1.25rem;
   background: #0a0a0a;
@@ -433,110 +433,110 @@
   cursor: pointer;
 }
 
-.status-select-modal:focus {
+.admin-layout .status-select-modal:focus {
   outline: none;
   border-color: #ffffff;
 }
 
 /* Responsive */
 @media (max-width: 968px) {
-  .order-card-header {
+  .admin-layout .order-card-header {
     flex-direction: column;
     align-items: flex-start;
     gap: 1rem;
   }
 
-  .btn-view {
+  .admin-layout .btn-view {
     width: 100%;
     justify-content: center;
   }
 
-  .order-card-body {
+  .admin-layout .order-card-body {
     grid-template-columns: repeat(2, 1fr);
   }
 
-  .info-grid {
+  .admin-layout .info-grid {
     grid-template-columns: 1fr;
   }
 }
 
 @media (max-width: 768px) {
-  .orders-controls {
+  .admin-layout .orders-controls {
     padding: 1.25rem;
   }
 
-  .status-filters {
+  .admin-layout .status-filters {
     gap: 0.5rem;
   }
 
-  .filter-btn {
+  .admin-layout .filter-btn {
     padding: 0.5rem 1rem;
     font-size: 0.8rem;
   }
 
-  .order-card {
+  .admin-layout .order-card {
     padding: 1.25rem;
   }
 
-  .order-card-body {
+  .admin-layout .order-card-body {
     grid-template-columns: 1fr;
   }
 
-  .modal-header {
+  .admin-layout .modal-header {
     padding: 1.5rem;
   }
 
-  .modal-body {
+  .admin-layout .modal-body {
     padding: 1.5rem;
   }
 
-  .modal-section {
+  .admin-layout .modal-section {
     margin-bottom: 1.5rem;
     padding-bottom: 1.5rem;
   }
 
-  .item-row {
+  .admin-layout .item-row {
     flex-direction: column;
     align-items: flex-start;
     gap: 0.75rem;
   }
 
-  .item-price-section {
+  .admin-layout .item-price-section {
     width: 100%;
     justify-content: space-between;
   }
 
-  .shipping-fee-control {
+  .admin-layout .shipping-fee-control {
     flex-direction: column;
     align-items: flex-start;
     gap: 0.75rem;
   }
 
-  .shipping-fee-input {
+  .admin-layout .shipping-fee-input {
     width: 100%;
   }
 }
 
 @media (max-width: 480px) {
-  .orders-controls {
+  .admin-layout .orders-controls {
     padding: 1rem;
   }
 
-  .search-box {
+  .admin-layout .search-box {
     padding: 0.75rem 1rem;
   }
 
-  .order-id-section {
+  .admin-layout .order-id-section {
     flex-direction: column;
     align-items: flex-start;
     gap: 0.5rem;
   }
 
-  .modal-header h2 {
+  .admin-layout .modal-header h2 {
     font-size: 1.25rem;
   }
 
-  .modal-section h3 {
+  .admin-layout .modal-section h3 {
     font-size: 1rem;
   }
 }

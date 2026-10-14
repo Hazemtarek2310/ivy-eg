@@ -1,6 +1,7 @@
 import React from 'react'
 import { useNavigate, Link } from 'react-router-dom'
 import { useCart } from '../context/CartContext'
+import { FALLBACK_IMAGE, handleImageError } from '../utils/product'
 import { HiX, HiHome, HiShoppingCart } from 'react-icons/hi'
 import './CartPage.css'
 
@@ -56,13 +57,12 @@ function CartPage() {
               <div key={item.lineId} className="cart-page-item">
                 <Link to={`/products/${item.id}`} className="cart-page-item-icon">
                   <img
-                    src={item.image || '/IMGs/IVY-03.png'}
+                    src={item.image || FALLBACK_IMAGE}
+                    className={item.image ? undefined : 'is-fallback'}
                     alt={item.name}
                     loading="lazy"
                     decoding="async"
-                    onError={(e) => {
-                      if (!e.currentTarget.src.endsWith('/IMGs/IVY-03.png')) e.currentTarget.src = '/IMGs/IVY-03.png'
-                    }}
+                    onError={handleImageError}
                   />
                 </Link>
 

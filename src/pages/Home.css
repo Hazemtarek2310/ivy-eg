@@ -16,7 +16,7 @@
   justify-content: center;
   padding: 2.5rem 1.25rem;
   text-align: center;
-  background: linear-gradient(180deg, #000000 0%, var(--color-surface) 100%);
+  background: linear-gradient(180deg, var(--color-bg) 0%, var(--color-surface) 100%);
   overflow: hidden;
   width: 100%;
   box-sizing: border-box;
@@ -30,7 +30,7 @@
   transform: translateX(-50%);
   width: 150%;
   height: 100%;
-  background: radial-gradient(circle at center, rgba(255, 255, 255, 0.03) 0%, transparent 70%);
+  background: radial-gradient(circle at center, rgba(var(--rgb-text), 0.03) 0%, transparent 70%);
   pointer-events: none;
 }
 
@@ -45,7 +45,7 @@
   height: 180px;
   width: auto;
   margin-bottom: 2.5rem;
-  filter: brightness(0) invert(1) drop-shadow(0 0 40px rgba(255, 255, 255, 0.1));
+  filter: var(--logo-filter);
   animation: fadeInScale 1.2s ease-out;
 }
 
@@ -61,9 +61,9 @@
 }
 
 .hero-slogan {
-  font-size: 1.5rem;
+  font-size: var(--text-xl);
   font-weight: 400;
-  color: #ffffff;
+  color: var(--color-text);
   margin-bottom: 3rem;
   letter-spacing: 0.3rem;
   text-transform: uppercase;
@@ -80,7 +80,7 @@
   left: 0;
   right: 0;
   height: 1px;
-  background: linear-gradient(90deg, transparent, #ffffff, transparent);
+  background: linear-gradient(90deg, transparent, var(--color-text), transparent);
 }
 
 .hero-slogan::before {
@@ -107,25 +107,25 @@
   align-items: center;
   gap: 0.875rem;
   padding: 1.125rem 2.75rem;
-  background: #ffffff;
-  color: #000000;
-  border: 2px solid #ffffff;
+  background: var(--color-text);
+  color: var(--color-bg);
+  border: 2px solid var(--color-text);
   border-radius: var(--radius-sm);
-  font-size: 1rem;
+  font-size: var(--text-base);
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 1.5px;
   cursor: pointer;
   transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
-  box-shadow: 0 10px 30px rgba(255, 255, 255, 0.1);
+  box-shadow: 0 10px 30px rgba(var(--rgb-text), 0.1);
   animation: fadeInUp 1.2s ease-out 0.6s both;
 }
 
 .hero-cta:hover {
   background: transparent;
-  color: #ffffff;
+  color: var(--color-text);
   transform: translateY(-3px);
-  box-shadow: 0 15px 40px rgba(255, 255, 255, 0.15);
+  box-shadow: 0 15px 40px rgba(var(--rgb-text), 0.15);
 }
 
 .hero-cta:active {
@@ -151,11 +151,11 @@
   }
   
   .section-title {
-    font-size: 1.65rem;
+    font-size: var(--text-xl);
   }
   
   .section-subtitle {
-    font-size: 0.925rem;
+    font-size: var(--text-sm);
   }
 
   .no-products-container {
@@ -164,15 +164,15 @@
   }
 
   .no-products-icon {
-    font-size: 3rem;
+    font-size: var(--text-3xl);
   }
 
   .no-products-title {
-    font-size: 1.5rem;
+    font-size: var(--text-xl);
   }
 
   .no-products-message {
-    font-size: 0.95rem;
+    font-size: var(--text-sm);
   }
   
   .product-showcase {
@@ -189,17 +189,17 @@
   }
   
   .product-name {
-    font-size: 1.4rem;
+    font-size: var(--text-lg);
   }
   
   .product-price {
-    font-size: 1.4rem;
+    font-size: var(--text-lg);
   }
   
   .btn-primary,
   .btn-secondary {
     padding: 0.7rem 1.15rem;
-    font-size: 0.875rem;
+    font-size: var(--text-sm);
   }
 }
 
@@ -213,11 +213,11 @@
   }
   
   .section-title {
-    font-size: 1.4rem;
+    font-size: var(--text-lg);
   }
   
   .section-subtitle {
-    font-size: 0.825rem;
+    font-size: var(--text-sm);
   }
   
   .product-showcase {
@@ -244,15 +244,15 @@
   }
   
   .product-name {
-    font-size: 1.15rem;
+    font-size: var(--text-md);
   }
   
   .product-description {
-    font-size: 0.8rem;
+    font-size: var(--text-xs);
   }
   
   .product-price {
-    font-size: 1.15rem;
+    font-size: var(--text-md);
   }
   
   .product-actions {
@@ -263,7 +263,7 @@
   .btn-primary,
   .btn-secondary {
     padding: 0.625rem 0.95rem;
-    font-size: 0.775rem;
+    font-size: var(--text-xs);
   }
   
   .showcase-indicators {
@@ -314,14 +314,14 @@
 }
 
 .section-title {
-  font-size: 2.5rem;
+  font-size: var(--text-3xl);
   font-weight: 700;
   margin-bottom: 1rem;
-  color: #ffffff;
+  color: var(--color-text);
 }
 
 .section-subtitle {
-  font-size: 1.125rem;
+  font-size: var(--text-md);
   color: var(--color-text-muted);
 }
 
@@ -346,14 +346,14 @@
 }
 
 .no-products-title {
-  font-size: 1.75rem;
+  font-size: var(--text-xl);
   font-weight: 700;
-  color: #ffffff;
+  color: var(--color-text);
   margin-bottom: 1rem;
 }
 
 .no-products-message {
-  font-size: 1rem;
+  font-size: var(--text-base);
   color: var(--color-text-muted);
   max-width: 400px;
 }
@@ -370,7 +370,7 @@
 .showcase-arrow {
   background: var(--color-surface-2);
   border: 1px solid var(--color-border);
-  color: #ffffff;
+  color: var(--color-text);
   width: 50px;
   height: 50px;
   border-radius: var(--radius-sm);
@@ -382,9 +382,9 @@
 }
 
 .showcase-arrow:hover {
-  background: #ffffff;
-  color: #000000;
-  border-color: #ffffff;
+  background: var(--color-text);
+  color: var(--color-bg);
+  border-color: var(--color-text);
 }
 
 .product-card-container {
@@ -411,7 +411,7 @@
   background: var(--color-surface);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-md);
-  color: #ffffff;
+  color: var(--color-text);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -419,23 +419,23 @@
 }
 
 .product-name {
-  font-size: 2rem;
+  font-size: var(--text-2xl);
   font-weight: 700;
   margin-bottom: 0.75rem;
-  color: #ffffff;
+  color: var(--color-text);
 }
 
 .product-description {
-  font-size: 1rem;
+  font-size: var(--text-base);
   color: var(--color-text-muted);
   margin-bottom: 1.5rem;
 }
 
 .product-price {
-  font-size: 2rem;
+  font-size: var(--text-2xl);
   font-weight: 700;
   margin-bottom: 1.5rem;
-  color: #ffffff;
+  color: var(--color-text);
 }
 
 .product-actions {
@@ -448,15 +448,15 @@
   flex: 1;
   padding: 0.875rem 1.5rem;
   border-radius: var(--radius-sm);
-  font-size: 1rem;
+  font-size: var(--text-base);
   font-weight: 600;
   cursor: pointer;
   transition: all 0.3s ease;
 }
 
 .btn-primary {
-  background: #ffffff;
-  color: #000000;
+  background: var(--color-text);
+  color: var(--color-bg);
   border: none;
 }
 
@@ -466,13 +466,13 @@
 
 .btn-secondary {
   background: transparent;
-  color: #ffffff;
-  border: 1px solid #ffffff;
+  color: var(--color-text);
+  border: 1px solid var(--color-text);
 }
 
 .btn-secondary:hover {
-  background: #ffffff;
-  color: #000000;
+  background: var(--color-text);
+  color: var(--color-bg);
 }
 
 .showcase-indicators {
@@ -492,7 +492,7 @@
 }
 
 .indicator.active {
-  background: #ffffff;
+  background: var(--color-text);
   width: 32px;
   border-radius: var(--radius-sm);
 }
@@ -513,15 +513,15 @@
 }
 
 .contact-section-title {
-  font-size: 3rem;
+  font-size: var(--text-3xl);
   font-weight: 700;
-  color: #ffffff;
+  color: var(--color-text);
   margin-bottom: 1rem;
   letter-spacing: 0.1rem;
 }
 
 .contact-section-subtitle {
-  font-size: 1.125rem;
+  font-size: var(--text-md);
   color: var(--color-text-muted);
   margin-bottom: 3rem;
   line-height: 1.8;
@@ -543,12 +543,12 @@
   display: flex;
   align-items: center;
   gap: 1rem;
-  color: #ffffff;
-  font-size: 1.125rem;
+  color: var(--color-text);
+  font-size: var(--text-md);
 }
 
 .contact-email a {
-  color: #ffffff;
+  color: var(--color-text);
   text-decoration: none;
   transition: opacity 0.3s ease;
 }
@@ -565,7 +565,7 @@
 }
 
 .social-icon-link {
-  color: #ffffff;
+  color: var(--color-text);
   width: 45px;
   height: 45px;
   display: flex;
@@ -577,9 +577,9 @@
 }
 
 .social-icon-link:hover {
-  border-color: #ffffff;
-  background: #ffffff;
-  color: #000000;
+  border-color: var(--color-text);
+  background: var(--color-text);
+  color: var(--color-bg);
   transform: translateY(-3px);
 }
 
@@ -588,11 +588,11 @@
   align-items: center;
   gap: 0.75rem;
   padding: 1rem 2.5rem;
-  background: #ffffff;
-  color: #000000;
+  background: var(--color-text);
+  color: var(--color-bg);
   border: none;
   border-radius: var(--radius-sm);
-  font-size: 1rem;
+  font-size: var(--text-base);
   font-weight: 600;
   cursor: pointer;
   transition: transform 0.2s ease, opacity 0.3s ease;
@@ -610,7 +610,7 @@
   }
   
   .hero-slogan {
-    font-size: 1.3rem;
+    font-size: var(--text-lg);
     letter-spacing: 0.25rem;
     padding: 1.25rem 1.5rem;
   }
@@ -639,7 +639,7 @@
   }
   
   .hero-slogan {
-    font-size: 1rem;
+    font-size: var(--text-base);
     letter-spacing: 0.18rem;
     padding: 0.95rem 1rem;
     margin-bottom: 2.25rem;
@@ -650,7 +650,7 @@
   
   .hero-cta {
     padding: 0.975rem 2.1rem;
-    font-size: 0.875rem;
+    font-size: var(--text-sm);
     letter-spacing: 1.1px;
     gap: 0.7rem;
   }
@@ -673,7 +673,7 @@
   }
   
   .hero-slogan {
-    font-size: 0.875rem;
+    font-size: var(--text-sm);
     letter-spacing: 0.14rem;
     padding: 0.825rem 0.875rem;
     margin-bottom: 1.875rem;
@@ -682,7 +682,7 @@
   
   .hero-cta {
     padding: 0.9rem 1.85rem;
-    font-size: 0.8rem;
+    font-size: var(--text-xs);
     letter-spacing: 0.95px;
     width: calc(100% - 2rem);
     max-width: 260px;
@@ -712,7 +712,7 @@
   }
   
   .hero-slogan {
-    font-size: 0.8rem;
+    font-size: var(--text-xs);
     letter-spacing: 0.11rem;
     padding: 0.75rem 0.75rem;
     margin-bottom: 1.65rem;
@@ -721,7 +721,7 @@
   
   .hero-cta {
     padding: 0.85rem 1.65rem;
-    font-size: 0.75rem;
+    font-size: var(--text-xs);
     letter-spacing: 0.85px;
     width: calc(100% - 1.5rem);
     max-width: 240px;
@@ -738,11 +738,11 @@
   }
   
   .contact-section-title {
-    font-size: 1.75rem;
+    font-size: var(--text-xl);
   }
   
   .contact-section-subtitle {
-    font-size: 0.95rem;
+    font-size: var(--text-sm);
     margin-bottom: 2rem;
   }
   
@@ -751,7 +751,7 @@
   }
   
   .contact-email {
-    font-size: 1rem;
+    font-size: var(--text-base);
   }
   
   .contact-social {
@@ -765,7 +765,7 @@
   
   .contact-cta {
     padding: 0.875rem 2rem;
-    font-size: 0.9rem;
+    font-size: var(--text-sm);
   }
 
 
@@ -780,14 +780,14 @@
   }
   
   .hero-slogan {
-    font-size: 0.85rem;
+    font-size: var(--text-sm);
     letter-spacing: 0.15rem;
     padding: 0.6rem 0;
   }
   
   .hero-cta {
     padding: 0.75rem 1.5rem;
-    font-size: 0.8rem;
+    font-size: var(--text-xs);
   }
   
   .contact-section {
@@ -795,11 +795,11 @@
   }
   
   .contact-section-title {
-    font-size: 1.5rem;
+    font-size: var(--text-xl);
   }
   
   .contact-section-subtitle {
-    font-size: 0.85rem;
+    font-size: var(--text-sm);
     margin-bottom: 1.5rem;
   }
   
@@ -808,7 +808,7 @@
   }
   
   .contact-email {
-    font-size: 0.85rem;
+    font-size: var(--text-sm);
     flex-direction: column;
     gap: 0.5rem;
   }
@@ -824,7 +824,7 @@
   
   .contact-cta {
     padding: 0.75rem 1.5rem;
-    font-size: 0.8rem;
+    font-size: var(--text-xs);
   }
 }
 
@@ -864,7 +864,7 @@
 }
 
 .feature-title {
-  font-size: 1.5rem;
+  font-size: var(--text-xl);
   font-weight: 700;
   margin-bottom: 1rem;
 }
@@ -877,7 +877,7 @@
 /* Responsive */
 @media (max-width: 768px) {
   .hero-heading {
-    font-size: 2.5rem;
+    font-size: var(--text-3xl);
   }
 
   .product-showcase {

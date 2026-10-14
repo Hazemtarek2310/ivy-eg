@@ -23,14 +23,14 @@
 }
 
 .checkout-title {
-  font-size: 3rem;
+  font-size: var(--text-3xl);
   font-weight: 700;
   margin-bottom: 0.5rem;
-  color: #ffffff;
+  color: var(--color-text);
 }
 
 .checkout-subtitle {
-  font-size: 1.125rem;
+  font-size: var(--text-md);
   color: var(--color-text-muted);
 }
 
@@ -55,12 +55,12 @@
 }
 
 .form-section-title {
-  font-size: 1.25rem;
+  font-size: var(--text-lg);
   font-weight: 700;
   margin-bottom: 1.5rem;
   padding-bottom: 0.75rem;
   border-bottom: 1px solid var(--color-border);
-  color: #ffffff;
+  color: var(--color-text);
 }
 
 .form-group {
@@ -72,9 +72,9 @@
   align-items: center;
   gap: 0.5rem;
   margin-bottom: 0.5rem;
-  font-size: 0.95rem;
+  font-size: var(--text-sm);
   font-weight: 500;
-  color: #ffffff;
+  color: var(--color-text);
 }
 
 .form-input,
@@ -83,9 +83,9 @@
   padding: 0.875rem 1rem;
   background: var(--color-surface);
   border: 1px solid var(--color-border);
-  color: #ffffff;
+  color: var(--color-text);
   border-radius: var(--radius-sm);
-  font-size: 1rem;
+  font-size: var(--text-base);
   font-family: inherit;
   transition: all 0.3s ease;
 }
@@ -93,7 +93,7 @@
 .form-input:focus,
 .form-textarea:focus {
   outline: none;
-  border-color: #ffffff;
+  border-color: var(--color-text);
 }
 
 .form-input.error {
@@ -114,7 +114,7 @@
 .error-message {
   display: block;
   margin-top: 0.5rem;
-  font-size: 0.875rem;
+  font-size: var(--text-sm);
   color: var(--color-sale);
 }
 
@@ -174,7 +174,7 @@
 }
 
 .promo-input:focus {
-  border-color: #2ecc71;
+  border-color: var(--color-success);
   border-style: solid;
   background: var(--color-surface);
 }
@@ -199,7 +199,7 @@
   border-radius: 50%;
   display: block;
   stroke-width: 3;
-  stroke: #2ecc71;
+  stroke: var(--color-success);
   stroke-miterlimit: 10;
   animation: promoFill 0.4s ease-in-out 0.4s forwards, promoScale 0.3s ease-in-out 0.9s both;
 }
@@ -209,7 +209,7 @@
   stroke-dashoffset: 166;
   stroke-width: 3;
   stroke-miterlimit: 10;
-  stroke: #2ecc71;
+  stroke: var(--color-success);
   fill: none;
   animation: promoStroke 0.6s cubic-bezier(0.65, 0, 0.45, 1) forwards;
 }
@@ -238,14 +238,14 @@
 
 @keyframes promoFill {
   100% {
-    box-shadow: inset 0px 0px 0px 30px #2ecc71;
+    box-shadow: inset 0px 0px 0px 30px var(--color-success);
   }
 }
 
 .promo-info {
   margin-top: 0.65rem;
-  font-size: 0.875rem;
-  color: #2ecc71;
+  font-size: var(--text-sm);
+  color: var(--color-success);
   display: flex;
   align-items: center;
   gap: 0.5rem;
@@ -300,11 +300,11 @@
 }
 
 .payment-option:hover {
-  border-color: #ffffff;
+  border-color: var(--color-text);
 }
 
 .payment-option.selected {
-  border-color: #ffffff;
+  border-color: var(--color-text);
   background: var(--color-surface-2);
 }
 
@@ -321,7 +321,7 @@
 }
 
 .payment-option input[type="radio"]:checked {
-  border-color: #ffffff;
+  border-color: var(--color-text);
 }
 
 .payment-option input[type="radio"]:checked::before {
@@ -329,7 +329,7 @@
   position: absolute;
   width: 10px;
   height: 10px;
-  background: #ffffff;
+  background: var(--color-text);
   border-radius: 50%;
   top: 50%;
   left: 50%;
@@ -343,7 +343,7 @@
 }
 
 .payment-icon {
-  font-size: 2rem;
+  font-size: var(--text-2xl);
   width: 50px;
   height: 50px;
   display: flex;
@@ -356,27 +356,27 @@
 }
 
 .payment-details h4 {
-  font-size: 1.125rem;
+  font-size: var(--text-md);
   font-weight: 700;
   margin-bottom: 0.5rem;
-  color: #ffffff;
+  color: var(--color-text);
 }
 
 .payment-details p {
-  font-size: 0.95rem;
+  font-size: var(--text-sm);
   color: var(--color-text-muted);
   margin: 0.25rem 0;
 }
 
 .payment-username,
 .payment-card {
-  color: #ffffff;
+  color: var(--color-text);
   font-weight: 700;
   font-family: monospace;
 }
 
 .payment-note {
-  font-size: 0.8rem !important;
+  font-size: var(--text-xs) !important;
   font-style: italic;
   margin-top: 0.5rem !important;
 }
@@ -384,11 +384,11 @@
 .btn-place-order {
   width: 100%;
   padding: 1.125rem 2rem;
-  background: #ffffff;
-  color: #000000;
+  background: var(--color-text);
+  color: var(--color-bg);
   border: none;
   border-radius: var(--radius-md);
-  font-size: 1.125rem;
+  font-size: var(--text-md);
   font-weight: 700;
   cursor: pointer;
   transition: all 0.3s ease;
@@ -397,9 +397,9 @@
 }
 
 .btn-place-order:hover {
-  background: #f0f0f0;
+  background: var(--color-text-hover);
   transform: translateY(-2px);
-  box-shadow: 0 4px 12px rgba(255, 255, 255, 0.3);
+  box-shadow: 0 4px 12px rgba(var(--rgb-text), 0.3);
 }
 
 .btn-place-order:disabled {
@@ -424,10 +424,10 @@
 }
 
 .summary-title {
-  font-size: 1.5rem;
+  font-size: var(--text-xl);
   font-weight: 700;
   margin-bottom: 1.5rem;
-  color: #ffffff;
+  color: var(--color-text);
 }
 
 .summary-items {
@@ -455,8 +455,8 @@
 
 .summary-item-name {
   font-weight: 600;
-  color: #ffffff;
-  font-size: 0.95rem;
+  color: var(--color-text);
+  font-size: var(--text-sm);
 }
 
 .summary-item-details {
@@ -467,15 +467,15 @@
 
 .summary-item-size,
 .summary-item-qty {
-  font-size: 0.75rem;
+  font-size: var(--text-xs);
   color: var(--color-text-muted);
   font-weight: 500;
 }
 
 .summary-item-price {
   font-weight: 700;
-  color: #ffffff;
-  font-size: 0.95rem;
+  color: var(--color-text);
+  font-size: var(--text-sm);
 }
 
 .summary-divider {
@@ -488,17 +488,17 @@
   display: flex;
   justify-content: space-between;
   align-items: center;
-  font-size: 1.25rem;
+  font-size: var(--text-lg);
   font-weight: 700;
   margin-bottom: 1rem;
-  color: #ffffff;
+  color: var(--color-text);
   padding-top: 1.5rem;
   border-top: 1px solid var(--color-border);
 }
 
 .total-amount {
-  font-size: 1.75rem;
-  color: #ffffff;
+  font-size: var(--text-xl);
+  color: var(--color-text);
 }
 
 .summary-note {
@@ -510,7 +510,7 @@
 }
 
 .summary-note p {
-  font-size: 0.875rem;
+  font-size: var(--text-sm);
   color: var(--color-text-muted);
   margin: 0;
 }
@@ -538,24 +538,24 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  color: #ffffff;
+  color: var(--color-text);
 }
 
 .success-icon {
-  color: #2ecc71;
+  color: var(--color-success);
 }
 
 .empty-cart-message h2,
 .success-message h2 {
-  font-size: 2rem;
+  font-size: var(--text-2xl);
   font-weight: 700;
   margin-bottom: 1rem;
-  color: #ffffff;
+  color: var(--color-text);
 }
 
 .empty-cart-message p,
 .success-message p {
-  font-size: 1.125rem;
+  font-size: var(--text-md);
   color: var(--color-text-muted);
   margin-bottom: 2rem;
 }
@@ -572,17 +572,17 @@
 .success-details p {
   margin: 0.5rem 0;
   color: var(--color-text-muted);
-  font-size: 1rem;
+  font-size: var(--text-base);
 }
 
 .success-details strong {
-  color: #ffffff;
+  color: var(--color-text);
 }
 
 .btn-back-home {
   padding: 1rem 2.5rem;
-  background: #ffffff;
-  color: #000000;
+  background: var(--color-text);
+  color: var(--color-bg);
   border: none;
   border-radius: var(--radius-md);
   font-weight: 700;
@@ -593,9 +593,9 @@
 }
 
 .btn-back-home:hover {
-  background: #f0f0f0;
+  background: var(--color-text-hover);
   transform: translateY(-2px);
-  box-shadow: 0 4px 12px rgba(255, 255, 255, 0.3);
+  box-shadow: 0 4px 12px rgba(var(--rgb-text), 0.3);
 }
 
 .payment-instructions {
@@ -610,7 +610,7 @@
 .payment-instructions h4 {
   font-weight: 700;
   margin-bottom: 1rem;
-  color: #ffffff;
+  color: var(--color-text);
 }
 
 .payment-instructions p {
@@ -625,7 +625,7 @@
   border-radius: var(--radius-sm);
   margin-top: 1rem !important;
   font-weight: 700 !important;
-  color: #ffffff !important;
+  color: var(--color-text) !important;
 }
 
 .delivery-message {
@@ -640,7 +640,7 @@
 .delivery-message h3 {
   font-weight: 700;
   margin-bottom: 1rem;
-  color: #ffffff;
+  color: var(--color-text);
 }
 
 .delivery-message ul {
@@ -660,7 +660,7 @@
   position: absolute;
   left: 0;
   font-weight: bold;
-  color: #ffffff;
+  color: var(--color-text);
 }
 
 .email-confirmation-notice {
@@ -690,12 +690,12 @@
 }
 
 .email-notice-subtitle {
-  font-size: 0.9rem;
+  font-size: var(--text-sm);
   margin-top: 0.5rem !important;
 }
 
 .redirect-message {
-  font-size: 0.95rem;
+  font-size: var(--text-sm);
   color: var(--color-text-muted);
   margin-top: 1.5rem;
 }
@@ -715,11 +715,11 @@
   }
   
   .checkout-title {
-    font-size: 2.25rem;
+    font-size: var(--text-2xl);
   }
   
   .checkout-subtitle {
-    font-size: 1rem;
+    font-size: var(--text-base);
   }
 
   .checkout-content {
@@ -736,7 +736,7 @@
   }
   
   .form-section-title {
-    font-size: 1.15rem;
+    font-size: var(--text-md);
     margin-bottom: 1.25rem;
   }
   
@@ -750,13 +750,13 @@
   }
   
   .form-label {
-    font-size: 0.9rem;
+    font-size: var(--text-sm);
   }
   
   .form-input,
   .form-textarea {
     padding: 0.875rem 1rem;
-    font-size: 1rem;
+    font-size: var(--text-base);
   }
   
   .payment-option {
@@ -769,16 +769,16 @@
   }
   
   .payment-details h4 {
-    font-size: 1rem;
+    font-size: var(--text-base);
   }
   
   .payment-details p {
-    font-size: 0.875rem;
+    font-size: var(--text-sm);
   }
   
   .btn-place-order {
     padding: 1rem 1.75rem;
-    font-size: 1rem;
+    font-size: var(--text-base);
   }
 
   .order-summary {
@@ -787,7 +787,7 @@
   }
   
   .summary-title {
-    font-size: 1.35rem;
+    font-size: var(--text-lg);
   }
   
   .success-message-box {
@@ -795,11 +795,11 @@
   }
   
   .success-title {
-    font-size: 2rem;
+    font-size: var(--text-2xl);
   }
   
   .success-subtitle {
-    font-size: 1rem;
+    font-size: var(--text-base);
   }
 }
 
@@ -818,11 +818,11 @@
   }
   
   .checkout-title {
-    font-size: 1.75rem;
+    font-size: var(--text-xl);
   }
   
   .checkout-subtitle {
-    font-size: 0.9rem;
+    font-size: var(--text-sm);
   }
   
   .checkout-form {
@@ -830,7 +830,7 @@
   }
   
   .form-section-title {
-    font-size: 1rem;
+    font-size: var(--text-base);
   }
   
   .form-input,
@@ -855,7 +855,7 @@
   }
   
   .checkout-title {
-    font-size: 1.5rem;
+    font-size: var(--text-xl);
   }
   
   .checkout-form {
@@ -869,11 +869,11 @@
 
 @media (max-width: 480px) {
   .checkout-title {
-    font-size: 1.75rem;
+    font-size: var(--text-xl);
   }
   
   .checkout-subtitle {
-    font-size: 0.9rem;
+    font-size: var(--text-sm);
   }
 
   .checkout-content {
@@ -890,7 +890,7 @@
   }
   
   .form-section-title {
-    font-size: 1.1rem;
+    font-size: var(--text-base);
     margin-bottom: 1rem;
   }
   
@@ -899,13 +899,13 @@
   }
   
   .form-label {
-    font-size: 0.85rem;
+    font-size: var(--text-sm);
   }
   
   .form-input,
   .form-textarea {
     padding: 0.875rem 0.875rem;
-    font-size: 0.95rem;
+    font-size: var(--text-sm);
     border-radius: var(--radius-md);
   }
   
@@ -916,20 +916,20 @@
   .payment-icon {
     width: 40px;
     height: 40px;
-    font-size: 1.5rem;
+    font-size: var(--text-xl);
   }
   
   .payment-details h4 {
-    font-size: 0.95rem;
+    font-size: var(--text-sm);
   }
   
   .payment-details p {
-    font-size: 0.8rem;
+    font-size: var(--text-xs);
   }
   
   .btn-place-order {
     padding: 0.95rem 1.5rem;
-    font-size: 0.95rem;
+    font-size: var(--text-sm);
     border-radius: var(--radius-md);
   }
 
@@ -939,7 +939,7 @@
   }
   
   .summary-title {
-    font-size: 1.25rem;
+    font-size: var(--text-lg);
     margin-bottom: 1.25rem;
   }
   
@@ -948,19 +948,19 @@
   }
   
   .summary-item-name {
-    font-size: 0.9rem;
+    font-size: var(--text-sm);
   }
   
   .summary-item-qty {
-    font-size: 0.8rem;
+    font-size: var(--text-xs);
   }
   
   .summary-item-price {
-    font-size: 0.9rem;
+    font-size: var(--text-sm);
   }
   
   .summary-total {
-    font-size: 1.1rem;
+    font-size: var(--text-base);
   }
   
   .success-message-box {
@@ -973,11 +973,11 @@
   }
   
   .success-title {
-    font-size: 1.5rem;
+    font-size: var(--text-xl);
   }
   
   .success-subtitle {
-    font-size: 0.9rem;
+    font-size: var(--text-sm);
   }
   
   .success-details {
@@ -985,7 +985,7 @@
   }
   
   .success-details p {
-    font-size: 0.85rem;
+    font-size: var(--text-sm);
   }
   
   .payment-instructions {
@@ -993,12 +993,12 @@
   }
   
   .payment-instructions h4 {
-    font-size: 1rem;
+    font-size: var(--text-base);
   }
   
   .btn-back-to-shop {
     padding: 0.875rem 1.75rem;
-    font-size: 0.9rem;
+    font-size: var(--text-sm);
   }
 }
 

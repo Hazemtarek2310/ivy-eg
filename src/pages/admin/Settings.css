@@ -1,9 +1,9 @@
-.admin-settings-page {
+.admin-layout .admin-settings-page {
   max-width: 1200px;
   margin: 0 auto;
 }
 
-.save-message {
+.admin-layout .save-message {
   position: fixed;
   top: 90px;
   right: 2rem;
@@ -18,7 +18,7 @@
   box-shadow: 0 10px 30px rgba(0, 0, 0, 0.3);
 }
 
-.save-message.success {
+.admin-layout .save-message.success {
   background: #00d2d3;
   color: #000000;
 }
@@ -34,7 +34,7 @@
   }
 }
 
-.settings-section {
+.admin-layout .settings-section {
   background: #1a1a1a;
   border: 1px solid #333333;
   border-radius: 12px;
@@ -42,7 +42,7 @@
   margin-bottom: 2rem;
 }
 
-.section-header-settings {
+.admin-layout .section-header-settings {
   display: flex;
   align-items: flex-start;
   gap: 1rem;
@@ -51,68 +51,68 @@
   border-bottom: 1px solid #333333;
 }
 
-.section-header-settings svg {
+.admin-layout .section-header-settings svg {
   color: #ffffff;
   flex-shrink: 0;
   margin-top: 0.25rem;
 }
 
-.section-header-settings h2 {
+.admin-layout .section-header-settings h2 {
   font-size: 1.5rem;
   color: #ffffff;
   margin-bottom: 0.35rem;
   font-weight: 700;
 }
 
-.section-header-settings p {
+.admin-layout .section-header-settings p {
   font-size: 0.95rem;
   color: #b0b0b0;
 }
 
-.settings-content {
+.admin-layout .settings-content {
   display: flex;
   flex-direction: column;
   gap: 2rem;
 }
 
-.section-note {
+.admin-layout .section-note {
   font-size: 0.9rem;
   color: #b0b0b0;
   margin-bottom: 1.25rem;
 }
 
-.governorates-section h3 {
+.admin-layout .governorates-section h3 {
   font-size: 1.125rem;
   color: #ffffff;
   margin-bottom: 0.75rem;
   font-weight: 600;
 }
 
-.governorates-grid {
+.admin-layout .governorates-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
   gap: 1rem;
 }
 
-.governorate-fee-item {
+.admin-layout .governorate-fee-item {
   display: flex;
   flex-direction: column;
   gap: 0.5rem;
 }
 
-.governorate-fee-item label {
+.admin-layout .governorate-fee-item label {
   font-size: 0.875rem;
   color: #ffffff;
   font-weight: 500;
 }
 
-.fee-input-wrapper {
+.admin-layout .fee-input-wrapper {
   display: flex;
   align-items: center;
   gap: 0.5rem;
 }
 
-.fee-input-wrapper input {
+.admin-layout .fee-input-wrapper input {
   flex: 1;
   padding: 0.75rem;
   background: #0a0a0a;
@@ -122,17 +122,17 @@
   font-weight: 600;
 }
 
-.fee-input-wrapper input:focus {
+.admin-layout .fee-input-wrapper input:focus {
   outline: none;
   border-color: #ffffff;
 }
 
-.fee-input-wrapper span {
+.admin-layout .fee-input-wrapper span {
   color: #b0b0b0;
   font-size: 0.875rem;
 }
 
-.btn-save-section {
+.admin-layout .btn-save-section {
   width: fit-content;
   padding: 1rem 2.5rem;
   background: #ffffff;
@@ -147,87 +147,87 @@
   letter-spacing: 0.5px;
 }
 
-.btn-save-section:hover {
+.admin-layout .btn-save-section:hover {
   background: #f0f0f0;
   transform: translateY(-2px);
   box-shadow: 0 4px 12px rgba(255, 255, 255, 0.3);
 }
 
-.email-info-box {
+.admin-layout .email-info-box {
   background: #0a0a0a;
   border: 1px solid #333333;
   border-radius: 8px;
   padding: 1.5rem;
 }
 
-.email-info-box h4 {
+.admin-layout .email-info-box h4 {
   color: #ffffff;
   margin-bottom: 1rem;
   font-size: 1rem;
 }
 
-.email-info-box ol {
+.admin-layout .email-info-box ol {
   margin-left: 1.5rem;
   color: #b0b0b0;
   line-height: 1.8;
 }
 
-.email-info-box li {
+.admin-layout .email-info-box li {
   margin-bottom: 0.5rem;
 }
 
-.email-info-box a {
+.admin-layout .email-info-box a {
   color: #54a0ff;
   text-decoration: none;
 }
 
-.email-info-box a:hover {
+.admin-layout .email-info-box a:hover {
   text-decoration: underline;
 }
 
-.email-status {
+.admin-layout .email-status {
   padding: 1rem;
   background: #0a0a0a;
   border-radius: 8px;
   text-align: center;
 }
 
-.email-status p {
+.admin-layout .email-status p {
   color: #ffffff;
   font-weight: 500;
 }
 
-.security-info {
+.admin-layout .security-info {
   display: flex;
   flex-direction: column;
   gap: 1.5rem;
 }
 
-.security-info h4 {
+.admin-layout .security-info h4 {
   color: #ffffff;
   font-size: 1rem;
   margin-bottom: 0.75rem;
 }
 
-.credentials-box {
+.admin-layout .credentials-box {
   padding: 1.5rem;
   background: #0a0a0a;
   border: 1px solid #333333;
   border-radius: 8px;
 }
 
-.credentials-box p {
+.admin-layout .credentials-box p {
   color: #ffffff;
   margin-bottom: 0.5rem;
   font-size: 0.95rem;
 }
 
-.credentials-box strong {
+.admin-layout .credentials-box strong {
   color: #b0b0b0;
   font-weight: 600;
 }
 
-.security-note {
+.admin-layout .security-note {
   padding: 1.25rem;
   background: rgba(255, 159, 67, 0.1);
   border: 1px solid #ff9f43;
@@ -237,7 +237,7 @@
   line-height: 1.6;
 }
 
-.security-note code {
+.admin-layout .security-note code {
   background: rgba(255, 255, 255, 0.1);
   padding: 0.25rem 0.5rem;
   border-radius: 4px;
@@ -246,42 +246,42 @@
 }
 
 @media (max-width: 968px) {
-  .governorates-grid {
+  .admin-layout .governorates-grid {
     grid-template-columns: repeat(2, 1fr);
   }
 }
 
 @media (max-width: 768px) {
-  .settings-section {
+  .admin-layout .settings-section {
     padding: 1.5rem;
   }
 
-  .section-header-settings {
+  .admin-layout .section-header-settings {
     flex-direction: column;
     gap: 0.75rem;
   }
 
-  .governorates-grid {
+  .admin-layout .governorates-grid {
     grid-template-columns: 1fr;
   }
 
-  .save-message {
+  .admin-layout .save-message {
     right: 1rem;
     left: 1rem;
   }
 }
 
 @media (max-width: 480px) {
-  .settings-section {
+  .admin-layout .settings-section {
     padding: 1.25rem;
   }
 
-  .btn-save-section {
+  .admin-layout .btn-save-section {
     width: 100%;
     justify-content: center;
   }
 
-  .form-grid {
+  .admin-layout .form-grid {
     grid-template-columns: 1fr;
   }
 }

@@ -1,4 +1,4 @@
-.an {
+.admin-layout .an {
   --an-surface: #0f0f0f;
   --an-border: #262626;
   --an-muted: #8a8a8a;
@@ -8,12 +8,12 @@
   font-variant-numeric: tabular-nums;
 }
 
-.an .is-profit { color: var(--an-profit); }
-.an .is-loss { color: var(--an-loss); }
-.an .an-warn { color: var(--an-warn); }
-.an .an-muted { color: var(--an-muted); }
+.admin-layout .an .is-profit { color: var(--an-profit); }
+.admin-layout .an .is-loss { color: var(--an-loss); }
+.admin-layout .an .an-warn { color: var(--an-warn); }
+.admin-layout .an .an-muted { color: var(--an-muted); }
 
-.an-header {
+.admin-layout .an-header {
   display: flex;
   justify-content: space-between;
   align-items: flex-end;
@@ -21,13 +21,13 @@
   flex-wrap: wrap;
 }
 
-.an-controls {
+.admin-layout .an-controls {
   display: flex;
   gap: 0.5rem;
   align-items: center;
 }
 
-.an-ranges {
+.admin-layout .an-ranges {
   display: flex;
   padding: 3px;
   background: var(--an-surface);
@@ -36,7 +36,7 @@
   overflow-x: auto;
 }
 
-.an-ranges button {
+.admin-layout .an-ranges button {
   padding: 0.45rem 0.8rem;
   background: none;
   border: 0;
@@ -48,16 +48,16 @@
   cursor: pointer;
 }
 
-.an-ranges button:hover {
+.admin-layout .an-ranges button:hover {
   color: #fff;
 }
 
-.an-ranges button.is-active {
+.admin-layout .an-ranges button.is-active {
   background: #fff;
   color: #000;
 }
 
-.an-refresh {
+.admin-layout .an-refresh {
   display: grid;
   place-items: center;
   width: 38px;
@@ -69,7 +69,7 @@
   cursor: pointer;
 }
 
-.an-refresh .is-spinning {
+.admin-layout .an-refresh .is-spinning {
   animation: an-spin 0.9s linear infinite;
 }
 
@@ -77,12 +77,12 @@
   to { transform: rotate(360deg); }
 }
 
-.an-stale {
+.admin-layout .an-stale {
   opacity: 0.6;
   transition: opacity 0.2s ease;
 }
 
-.an-warning {
+.admin-layout .an-warning {
   display: flex;
   gap: 0.75rem;
   align-items: flex-start;
@@ -96,19 +96,19 @@
   line-height: 1.5;
 }
 
-.an-warning svg {
+.admin-layout .an-warning svg {
   flex: none;
   margin-top: 2px;
 }
 
-.an-warning a {
+.admin-layout .an-warning a {
   color: #fff;
   text-decoration: underline;
 }
 
 /* KPIs */
 
-.an-kpis {
+.admin-layout .an-kpis {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 1px;
@@ -119,13 +119,13 @@
   margin-bottom: 1.5rem;
 }
 
-.an-kpi {
+.admin-layout .an-kpi {
   padding: 1.25rem;
   background: var(--an-surface);
   min-height: 112px;
 }
 
-.an-kpi--loading {
+.admin-layout .an-kpi--loading {
   background: linear-gradient(90deg, #111 25%, #1a1a1a 50%, #111 75%);
   background-size: 200% 100%;
   animation: an-shimmer 1.4s ease-in-out infinite;
@@ -136,7 +136,7 @@
   to { background-position: -200% 0; }
 }
 
-.an-kpi-label {
+.admin-layout .an-kpi-label {
   font-size: 0.75rem;
   font-weight: 600;
   letter-spacing: 0.08em;
@@ -144,7 +144,7 @@
   color: var(--an-muted);
 }
 
-.an-kpi-value {
+.admin-layout .an-kpi-value {
   margin-top: 0.5rem;
   font-size: 1.6rem;
   font-weight: 800;
@@ -152,10 +152,10 @@
   color: #fff;
 }
 
-.an-kpi--profit .an-kpi-value { color: var(--an-profit); }
-.an-kpi--loss .an-kpi-value { color: var(--an-loss); }
+.admin-layout .an-kpi--profit .an-kpi-value { color: var(--an-profit); }
+.admin-layout .an-kpi--loss .an-kpi-value { color: var(--an-loss); }
 
-.an-kpi-note {
+.admin-layout .an-kpi-note {
   margin-top: 0.35rem;
   font-size: 0.8rem;
   color: var(--an-muted);
@@ -163,40 +163,40 @@
 
 /* Delivered / open / cancelled */
 
-.an-split {
+.admin-layout .an-split {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 1rem;
   margin-bottom: 1.5rem;
 }
 
-.an-card {
+.admin-layout .an-card {
   padding: 1.1rem 1.25rem;
   background: var(--an-surface);
   border: 1px solid var(--an-border);
   border-radius: 10px;
 }
 
-.an-card-label {
+.admin-layout .an-card-label {
   font-size: 0.8rem;
   color: var(--an-muted);
 }
 
-.an-card-value {
+.admin-layout .an-card-value {
   margin: 0.35rem 0;
   font-size: 1.3rem;
   font-weight: 700;
   color: #fff;
 }
 
-.an-card-note {
+.admin-layout .an-card-note {
   font-size: 0.85rem;
   color: var(--an-muted);
 }
 
 /* Sections */
 
-.an-section {
+.admin-layout .an-section {
   padding: 1.25rem;
   margin-bottom: 1.5rem;
   background: var(--an-surface);
@@ -205,24 +205,24 @@
   min-width: 0;
 }
 
-.an-section-title {
+.admin-layout .an-section-title {
   margin-bottom: 1rem;
   font-size: 1rem;
   font-weight: 700;
   color: #fff;
 }
 
-.an-two {
+.admin-layout .an-two {
   display: grid;
   grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
   gap: 1rem;
 }
 
-.an-two > .an-section {
+.admin-layout .an-two > .an-section {
   margin-bottom: 1.5rem;
 }
 
-.an-empty {
+.admin-layout .an-empty {
   padding: 1.5rem 0;
   color: var(--an-muted);
   font-size: 0.9rem;
@@ -230,7 +230,7 @@
 
 /* Chart */
 
-.an-chart-readout {
+.admin-layout .an-chart-readout {
   display: flex;
   flex-wrap: wrap;
   gap: 0.4rem 1.25rem;
@@ -240,45 +240,45 @@
   color: #d4d4d4;
 }
 
-.an-chart-readout strong {
+.admin-layout .an-chart-readout strong {
   color: #fff;
 }
 
-.an-chart-plot {
+.admin-layout .an-chart-plot {
   height: 240px;
 }
 
-.an-chart-plot svg {
+.admin-layout .an-chart-plot svg {
   width: 100%;
   height: 100%;
   display: block;
   cursor: crosshair;
 }
 
-.an-axis {
+.admin-layout .an-axis {
   stroke: #333;
   stroke-width: 1;
 }
 
-.an-bar {
+.admin-layout .an-bar {
   fill: #3a3a3a;
   transition: fill 0.15s ease;
 }
 
-.an-bar.is-active {
+.admin-layout .an-bar.is-active {
   fill: #fff;
 }
 
-.an-bar-profit {
+.admin-layout .an-bar-profit {
   fill: var(--an-profit);
   pointer-events: none;
 }
 
-.an-bar-profit.is-loss {
+.admin-layout .an-bar-profit.is-loss {
   fill: var(--an-loss);
 }
 
-.an-chart-axis {
+.admin-layout .an-chart-axis {
   display: flex;
   margin-top: 0.5rem;
   font-size: 0.7rem;
@@ -286,11 +286,11 @@
   white-space: nowrap;
 }
 
-.an-chart-axis span {
+.admin-layout .an-chart-axis span {
   overflow: visible;
 }
 
-.an-legend {
+.admin-layout .an-legend {
   display: flex;
   gap: 1.25rem;
   margin-top: 0.75rem;
@@ -298,34 +298,34 @@
   color: var(--an-muted);
 }
 
-.an-legend span {
+.admin-layout .an-legend span {
   display: inline-flex;
   align-items: center;
   gap: 0.4rem;
 }
 
-.an-swatch {
+.admin-layout .an-swatch {
   width: 10px;
   height: 10px;
   border-radius: 2px;
 }
 
-.an-swatch--revenue { background: #3a3a3a; }
-.an-swatch--profit { background: var(--an-profit); }
+.admin-layout .an-swatch--revenue { background: #3a3a3a; }
+.admin-layout .an-swatch--profit { background: var(--an-profit); }
 
 /* Tables and lists */
 
-.an-table-wrap {
+.admin-layout .an-table-wrap {
   overflow-x: auto;
 }
 
-.an-table {
+.admin-layout .an-table {
   width: 100%;
   border-collapse: collapse;
   font-size: 0.875rem;
 }
 
-.an-table th {
+.admin-layout .an-table th {
   padding: 0 0.75rem 0.6rem;
   text-align: left;
   font-size: 0.72rem;
@@ -336,24 +336,24 @@
   border-bottom: 1px solid var(--an-border);
 }
 
-.an-table td {
+.admin-layout .an-table td {
   padding: 0.7rem 0.75rem;
   border-bottom: 1px solid #1a1a1a;
   color: #e5e5e5;
   white-space: nowrap;
 }
 
-.an-table th:first-child,
-.an-table td:first-child {
+.admin-layout .an-table th:first-child,
+.admin-layout .an-table td:first-child {
   padding-left: 0;
 }
 
-.an-table small {
+.admin-layout .an-table small {
   color: var(--an-muted);
   font-weight: 400;
 }
 
-.an-product {
+.admin-layout .an-product {
   display: flex;
   align-items: center;
   gap: 0.6rem;
@@ -361,7 +361,7 @@
   min-width: 140px;
 }
 
-.an-product img {
+.admin-layout .an-product img {
   width: 36px;
   height: 44px;
   object-fit: cover;
@@ -370,15 +370,15 @@
   flex: none;
 }
 
-.an-sizes,
-.an-low {
+.admin-layout .an-sizes,
+.admin-layout .an-low {
   list-style: none;
   display: flex;
   flex-direction: column;
   gap: 0.6rem;
 }
 
-.an-sizes li {
+.admin-layout .an-sizes li {
   display: grid;
   grid-template-columns: 44px 1fr 40px;
   align-items: center;
@@ -386,31 +386,31 @@
   font-size: 0.875rem;
 }
 
-.an-size-name {
+.admin-layout .an-size-name {
   font-weight: 700;
   color: #fff;
 }
 
-.an-size-track {
+.admin-layout .an-size-track {
   height: 10px;
   background: #1a1a1a;
   border-radius: 999px;
   overflow: hidden;
 }
 
-.an-size-track span {
+.admin-layout .an-size-track span {
   display: block;
   height: 100%;
   background: #fff;
   border-radius: 999px;
 }
 
-.an-size-units {
+.admin-layout .an-size-units {
   text-align: right;
   color: #d4d4d4;
 }
 
-.an-low li {
+.admin-layout .an-low li {
   display: flex;
   justify-content: space-between;
   gap: 1rem;
@@ -420,76 +420,76 @@
   color: #e5e5e5;
 }
 
-.an-low em {
+.admin-layout .an-low em {
   font-style: normal;
   color: var(--an-muted);
 }
 
-.an-low li span:last-child {
+.admin-layout .an-low li span:last-child {
   font-weight: 600;
   white-space: nowrap;
 }
 
-.an-inventory {
+.admin-layout .an-inventory {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 1rem;
 }
 
-.an-inventory p {
+.admin-layout .an-inventory p {
   font-size: 0.8rem;
   color: var(--an-muted);
 }
 
-.an-inventory strong {
+.admin-layout .an-inventory strong {
   display: block;
   margin-top: 0.25rem;
   font-size: 1.15rem;
   color: #fff;
 }
 
-.an-inventory strong.is-profit {
+.admin-layout .an-inventory strong.is-profit {
   color: var(--an-profit);
 }
 
-.an-footnote {
+.admin-layout .an-footnote {
   font-size: 0.8rem;
   color: var(--an-muted);
 }
 
 @media (max-width: 1100px) {
-  .an-kpis {
+  .admin-layout .an-kpis {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
-  .an-two {
+  .admin-layout .an-two {
     grid-template-columns: minmax(0, 1fr);
   }
 }
 
 @media (max-width: 640px) {
-  .an-split {
+  .admin-layout .an-split {
     grid-template-columns: minmax(0, 1fr);
   }
 
-  .an-kpi {
+  .admin-layout .an-kpi {
     padding: 1rem;
     min-height: 96px;
   }
 
-  .an-kpi-value {
+  .admin-layout .an-kpi-value {
     font-size: 1.25rem;
   }
 
-  .an-chart-plot {
+  .admin-layout .an-chart-plot {
     height: 180px;
   }
 
-  .an-controls {
+  .admin-layout .an-controls {
     width: 100%;
   }
 
-  .an-ranges {
+  .admin-layout .an-ranges {
     flex: 1;
   }
 }

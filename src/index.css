@@ -2,7 +2,7 @@
 
 /* ============================================================
    IVY design tokens
-   Monochrome by brand: white is the only "accent" for actions,
+   Monochrome by brand: white page, near-black ink; ink is the only "accent" for actions,
    red is reserved for sale prices and errors.
    ============================================================ */
 :root {
@@ -11,14 +11,17 @@
   --font-body: 'Inter', system-ui, -apple-system, sans-serif;
   --display-stretch: 72%;
 
+  /* Scale (1rem = 16px). Body never drops below 14px; 11-12px is for
+     uppercase labels only. Product name/price use sm on mobile. */
   --text-2xs: 0.6875rem;
   --text-xs: 0.75rem;
   --text-sm: 0.875rem;
   --text-base: 1rem;
-  --text-lg: 1.125rem;
-  --text-xl: 1.375rem;
-  --text-2xl: 1.75rem;
-  --text-3xl: clamp(2rem, 1.4rem + 2.6vw, 3.25rem);
+  --text-md: 1.125rem;
+  --text-lg: 1.25rem;
+  --text-xl: 1.5rem;
+  --text-2xl: 2rem;
+  --text-3xl: clamp(2rem, 1.5rem + 2.2vw, 3rem);
   --text-display: clamp(2.75rem, 1.5rem + 6vw, 6.5rem);
 
   --tracking-caps: 0.14em;
@@ -27,20 +30,24 @@
   --leading-body: 1.6;
 
   /* Color */
-  --color-bg: #000000;
-  --color-surface: #0b0b0b;
-  --color-surface-2: #141414;
-  --color-surface-3: #1f1f1f;
-  --color-text: #ffffff;
-  --color-text-muted: #a3a3a3;
-  --color-text-subtle: #6e6e6e;
-  --color-border: #262626;
-  --color-border-strong: #404040;
-  --color-sale: #ff4757;
-  --color-error: #ff4757;
-  --color-success: #4ade80;
-  --color-warning: #fbbf24;
-  --color-overlay: rgba(0, 0, 0, 0.72);
+  --color-bg: #ffffff;
+  --color-surface: #f6f6f6;
+  --color-surface-2: #efefef;
+  --color-surface-3: #e4e4e4;
+  --color-text: #0a0a0a;
+  --color-text-hover: #2b2b2b;
+  --color-text-muted: #5c5c5c;
+  --color-text-subtle: #767676;
+  --color-border: #e6e6e6;
+  --color-border-strong: #bdbdbd;
+  --color-sale: #d62839;
+  --color-error: #d62839;
+  --color-success: #15803d;
+  --color-warning: #b45309;
+  --color-overlay: rgba(10, 10, 10, 0.55);
+  --rgb-text: 10, 10, 10;
+  --rgb-bg: 255, 255, 255;
+  --logo-filter: brightness(0);
 
   /* Space (4px base) */
   --space-1: 0.25rem;
@@ -73,12 +80,36 @@
   --header-offset: 120px;
 
   /* Legacy names kept for existing components */
-  --white: #ffffff;
-  --black: #000000;
+  --white: var(--color-bg);
+  --black: var(--color-text);
   --dark-gray: var(--color-surface-2);
   --text: var(--color-text);
   --text-secondary: var(--color-text-muted);
   --border: var(--color-border);
+}
+
+/* Admin stays on the dark palette (internal tool, hardcoded dark panels) */
+.admin-layout,
+.admin-login-page {
+  --color-bg: #000000;
+  --color-surface: #0b0b0b;
+  --color-surface-2: #141414;
+  --color-surface-3: #1f1f1f;
+  --color-text: #ffffff;
+  --color-text-hover: #f0f0f0;
+  --color-text-muted: #a3a3a3;
+  --color-text-subtle: #8a8a8a;
+  --color-border: #262626;
+  --color-border-strong: #404040;
+  --color-sale: #ff4757;
+  --color-error: #ff4757;
+  --color-success: #4ade80;
+  --color-warning: #fbbf24;
+  --color-overlay: rgba(0, 0, 0, 0.72);
+  --rgb-text: 255, 255, 255;
+  --rgb-bg: 0, 0, 0;
+  --logo-filter: brightness(0) invert(1);
+  color: var(--color-text);
 }
 
 * {
@@ -117,6 +148,10 @@ body {
   position: relative;
 }
 
+p {
+  text-wrap: pretty;
+}
+
 a {
   color: inherit;
   text-decoration: none;
@@ -132,6 +167,11 @@ textarea {
 img {
   max-width: 100%;
   display: block;
+}
+
+/* The placeholder is the white logo; keep it visible on the active surface */
+img.is-fallback {
+  filter: var(--logo-filter);
 }
 
 ::selection {
@@ -191,6 +231,15 @@ img {
   color: var(--color-text-subtle);
   text-decoration: line-through;
   font-weight: 400;
+}
+
+/* Inputs under 16px make iOS Safari zoom the page on focus */
+@media (max-width: 768px) {
+  input:not([type='checkbox']):not([type='radio']),
+  select,
+  textarea {
+    font-size: 16px !important;
+  }
 }
 
 /* ---------- Layout ---------- */

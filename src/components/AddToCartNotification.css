@@ -19,13 +19,13 @@
 }
 
 .cart-notification {
-  background: var(--color-surface-2);
+  background: var(--color-bg);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-md);
   padding: 1.5rem;
   min-width: 400px;
   max-width: 500px;
-  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.5);
+  box-shadow: 0 20px 60px rgba(var(--rgb-text), 0.18);
   display: flex;
   flex-direction: column;
   gap: 1.25rem;
@@ -38,7 +38,7 @@
   right: 1.5rem;
   width: 50px;
   height: 50px;
-  background: #2ecc71;
+  background: var(--color-success);
   border-radius: 50%;
   display: flex;
   align-items: center;
@@ -66,14 +66,14 @@
 }
 
 .notification-title {
-  font-size: 1.125rem;
+  font-size: var(--text-md);
   font-weight: 700;
-  color: #ffffff;
+  color: var(--color-text);
   margin: 0 0 0.5rem 0;
 }
 
 .notification-product {
-  font-size: 0.9rem;
+  font-size: var(--text-sm);
   color: var(--color-text-muted);
   margin: 0;
 }
@@ -91,10 +91,10 @@
   gap: 0.5rem;
   padding: 0.875rem 1.25rem;
   background: transparent;
-  border: 2px solid #ffffff;
-  color: #ffffff;
+  border: 2px solid var(--color-text);
+  color: var(--color-text);
   border-radius: var(--radius-md);
-  font-size: 0.875rem;
+  font-size: var(--text-sm);
   font-weight: 600;
   cursor: pointer;
   transition: all 0.3s ease;
@@ -103,8 +103,8 @@
 }
 
 .btn-view-cart:hover {
-  background: #ffffff;
-  color: #000000;
+  background: var(--color-text);
+  color: var(--color-bg);
 }
 
 .btn-checkout {
@@ -113,11 +113,11 @@
   align-items: center;
   justify-content: center;
   padding: 0.875rem 1.25rem;
-  background: #ffffff;
-  border: 2px solid #ffffff;
-  color: #000000;
+  background: var(--color-text);
+  border: 2px solid var(--color-text);
+  color: var(--color-bg);
   border-radius: var(--radius-md);
-  font-size: 0.875rem;
+  font-size: var(--text-sm);
   font-weight: 700;
   cursor: pointer;
   transition: all 0.3s ease;
@@ -127,7 +127,7 @@
 
 .btn-checkout:hover {
   background: transparent;
-  color: #ffffff;
+  color: var(--color-text);
 }
 
 .notification-close {
@@ -139,7 +139,7 @@
   background: transparent;
   border: none;
   color: var(--color-text-muted);
-  font-size: 1.75rem;
+  font-size: var(--text-xl);
   line-height: 1;
   cursor: pointer;
   transition: all 0.3s ease;
@@ -149,7 +149,7 @@
 }
 
 .notification-close:hover {
-  color: #ffffff;
+  color: var(--color-text);
   transform: rotate(90deg);
 }
 
@@ -192,11 +192,11 @@
   }
 
   .notification-title {
-    font-size: 1rem;
+    font-size: var(--text-base);
   }
 
   .notification-product {
-    font-size: 0.85rem;
+    font-size: var(--text-sm);
   }
 
   .notification-actions {
@@ -208,7 +208,7 @@
   .btn-checkout {
     width: 100%;
     padding: 0.8rem 1rem;
-    font-size: 0.8rem;
+    font-size: var(--text-xs);
   }
 }
 

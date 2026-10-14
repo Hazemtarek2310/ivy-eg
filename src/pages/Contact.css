@@ -11,21 +11,21 @@
 .contact-hero {
   padding: 3.5rem 1.5rem;
   text-align: center;
-  background: linear-gradient(180deg, #000000 0%, var(--color-surface) 100%);
+  background: linear-gradient(180deg, var(--color-bg) 0%, var(--color-surface) 100%);
   border-bottom: 1px solid var(--color-border);
   width: 100%;
   box-sizing: border-box;
 }
 
 .contact-hero-title {
-  font-size: 3rem;
+  font-size: var(--text-3xl);
   font-weight: 700;
   margin-bottom: 1rem;
-  color: #ffffff;
+  color: var(--color-text);
 }
 
 .contact-hero-subtitle {
-  font-size: 1.125rem;
+  font-size: var(--text-md);
   color: var(--color-text-muted);
 }
 
@@ -51,10 +51,10 @@
 }
 
 .info-section-title {
-  font-size: 1.75rem;
+  font-size: var(--text-xl);
   font-weight: 700;
   margin-bottom: 1rem;
-  color: #ffffff;
+  color: var(--color-text);
 }
 
 .info-section-text {
@@ -81,8 +81,8 @@
 .info-icon-wrapper {
   width: 48px;
   height: 48px;
-  background: #ffffff;
-  color: #000000;
+  background: var(--color-text);
+  color: var(--color-bg);
   border-radius: var(--radius-md);
   display: flex;
   align-items: center;
@@ -93,12 +93,12 @@
 .info-content h4 {
   font-weight: 600;
   margin-bottom: 0.25rem;
-  color: #ffffff;
+  color: var(--color-text);
 }
 
 .info-content p,
 .info-content a {
-  font-size: 0.95rem;
+  font-size: var(--text-sm);
   color: var(--color-text-muted);
 }
 
@@ -114,7 +114,7 @@
 .social-title {
   font-weight: 600;
   margin-bottom: 1rem;
-  color: #ffffff;
+  color: var(--color-text);
 }
 
 .social-links-grid {
@@ -130,15 +130,15 @@
   padding: 0.75rem;
   background: var(--color-surface);
   border: 1px solid var(--color-border);
-  color: #ffffff;
+  color: var(--color-text);
   border-radius: var(--radius-md);
   transition: all 0.3s ease;
 }
 
 .social-link-item:hover {
-  background: #ffffff;
-  color: #000000;
-  border-color: #ffffff;
+  background: var(--color-text);
+  color: var(--color-bg);
+  border-color: var(--color-text);
 }
 
 .contact-form-section {
@@ -149,10 +149,10 @@
 }
 
 .form-title {
-  font-size: 1.75rem;
+  font-size: var(--text-xl);
   font-weight: 700;
   margin-bottom: 2rem;
-  color: #ffffff;
+  color: var(--color-text);
 }
 
 .contact-form-modern {
@@ -171,9 +171,9 @@
   display: flex;
   align-items: center;
   gap: 0.5rem;
-  font-size: 0.95rem;
+  font-size: var(--text-sm);
   font-weight: 500;
-  color: #ffffff;
+  color: var(--color-text);
 }
 
 .form-input-modern,
@@ -182,9 +182,9 @@
   padding: 0.875rem 1rem;
   background: var(--color-surface);
   border: 1px solid var(--color-border);
-  color: #ffffff;
+  color: var(--color-text);
   border-radius: var(--radius-sm);
-  font-size: 1rem;
+  font-size: var(--text-base);
   font-family: inherit;
   transition: all 0.3s ease;
 }
@@ -192,7 +192,7 @@
 .form-input-modern:focus,
 .form-textarea-modern:focus {
   outline: none;
-  border-color: #ffffff;
+  border-color: var(--color-text);
 }
 
 .form-input-modern.error,
@@ -206,17 +206,17 @@
 }
 
 .error-text {
-  font-size: 0.875rem;
+  font-size: var(--text-sm);
   color: var(--color-sale);
 }
 
 .submit-button-modern {
   padding: 1rem 2rem;
-  background: #ffffff;
-  color: #000000;
+  background: var(--color-text);
+  color: var(--color-bg);
   border: none;
   border-radius: var(--radius-sm);
-  font-size: 1rem;
+  font-size: var(--text-base);
   font-weight: 700;
   cursor: pointer;
   transition: opacity 0.3s ease;
@@ -241,17 +241,17 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  color: #ffffff;
+  color: var(--color-text);
 }
 
 .success-notification h3 {
-  font-size: 1.75rem;
+  font-size: var(--text-xl);
   font-weight: 700;
   margin-bottom: 1rem;
 }
 
 .success-notification p {
-  font-size: 1.125rem;
+  font-size: var(--text-md);
   opacity: 0.7;
 }
 
@@ -261,11 +261,11 @@
   }
   
   .contact-hero-title {
-    font-size: 2.25rem;
+    font-size: var(--text-2xl);
   }
   
   .contact-hero-subtitle {
-    font-size: 1rem;
+    font-size: var(--text-base);
   }
   
   .contact-main {
@@ -285,12 +285,12 @@
   
   .info-section-title,
   .form-title {
-    font-size: 1.5rem;
+    font-size: var(--text-xl);
     margin-bottom: 1.25rem;
   }
   
   .info-section-text {
-    font-size: 0.95rem;
+    font-size: var(--text-sm);
     line-height: 1.6;
   }
   
@@ -306,7 +306,7 @@
   
   .social-link-item {
     padding: 0.875rem;
-    font-size: 0.9rem;
+    font-size: var(--text-sm);
   }
 }
 
@@ -316,11 +316,11 @@
   }
   
   .contact-hero-title {
-    font-size: 1.75rem;
+    font-size: var(--text-xl);
   }
   
   .contact-hero-subtitle {
-    font-size: 0.9rem;
+    font-size: var(--text-sm);
     line-height: 1.5;
   }
   
@@ -340,12 +340,12 @@
   
   .info-section-title,
   .form-title {
-    font-size: 1.35rem;
+    font-size: var(--text-lg);
     margin-bottom: 1rem;
   }
   
   .info-section-text {
-    font-size: 0.9rem;
+    font-size: var(--text-sm);
     line-height: 1.6;
   }
   
@@ -360,17 +360,17 @@
   }
   
   .info-content h4 {
-    font-size: 0.95rem;
+    font-size: var(--text-sm);
   }
   
   .info-content p,
   .info-content a {
-    font-size: 0.85rem;
+    font-size: var(--text-sm);
   }
   
   .social-link-item {
     padding: 0.8rem;
-    font-size: 0.85rem;
+    font-size: var(--text-sm);
   }
   
   .social-link-item svg {
@@ -383,13 +383,13 @@
   }
   
   .form-label-modern {
-    font-size: 0.85rem;
+    font-size: var(--text-sm);
   }
   
   .form-input-modern,
   .form-textarea-modern {
     padding: 0.875rem 1rem;
-    font-size: 0.95rem;
+    font-size: var(--text-sm);
     border-radius: var(--radius-md);
   }
   
@@ -399,7 +399,7 @@
   
   .submit-button-modern {
     padding: 1rem 2rem;
-    font-size: 0.95rem;
+    font-size: var(--text-sm);
     border-radius: var(--radius-md);
     font-weight: 700;
   }
