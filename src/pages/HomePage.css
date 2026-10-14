@@ -120,6 +120,11 @@
 .hm-marquee-track {
   display: flex;
   width: max-content;
+}
+
+.hm-marquee-group {
+  display: flex;
+  flex-shrink: 0;
   animation: hm-marquee 160s linear infinite;
 }
 
@@ -144,7 +149,7 @@
 
 @keyframes hm-marquee {
   to {
-    transform: translateX(-50%);
+    transform: translateX(-100%);
   }
 }
 
@@ -241,7 +246,7 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .hm-marquee-track {
+  .hm-marquee-group {
     animation: none;
   }
 }
