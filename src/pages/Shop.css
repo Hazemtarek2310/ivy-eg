@@ -14,7 +14,6 @@
 
 .shop-title {
   font-size: var(--text-3xl);
-  text-transform: uppercase;
 }
 
 .shop-toolbar-wrap {
@@ -53,7 +52,6 @@
   font-size: var(--text-xs);
   font-weight: 500;
   letter-spacing: var(--tracking-caps);
-  text-transform: uppercase;
   cursor: pointer;
   transition: color var(--duration-fast) var(--ease-out), border-color var(--duration-fast) var(--ease-out), background-color var(--duration-fast) var(--ease-out);
 }
@@ -79,7 +77,7 @@
 .shop-count {
   font-size: var(--text-xs);
   color: var(--color-text-muted);
-  letter-spacing: 0.04em;
+  letter-spacing: 0.01em;
   white-space: nowrap;
 }
 

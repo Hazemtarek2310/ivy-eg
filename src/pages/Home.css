@@ -65,8 +65,7 @@
   font-weight: 400;
   color: var(--color-text);
   margin-bottom: 3rem;
-  letter-spacing: 0.3rem;
-  text-transform: uppercase;
+  letter-spacing: 0.01em;
   position: relative;
   padding: 1.5rem 2rem;
   display: inline-block;
@@ -113,8 +112,7 @@
   border-radius: var(--radius-sm);
   font-size: var(--text-base);
   font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 1.5px;
+  letter-spacing: 0.01em;
   cursor: pointer;
   transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
   box-shadow: 0 10px 30px rgba(var(--rgb-text), 0.1);
@@ -517,7 +515,7 @@
   font-weight: 700;
   color: var(--color-text);
   margin-bottom: 1rem;
-  letter-spacing: 0.1rem;
+  letter-spacing: 0.01em;
 }
 
 .contact-section-subtitle {
@@ -611,7 +609,7 @@
   
   .hero-slogan {
     font-size: var(--text-lg);
-    letter-spacing: 0.25rem;
+    letter-spacing: 0.01em;
     padding: 1.25rem 1.5rem;
   }
 }
@@ -640,7 +638,7 @@
   
   .hero-slogan {
     font-size: var(--text-base);
-    letter-spacing: 0.18rem;
+    letter-spacing: 0.01em;
     padding: 0.95rem 1rem;
     margin-bottom: 2.25rem;
     max-width: 95%;
@@ -651,7 +649,7 @@
   .hero-cta {
     padding: 0.975rem 2.1rem;
     font-size: var(--text-sm);
-    letter-spacing: 1.1px;
+    letter-spacing: 0.01em;
     gap: 0.7rem;
   }
 }
@@ -674,7 +672,7 @@
   
   .hero-slogan {
     font-size: var(--text-sm);
-    letter-spacing: 0.14rem;
+    letter-spacing: 0.01em;
     padding: 0.825rem 0.875rem;
     margin-bottom: 1.875rem;
     max-width: 90%;
@@ -683,7 +681,7 @@
   .hero-cta {
     padding: 0.9rem 1.85rem;
     font-size: var(--text-xs);
-    letter-spacing: 0.95px;
+    letter-spacing: 0.01em;
     width: calc(100% - 2rem);
     max-width: 260px;
     justify-content: center;
@@ -713,7 +711,7 @@
   
   .hero-slogan {
     font-size: var(--text-xs);
-    letter-spacing: 0.11rem;
+    letter-spacing: 0.01em;
     padding: 0.75rem 0.75rem;
     margin-bottom: 1.65rem;
     max-width: 88%;
@@ -722,7 +720,7 @@
   .hero-cta {
     padding: 0.85rem 1.65rem;
     font-size: var(--text-xs);
-    letter-spacing: 0.85px;
+    letter-spacing: 0.01em;
     width: calc(100% - 1.5rem);
     max-width: 240px;
   }
@@ -781,7 +779,7 @@
   
   .hero-slogan {
     font-size: var(--text-sm);
-    letter-spacing: 0.15rem;
+    letter-spacing: 0.01em;
     padding: 0.6rem 0;
   }
   

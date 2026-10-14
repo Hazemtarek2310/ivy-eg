@@ -164,9 +164,8 @@
 }
 
 .promo-input {
-  text-transform: uppercase;
   font-weight: 500;
-  letter-spacing: 1.5px;
+  letter-spacing: 0.01em;
   background: linear-gradient(135deg, var(--color-surface) 0%, var(--color-surface-2) 100%);
   border: 2px dashed var(--color-border);
   transition: all 0.3s ease;
@@ -392,8 +391,7 @@
   font-weight: 700;
   cursor: pointer;
   transition: all 0.3s ease;
-  text-transform: uppercase;
-  letter-spacing: 0.5px;
+  letter-spacing: 0.01em;
 }
 
 .btn-place-order:hover {
@@ -588,8 +586,7 @@
   font-weight: 700;
   cursor: pointer;
   transition: all 0.3s ease;
-  text-transform: uppercase;
-  letter-spacing: 0.5px;
+  letter-spacing: 0.01em;
 }
 
 .btn-back-home:hover {

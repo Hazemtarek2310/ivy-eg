@@ -64,7 +64,6 @@
   font-size: var(--text-xs);
   font-weight: 500;
   letter-spacing: var(--tracking-caps);
-  text-transform: uppercase;
   color: var(--color-text-muted);
   transition: color var(--duration) var(--ease-out);
 }
@@ -465,8 +464,7 @@
   .nav-text {
     font-size: var(--text-md);
     font-weight: 500;
-    text-transform: uppercase;
-    letter-spacing: 1.5px;
+    letter-spacing: 0.01em;
   }
 
   .mobile-menu-footer {
@@ -479,8 +477,7 @@
     font-size: var(--text-sm);
     color: rgba(var(--rgb-text), 0.6);
     text-align: center;
-    letter-spacing: 2px;
-    text-transform: uppercase;
+    letter-spacing: 0.01em;
     font-weight: 500;
   }
 }
@@ -525,7 +522,7 @@
 
   .nav-text {
     font-size: var(--text-base);
-    letter-spacing: 1.2px;
+    letter-spacing: 0.01em;
   }
 
   .mobile-menu-footer {
@@ -534,7 +531,7 @@
 
   .mobile-menu-slogan {
     font-size: var(--text-xs);
-    letter-spacing: 1.5px;
+    letter-spacing: 0.01em;
   }
 }
 

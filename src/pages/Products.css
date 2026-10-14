@@ -480,8 +480,7 @@
   font-weight: 700;
   cursor: pointer;
   transition: all 0.3s ease;
-  text-transform: uppercase;
-  letter-spacing: 0.5px;
+  letter-spacing: 0.01em;
 }
 
 .btn-retry:hover {
@@ -742,8 +741,7 @@
   border-radius: var(--radius-sm);
   font-size: var(--text-xs);
   font-weight: 500;
-  text-transform: uppercase;
-  letter-spacing: 1px;
+  letter-spacing: 0.01em;
   width: fit-content;
 }
 
@@ -873,8 +871,7 @@
   gap: 0.75rem;
   cursor: pointer;
   transition: all 0.3s ease;
-  text-transform: uppercase;
-  letter-spacing: 1px;
+  letter-spacing: 0.01em;
   margin-top: 1rem;
 }
 
@@ -1099,7 +1096,7 @@
   .modal-add-to-cart {
     padding: 0.925rem 1.4rem;
     font-size: var(--text-sm);
-    letter-spacing: 0.5px;
+    letter-spacing: 0.01em;
     margin-top: 0.725rem;
   }
   
