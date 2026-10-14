@@ -99,7 +99,7 @@
   display: flex;
   align-items: center;
   gap: 8px;
-  font-weight: 600;
+  font-weight: 500;
   font-size: var(--text-base);
 }
 
@@ -149,7 +149,7 @@
 }
 
 .order-item-price {
-  font-weight: 600;
+  font-weight: 500;
   color: var(--color-text) !important;
   margin-top: 8px !important;
 }

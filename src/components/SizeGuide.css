@@ -192,7 +192,7 @@
 
 .sg-table thead th {
   font-size: var(--text-xs);
-  font-weight: 600;
+  font-weight: 500;
   color: var(--color-text-muted);
   border-bottom-color: var(--color-border-strong);
 }
@@ -276,7 +276,7 @@
   border: 0;
   color: var(--color-text);
   font: inherit;
-  font-weight: 600;
+  font-weight: 500;
 }
 
 .sg-input input:focus {

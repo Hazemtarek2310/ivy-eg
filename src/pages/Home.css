@@ -449,7 +449,7 @@
   padding: 0.875rem 1.5rem;
   border-radius: var(--radius-sm);
   font-size: var(--text-base);
-  font-weight: 600;
+  font-weight: 500;
   cursor: pointer;
   transition: all 0.3s ease;
 }
@@ -593,7 +593,7 @@
   border: none;
   border-radius: var(--radius-sm);
   font-size: var(--text-base);
-  font-weight: 600;
+  font-weight: 500;
   cursor: pointer;
   transition: transform 0.2s ease, opacity 0.3s ease;
 }

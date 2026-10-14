@@ -149,7 +149,7 @@
 
 .cart-page-item-name {
   font-size: var(--text-md);
-  font-weight: 600;
+  font-weight: 500;
   color: var(--color-text);
   margin: 0;
 }
@@ -201,7 +201,7 @@
 
 .quantity-value {
   font-size: var(--text-base);
-  font-weight: 600;
+  font-weight: 500;
   color: var(--color-text);
   min-width: 30px;
   text-align: center;
@@ -316,7 +316,7 @@
   border: 2px solid var(--color-text);
   border-radius: var(--radius-md);
   font-size: var(--text-sm);
-  font-weight: 600;
+  font-weight: 500;
   cursor: pointer;
   transition: all 0.3s ease;
   text-transform: uppercase;
@@ -337,7 +337,7 @@
   border: 1px solid var(--color-sale);
   border-radius: var(--radius-md);
   font-size: var(--text-sm);
-  font-weight: 600;
+  font-weight: 500;
   cursor: pointer;
   transition: all 0.3s ease;
   text-transform: uppercase;

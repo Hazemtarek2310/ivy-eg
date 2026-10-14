@@ -62,7 +62,7 @@
   position: relative;
   padding: var(--space-1) 0;
   font-size: var(--text-xs);
-  font-weight: 600;
+  font-weight: 500;
   letter-spacing: var(--tracking-caps);
   text-transform: uppercase;
   color: var(--color-text-muted);
@@ -240,7 +240,7 @@
 }
 
 .user-name {
-  font-weight: 600;
+  font-weight: 500;
   color: var(--color-text);
   margin-bottom: 4px;
   font-size: var(--text-sm);
@@ -464,7 +464,7 @@
 
   .nav-text {
     font-size: var(--text-md);
-    font-weight: 600;
+    font-weight: 500;
     text-transform: uppercase;
     letter-spacing: 1.5px;
   }

@@ -130,7 +130,7 @@
   text-align: left;
   padding: 0.875rem;
   font-size: 0.8rem;
-  font-weight: 600;
+  font-weight: 500;
   color: #b0b0b0;
   text-transform: uppercase;
   letter-spacing: 0.5px;
@@ -165,7 +165,7 @@
 }
 
 .admin-layout .order-total {
-  font-weight: 600;
+  font-weight: 500;
 }
 
 .admin-layout .status-badge {
@@ -173,7 +173,7 @@
   padding: 0.35rem 0.75rem;
   border-radius: 20px;
   font-size: 0.75rem;
-  font-weight: 600;
+  font-weight: 500;
   text-transform: capitalize;
 }
 
@@ -202,7 +202,7 @@
   color: #00d2d3;
   border-radius: 20px;
   font-size: 0.875rem;
-  font-weight: 600;
+  font-weight: 500;
   animation: fadeIn 0.3s ease;
 }
 
@@ -234,7 +234,7 @@
 }
 
 .admin-layout .governorate-name {
-  font-weight: 600;
+  font-weight: 500;
   color: #ffffff;
   font-size: 0.95rem;
 }
@@ -260,7 +260,7 @@
   color: #54a0ff;
   border-radius: 6px;
   font-size: 0.8rem;
-  font-weight: 600;
+  font-weight: 500;
   cursor: pointer;
   transition: all 0.3s ease;
   text-transform: uppercase;
@@ -286,7 +286,7 @@
   border-radius: 6px;
   color: #ffffff;
   font-size: 0.95rem;
-  font-weight: 600;
+  font-weight: 500;
   text-align: center;
 }
 
@@ -379,7 +379,7 @@
 
 .admin-layout .quick-action-card span {
   font-size: 0.95rem;
-  font-weight: 600;
+  font-weight: 500;
 }
 
 /* Responsive */

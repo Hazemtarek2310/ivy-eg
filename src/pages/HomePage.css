@@ -92,7 +92,6 @@
   gap: var(--space-8);
   padding-right: var(--space-8);
   font-family: var(--font-display);
-  font-stretch: var(--display-stretch);
   font-weight: 700;
   font-size: var(--text-lg);
   letter-spacing: 0.04em;

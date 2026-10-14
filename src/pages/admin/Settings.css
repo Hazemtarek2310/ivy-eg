@@ -13,7 +13,7 @@
   display: flex;
   align-items: center;
   gap: 0.75rem;
-  font-weight: 600;
+  font-weight: 500;
   animation: slideInRight 0.3s ease;
   box-shadow: 0 10px 30px rgba(0, 0, 0, 0.3);
 }
@@ -85,7 +85,7 @@
   font-size: 1.125rem;
   color: #ffffff;
   margin-bottom: 0.75rem;
-  font-weight: 600;
+  font-weight: 500;
 }
 
 .admin-layout .governorates-grid {
@@ -119,7 +119,7 @@
   border: 1px solid #333333;
   border-radius: 8px;
   color: #ffffff;
-  font-weight: 600;
+  font-weight: 500;
 }
 
 .admin-layout .fee-input-wrapper input:focus {
@@ -139,7 +139,7 @@
   color: #000000;
   border: none;
   border-radius: 8px;
-  font-weight: 600;
+  font-weight: 500;
   cursor: pointer;
   transition: all 0.3s ease;
   font-size: 0.95rem;
@@ -224,7 +224,7 @@
 
 .admin-layout .credentials-box strong {
   color: #b0b0b0;
-  font-weight: 600;
+  font-weight: 500;
 }
 
 .admin-layout .security-note {

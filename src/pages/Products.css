@@ -137,7 +137,7 @@
 
 .filter-label {
   font-size: var(--text-sm);
-  font-weight: 600;
+  font-weight: 500;
   margin-bottom: 1rem;
   color: var(--color-text);
 }
@@ -741,7 +741,7 @@
   color: var(--color-bg);
   border-radius: var(--radius-sm);
   font-size: var(--text-xs);
-  font-weight: 600;
+  font-weight: 500;
   text-transform: uppercase;
   letter-spacing: 1px;
   width: fit-content;
@@ -779,7 +779,7 @@
 
 .modal-size-label {
   font-size: var(--text-base);
-  font-weight: 600;
+  font-weight: 500;
   color: var(--color-text);
   display: flex;
   align-items: center;
@@ -805,7 +805,7 @@
   color: var(--color-text);
   border-radius: var(--radius-md);
   font-size: var(--text-base);
-  font-weight: 600;
+  font-weight: 500;
   cursor: pointer;
   transition: all 0.3s ease;
 }
@@ -1224,7 +1224,7 @@
   color: var(--white);
   border-radius: var(--radius-md);
   font-size: var(--text-sm);
-  font-weight: 600;
+  font-weight: 500;
   margin-bottom: 1rem;
 }
 
@@ -1320,7 +1320,7 @@
   border: 1px solid var(--color-text);
   border-radius: var(--radius-sm);
   font-size: var(--text-sm);
-  font-weight: 600;
+  font-weight: 500;
   cursor: pointer;
   transition: all 0.3s ease;
 }
@@ -1379,7 +1379,7 @@
   color: var(--color-text);
   border-radius: var(--radius-sm);
   font-size: var(--text-xs);
-  font-weight: 600;
+  font-weight: 500;
 }
 
 @media (max-width: 480px) {

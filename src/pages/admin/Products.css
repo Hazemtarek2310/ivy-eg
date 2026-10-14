@@ -19,7 +19,7 @@
   color: #000000;
   border: none;
   border-radius: 8px;
-  font-weight: 600;
+  font-weight: 500;
   cursor: pointer;
   transition: all 0.3s ease;
 }
@@ -84,7 +84,7 @@
   color: #000000;
   border: none;
   border-radius: 8px;
-  font-weight: 600;
+  font-weight: 500;
   cursor: pointer;
   transition: all 0.3s ease;
 }
@@ -157,7 +157,7 @@
 
 .admin-layout .product-name {
   font-size: 1.125rem;
-  font-weight: 600;
+  font-weight: 500;
   color: #ffffff;
   margin-bottom: 0.35rem;
 }
@@ -194,7 +194,7 @@
   color: #ffffff;
   border-radius: 4px;
   font-size: 0.75rem;
-  font-weight: 600;
+  font-weight: 500;
 }
 
 .admin-layout .product-stock {
@@ -213,7 +213,7 @@
 }
 
 .admin-layout .stock-value {
-  font-weight: 600;
+  font-weight: 500;
   color: #00d2d3;
 }
 
@@ -270,7 +270,7 @@
 
 .admin-layout .product-margin .is-profit {
   color: #00d2d3;
-  font-weight: 600;
+  font-weight: 500;
 }
 
 .admin-layout .product-margin .is-loss,
@@ -282,7 +282,7 @@
 
 .admin-layout .product-margin .is-loss {
   background: none;
-  font-weight: 600;
+  font-weight: 500;
 }
 
 .admin-layout .product-margin .is-missing {
@@ -309,7 +309,7 @@
   border-radius: 6px;
   color: #ffffff;
   font-size: 0.8rem;
-  font-weight: 600;
+  font-weight: 500;
   cursor: pointer;
 }
 
@@ -358,7 +358,7 @@
 
 .admin-layout .size-stock-status {
   font-size: 0.85rem;
-  font-weight: 600;
+  font-weight: 500;
 }
 
 .admin-layout .size-stock-status.is-ok {
@@ -453,7 +453,7 @@
   font-size: 1.125rem;
   color: #ffffff;
   margin-bottom: 1.25rem;
-  font-weight: 600;
+  font-weight: 500;
 }
 
 .admin-layout .form-grid {
@@ -527,7 +527,7 @@
 
 .admin-layout .stock-input-group label {
   font-size: 0.875rem;
-  font-weight: 600;
+  font-weight: 500;
   color: #ffffff;
   text-align: center;
 }
@@ -539,7 +539,7 @@
   border-radius: 8px;
   color: #ffffff;
   text-align: center;
-  font-weight: 600;
+  font-weight: 500;
 }
 
 .admin-layout .stock-total {
@@ -549,7 +549,7 @@
   border-radius: 6px;
   color: #00d2d3;
   text-align: center;
-  font-weight: 600;
+  font-weight: 500;
 }
 
 .admin-layout .images-section {
@@ -661,7 +661,7 @@
   padding: 0.875rem 2rem;
   border: none;
   border-radius: 8px;
-  font-weight: 600;
+  font-weight: 500;
   cursor: pointer;
   transition: all 0.3s ease;
 }
@@ -717,7 +717,7 @@
 }
 
 .admin-layout .size-checkbox span {
-  font-weight: 600;
+  font-weight: 500;
 }
 
 .admin-layout .admin-color-presets,
@@ -747,7 +747,7 @@
   border-radius: 999px;
   color: #ffffff;
   font-size: 0.85rem;
-  font-weight: 600;
+  font-weight: 500;
   cursor: pointer;
   transition: border-color 0.2s ease, background-color 0.2s ease;
 }
@@ -811,7 +811,7 @@
   border: 0;
   border-radius: 8px;
   color: #000000;
-  font-weight: 600;
+  font-weight: 500;
   cursor: pointer;
 }
 
