@@ -13,7 +13,7 @@
 }
 
 .shop-title {
-  font-size: var(--text-display);
+  font-size: var(--text-3xl);
   text-transform: uppercase;
 }
 
