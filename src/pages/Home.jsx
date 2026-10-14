@@ -14,7 +14,7 @@ const HERO_IMAGE = '/IMGs/size-guide-3d.jpg'
 const INSTAGRAM_URL = 'https://www.instagram.com/ivywear.eg'
 const INSTAGRAM_COUNT = 6
 
-// Used until a feed is connected (VITE_INSTAGRAM_FEED_URL): photos in public/IMGs/instagram/1..6.jpg
+// Shown until the live feed loads, or if it is unavailable: photos in public/IMGs/instagram/1..6.jpg
 const LOCAL_POSTS = Array.from({ length: INSTAGRAM_COUNT }, (_, i) => ({
   id: `local-${i + 1}`,
   src: `/IMGs/instagram/${i + 1}.jpg`,
@@ -42,8 +42,8 @@ function Home() {
   const [posts, setPosts] = useState(LOCAL_POSTS)
 
   useEffect(() => {
-    const feedUrl = import.meta.env.VITE_INSTAGRAM_FEED_URL
-    if (!feedUrl) return
+    // /api/instagram is the serverless function; set VITE_INSTAGRAM_FEED_URL to use another feed
+    const feedUrl = import.meta.env.VITE_INSTAGRAM_FEED_URL || '/api/instagram'
     fetch(feedUrl)
       .then(res => (res.ok ? res.json() : Promise.reject(new Error(res.status))))
       .then(json => {
