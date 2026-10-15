@@ -1,49 +1,62 @@
-{% liquid
-  assign font_body = settings.font_body
-  assign font_heading = settings.font_heading
-%}
 <style>
-  {{ font_body | font_face: font_display: 'swap' }}
-  {{ font_heading | font_face: font_display: 'swap' }}
-
   :root {
     --color-background: {{ settings.color_background }};
     --color-surface: {{ settings.color_surface }};
     --color-surface-2: {{ settings.color_surface_2 }};
     --color-foreground: {{ settings.color_foreground }};
     --color-foreground-muted: {{ settings.color_foreground_muted }};
+    --color-foreground-subtle: #767676;
     --color-border: {{ settings.color_border }};
-    --color-border-subtle: rgba(255, 255, 255, 0.1);
+    --color-border-strong: #bdbdbd;
+    --color-border-subtle: rgba(10, 10, 10, 0.1);
     --color-button: {{ settings.color_button }};
     --color-button-text: {{ settings.color_button_label }};
+    --color-button-hover: #2b2b2b;
     --color-button-outline: {{ settings.color_foreground }};
-    --color-success: #4ade80;
-    --color-warning: #fbbf24;
+    --color-success: #15803d;
+    --color-warning: #b45309;
     --color-error: {{ settings.color_sale }};
     --color-sale: {{ settings.color_sale }};
+    --rgb-fg: 10, 10, 10;
+    --rgb-bg: 255, 255, 255;
 
-    --font-body-family: {{ font_body.family }}, 'Inter', system-ui, sans-serif;
-    --font-body-style: {{ font_body.style }};
-    --font-body-weight: {{ font_body.weight }};
-    --font-heading-family: {{ font_heading.family }}, 'Inter', system-ui, sans-serif;
-    --font-heading-style: {{ font_heading.style }};
-    --font-heading-weight: {{ font_heading.weight }};
+    /* Helvetica Neue system stack, as on scuffers.com */
+    --font-body-family: 'Helvetica Neue', Helvetica, Arial, sans-serif;
+    --font-body-style: normal;
+    --font-body-weight: 400;
+    --font-heading-family: 'Helvetica Neue', Helvetica, Arial, sans-serif;
+    --font-heading-style: normal;
+    --font-heading-weight: 700;
     --font-size-base: {{ settings.font_size_base }}px;
+
+    --text-2xs: 0.6875rem;
+    --text-xs: 0.75rem;
+    --text-sm: 0.875rem;
+    --text-base: 1rem;
+    --text-md: 1.125rem;
+    --text-lg: 1.25rem;
+    --text-xl: 1.5rem;
+    --text-2xl: 2rem;
+    --text-3xl: clamp(1.75rem, 1.35rem + 1.6vw, 2.5rem);
+    --tracking-tight: -0.025em;
 
     --page-width: {{ settings.page_width }}px;
     --header-max-width: 1600px;
-    --header-offset: 5.5rem;
-    --header-offset-scrolled: 4.75rem;
+    --header-height: 56px;
+    --header-pad: clamp(1rem, 3.4vw, 3rem);
+    --header-offset: var(--header-height);
+    --page-top: calc(var(--header-height) + 2.5rem);
+    --page-bottom: 6rem;
 
-    --radius-sm: 4px;
-    --radius-md: 8px;
-    --radius-lg: 12px;
+    --radius-sm: 2px;
+    --radius-md: 4px;
+    --radius-lg: 8px;
     --radius-pill: 9999px;
     --radius-circle: 50%;
 
-    --shadow-header: 0 4px 20px rgba(0, 0, 0, 0.5);
-    --shadow-cta: 0 10px 30px rgba(255, 255, 255, 0.1);
-    --backdrop-blur: blur(10px);
+    --shadow-header: none;
+    --shadow-cta: none;
+    --backdrop-blur: none;
 
     --gap-xs: 0.5rem;
     --gap-sm: 0.75rem;
@@ -55,12 +68,12 @@
 
     --section-padding-mobile: 2.5rem;
     --section-padding-desktop: 5rem;
-    --container-padding: clamp(1.25rem, 4vw, 3rem);
+    --container-padding: clamp(1rem, 4vw, 2.5rem);
 
     --duration-short: 150ms;
-    --duration-default: 300ms;
-    --duration-long: 1200ms;
-    --ease-drawer: cubic-bezier(0.4, 0, 0.2, 1);
+    --duration-default: 250ms;
+    --duration-long: 450ms;
+    --ease-drawer: cubic-bezier(0.2, 0.7, 0.2, 1);
 
     --logo-width: {{ settings.logo_width }}px;
 
@@ -71,9 +84,10 @@
     --predictive-search-enabled: {% if settings.predictive_search_enabled %}1{% else %}0{% endif %};
   }
 
-  @media screen and (min-width: 768px) {
+  @media screen and (max-width: 767px) {
     :root {
-      --header-offset: 6.875rem;
+      --page-top: calc(var(--header-height) + 1.5rem);
+      --page-bottom: 4rem;
     }
   }
 </style>

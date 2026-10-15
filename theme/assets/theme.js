@@ -41,11 +41,44 @@ function initHeader() {
   const header = document.querySelector('[data-site-header]');
   if (!header) return;
 
-  const onScroll = () => {
+  // Transparent over the home hero, solid once the hero scrolls under the bar
+  const hero = document.querySelector('[data-hero]');
+  const update = () => {
     header.classList.toggle('is-scrolled', window.scrollY > 50);
+    if (!hero) return;
+    const headerHeight = header.offsetHeight;
+    const pastHero = window.scrollY > hero.offsetHeight - headerHeight;
+    const menuOpen = document.querySelector('[data-menu-drawer].is-open');
+    const searchOpen = document.querySelector('[data-search-panel]:not([hidden])');
+    header.classList.toggle('is-over-hero', !pastHero && !menuOpen && !searchOpen);
   };
-  onScroll();
-  window.addEventListener('scroll', onScroll, { passive: true });
+  update();
+  window.addEventListener('scroll', update, { passive: true });
+  window.addEventListener('resize', update);
+  document.addEventListener('ivy:header-state', update);
+}
+
+function initSearchPanel() {
+  const panel = document.querySelector('[data-search-panel]');
+  const scrim = document.querySelector('[data-search-scrim]');
+  if (!panel) return;
+  const input = panel.querySelector('[data-predictive-search-input]');
+  const openers = document.querySelectorAll('[data-search-open]');
+
+  const setOpen = (open) => {
+    panel.hidden = !open;
+    if (scrim) scrim.hidden = !open;
+    openers.forEach((b) => b.setAttribute('aria-expanded', open ? 'true' : 'false'));
+    if (open) input?.focus();
+    document.dispatchEvent(new Event('ivy:header-state'));
+  };
+
+  openers.forEach((b) => b.addEventListener('click', () => setOpen(panel.hidden)));
+  panel.querySelectorAll('[data-search-close]').forEach((b) => b.addEventListener('click', () => setOpen(false)));
+  scrim?.addEventListener('click', () => setOpen(false));
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && !panel.hidden) setOpen(false);
+  });
 }
 
 function initMobileMenu() {
@@ -58,6 +91,7 @@ function initMobileMenu() {
     overlay?.classList.add('is-visible');
     drawer.setAttribute('aria-hidden', 'false');
     document.body.style.overflow = 'hidden';
+    document.dispatchEvent(new Event('ivy:header-state'));
   };
 
   const close = () => {
@@ -65,6 +99,7 @@ function initMobileMenu() {
     overlay?.classList.remove('is-visible');
     drawer.setAttribute('aria-hidden', 'true');
     document.body.style.overflow = '';
+    document.dispatchEvent(new Event('ivy:header-state'));
   };
 
   document.querySelectorAll('[data-menu-open]').forEach((btn) => {
@@ -159,6 +194,7 @@ document.addEventListener('DOMContentLoaded', () => {
   initAnimations();
   observeReveal();
   initHeader();
+  initSearchPanel();
   initMobileMenu();
   initCartDrawer();
   initFacets();

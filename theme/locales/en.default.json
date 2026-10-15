@@ -138,9 +138,9 @@
     "copyright_html": "&copy; {{ year }} {{ shop_name }}. All rights reserved.",
     "newsletter": {
       "email": "Email",
-      "placeholder": "Your email",
-      "submit": "Subscribe",
-      "success": "Thanks for subscribing."
+      "placeholder": "Enter your email address",
+      "submit": "Sign up",
+      "success": "Thanks, you are on the list."
     },
     "payment": {
       "title": "Payment methods"
@@ -149,8 +149,9 @@
   "header": {
     "announcement": "Announcement",
     "menu": "Menu",
-    "products": "Products",
-    "contact": "Contact"
+    "products": "Shop",
+    "contact": "Contact",
+    "size_guide": "Size guide"
   },
   "breadcrumbs": {
     "home": "Home",
@@ -368,8 +369,8 @@
       "email_label": "Email",
       "email_placeholder": "Enter your email",
       "error": "Something went wrong. Please try again.",
-      "submit": "Subscribe",
-      "success": "Thanks for subscribing."
+      "submit": "Sign up",
+      "success": "Thanks, you are on the list."
     },
     "slideshow": {
       "accessibility": {

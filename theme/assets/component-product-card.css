@@ -55,16 +55,14 @@
 
 .product-card__vendor {
   font-size: 0.75rem;
-  text-transform: uppercase;
-  letter-spacing: 0.1em;
+  letter-spacing: 0.01em;
   color: var(--color-foreground-muted);
 }
 
 .product-card__title {
   font-size: 1rem;
   font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
+  letter-spacing: 0.01em;
 }
 
 .product-card__title-link:hover {

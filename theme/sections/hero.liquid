@@ -1,100 +1,48 @@
-{% render 'section-home-assets' %}
+<section class="ivy-hero" data-hero style="--hero-height: {{ section.settings.height }}svh;">
+  {%- if section.settings.image != blank -%}
+    {{
+      section.settings.image
+      | image_url: width: 2400
+      | image_tag:
+        class: 'ivy-hero__img',
+        widths: '800, 1200, 1600, 2000, 2400',
+        sizes: '100vw',
+        alt: '',
+        loading: 'eager',
+        fetchpriority: 'high'
+    }}
+  {%- endif -%}
+  <div class="ivy-hero__shade" aria-hidden="true"></div>
+  <h1 class="visually-hidden">{{ shop.name }}, {{ 'general.tagline' | t | downcase }}</h1>
 
-<section
-  id="Hero-{{ section.id }}"
-  class="hero ivy-section"
-  data-animate-stagger
->
-  <div class="hero__inner container">
-    {%- if section.settings.logo != blank -%}
-      {{
-        section.settings.logo
-        | image_url: width: 560
-        | image_tag:
-          class: 'hero__logo animate-fade-in-scale',
-          widths: '280, 560',
-          alt: shop.name,
-          loading: 'eager',
-          data-animate: true
-      }}
-    {%- elsif settings.logo != blank -%}
-      {{
-        settings.logo
-        | image_url: width: 560
-        | image_tag:
-          class: 'hero__logo animate-fade-in-scale',
-          widths: '280, 560',
-          alt: shop.name,
-          loading: 'eager',
-          data-animate: true
-      }}
-    {%- else -%}
-      <span class="hero__wordmark animate-fade-in-scale" data-animate>{{ shop.name }}</span>
+  <div class="ivy-hero__bar">
+    {%- if section.settings.tagline != blank -%}
+      <p class="ivy-hero__tag">{{ section.settings.tagline | escape }}</p>
     {%- endif -%}
-
-    <div class="hero__slogan-wrap animate-fade-in-up" data-animate>
-      <span class="hero__rule" aria-hidden="true"></span>
-      <p class="hero__slogan">
-        {%- if section.settings.slogan != blank -%}
-          {{ section.settings.slogan }}
-        {%- else -%}
-          {{ 'general.tagline' | t }}
-        {%- endif -%}
-      </p>
-      <span class="hero__rule" aria-hidden="true"></span>
+    <div class="ivy-hero__actions">
+      {%- if section.settings.button_1_label != blank -%}
+        <a class="ivy-hero__btn" href="{{ section.settings.button_1_link | default: routes.all_products_collection_url }}">{{ section.settings.button_1_label | escape }}</a>
+      {%- endif -%}
+      {%- if section.settings.button_2_label != blank -%}
+        <a class="ivy-hero__btn" href="{{ section.settings.button_2_link | default: routes.account_url }}">{{ section.settings.button_2_label | escape }}</a>
+      {%- endif -%}
     </div>
-
-    {%- if section.settings.button_label != blank -%}
-      <div class="hero__cta animate-fade-in-up" data-animate>
-        <a
-          href="{{ section.settings.button_link | default: routes.all_products_collection_url }}"
-          class="btn btn--primary btn--pill"
-        >
-          {{ section.settings.button_label }}
-        </a>
-      </div>
-    {%- endif -%}
   </div>
 </section>
 
 {% schema %}
 {
-  "name": "t:sections.hero.name",
-  "tag": "section",
-  "class": "section-hero",
+  "name": "IVY hero",
+  "tag": "div",
   "settings": [
-    {
-      "type": "image_picker",
-      "id": "logo",
-      "label": "t:sections.hero.settings.logo.label",
-      "info": "t:sections.hero.settings.logo.info"
-    },
-    {
-      "type": "text",
-      "id": "slogan",
-      "label": "t:sections.hero.settings.slogan.label",
-      "default": "Your Everyday Wingman"
-    },
-    {
-      "type": "text",
-      "id": "button_label",
-      "label": "t:sections.hero.settings.button_label.label",
-      "default": "Explore Collection"
-    },
-    {
-      "type": "url",
-      "id": "button_link",
-      "label": "t:sections.hero.settings.button_link.label"
-    }
+    { "type": "image_picker", "id": "image", "label": "Hero photo", "info": "Landscape, about 2400px wide. The header is transparent with white type over it." },
+    { "type": "range", "id": "height", "label": "Height (% of screen)", "min": 50, "max": 100, "step": 5, "default": 72 },
+    { "type": "text", "id": "tagline", "label": "Tagline (bottom left)", "default": "NEW DROP | LIVE NOW" },
+    { "type": "text", "id": "button_1_label", "label": "Button 1 label", "default": "SHOP NOW" },
+    { "type": "url", "id": "button_1_link", "label": "Button 1 link" },
+    { "type": "text", "id": "button_2_label", "label": "Button 2 label", "default": "TRACK ORDER" },
+    { "type": "url", "id": "button_2_link", "label": "Button 2 link", "info": "Point this to your Track order page." }
   ],
-  "presets": [
-    {
-      "name": "t:sections.hero.presets.name",
-      "settings": {
-        "slogan": "Your Everyday Wingman",
-        "button_label": "Explore Collection"
-      }
-    }
-  ]
+  "presets": [{ "name": "IVY hero" }]
 }
 {% endschema %}

@@ -1,77 +1,43 @@
-{% render 'section-home-assets' %}
-
-<section
-  id="Marquee-{{ section.id }}"
-  class="marquee ivy-section"
-  data-marquee
-  data-pause-on-hover="{{ section.settings.pause_on_hover }}"
-  style="--marquee-duration: {{ section.settings.speed }}s;"
-  aria-label="{% if section.settings.accessibility_label != blank %}{{ section.settings.accessibility_label }}{% else %}{{ 'sections.marquee.accessibility.label' | t }}{% endif %}"
->
-  <div class="marquee__track" data-marquee-track>
-    {%- if section.blocks.size > 0 -%}
-      {%- for block in section.blocks -%}
-        <span class="marquee__item" {{ block.shopify_attributes }}>{{ block.settings.text }}</span>
-      {%- endfor -%}
-    {%- else -%}
-      <span class="marquee__item">{{ 'general.tagline' | t }}</span>
-      <span class="marquee__item">IVY</span>
-      <span class="marquee__item">{{ 'sections.marquee.defaults.shipping' | t }}</span>
-    {%- endif -%}
+{%- liquid
+  assign copies = 8
+-%}
+<section class="ivy-marquee" aria-label="{{ section.settings.accessibility_label | default: shop.name }}" style="--marquee-duration: {{ section.settings.speed }}s;">
+  <div class="ivy-marquee__track" aria-hidden="true">
+    {%- for group in (1..2) -%}
+      <div class="ivy-marquee__group">
+        {%- for i in (1..copies) -%}
+          {%- if section.blocks.size > 0 -%}
+            {%- for block in section.blocks -%}
+              <span class="ivy-marquee__item" {% if group == 1 and i == 1 %}{{ block.shopify_attributes }}{% endif %}>{{ block.settings.text | escape }}<span class="ivy-marquee__dot"></span></span>
+            {%- endfor -%}
+          {%- else -%}
+            <span class="ivy-marquee__item">{{ 'general.tagline' | t }}<span class="ivy-marquee__dot"></span></span>
+            <span class="ivy-marquee__item">Cash on delivery<span class="ivy-marquee__dot"></span></span>
+          {%- endif -%}
+        {%- endfor -%}
+      </div>
+    {%- endfor -%}
   </div>
 </section>
 
 {% schema %}
 {
-  "name": "t:sections.marquee.name",
-  "tag": "section",
-  "class": "section-marquee",
+  "name": "IVY scrolling strip",
+  "tag": "div",
   "settings": [
-    {
-      "type": "range",
-      "id": "speed",
-      "min": 15,
-      "max": 60,
-      "step": 5,
-      "unit": "s",
-      "label": "t:sections.marquee.settings.speed.label",
-      "default": 30
-    },
-    {
-      "type": "checkbox",
-      "id": "pause_on_hover",
-      "label": "t:sections.marquee.settings.pause_on_hover.label",
-      "default": true
-    },
-    {
-      "type": "text",
-      "id": "accessibility_label",
-      "label": "t:sections.marquee.settings.accessibility_label.label"
-    }
+    { "type": "range", "id": "speed", "label": "Loop time (seconds)", "min": 60, "max": 240, "step": 10, "default": 160 },
+    { "type": "text", "id": "accessibility_label", "label": "Accessibility label" }
   ],
   "blocks": [
-    {
-      "type": "text",
-      "name": "t:sections.marquee.blocks.text.name",
-      "settings": [
-        {
-          "type": "text",
-          "id": "text",
-          "label": "t:sections.marquee.blocks.text.settings.text.label",
-          "default": "Your Everyday Wingman"
-        }
-      ]
-    }
+    { "type": "text", "name": "Text", "settings": [{ "type": "text", "id": "text", "label": "Text", "default": "Your Everyday Wingman" }] }
   ],
+  "max_blocks": 6,
   "presets": [
-    {
-      "name": "t:sections.marquee.presets.name",
-      "blocks": [
-        { "type": "text", "settings": { "text": "Your Everyday Wingman" } },
-        { "type": "text", "settings": { "text": "Free shipping on qualifying orders" } },
-        { "type": "text", "settings": { "text": "@ivywear.eg" } }
-      ]
-    }
+    { "name": "IVY scrolling strip", "blocks": [
+      { "type": "text", "settings": { "text": "Your Everyday Wingman" } },
+      { "type": "text", "settings": { "text": "Cash on delivery" } },
+      { "type": "text", "settings": { "text": "New drops" } }
+    ] }
   ]
 }
 {% endschema %}

@@ -1,0 +1,50 @@
+{%- liquid
+  assign profile = section.settings.profile_url | default: settings.social_instagram
+-%}
+<section class="ivy-insta" aria-label="Instagram">
+  {%- if section.blocks.size > 0 -%}
+    <ul class="ivy-insta__grid">
+      {%- for block in section.blocks -%}
+        {%- if block.type == '@app' -%}
+          <li class="ivy-insta__app" {{ block.shopify_attributes }}>{% render block %}</li>
+        {%- else -%}
+          <li {{ block.shopify_attributes }}>
+            <a class="ivy-insta__tile" href="{{ block.settings.link | default: profile }}" target="_blank" rel="noopener" aria-label="Instagram post {{ forloop.index }}">
+              {%- if block.settings.image != blank -%}
+                {{ block.settings.image | image_url: width: 900 | image_tag: loading: 'lazy', widths: '300, 450, 600, 900', sizes: '(min-width: 768px) 17vw, 42vw', alt: block.settings.alt }}
+              {%- else -%}
+                {{ 'image' | placeholder_svg_tag: 'ivy-insta__placeholder' }}
+              {%- endif -%}
+            </a>
+          </li>
+        {%- endif -%}
+      {%- endfor -%}
+    </ul>
+  {%- endif -%}
+</section>
+
+{% schema %}
+{
+  "name": "Instagram strip",
+  "tag": "div",
+  "settings": [
+    { "type": "url", "id": "profile_url", "label": "Instagram profile", "info": "Photos link here unless a photo has its own link. To show your live feed, add an Instagram app block (for example Behold) instead of photos." }
+  ],
+  "blocks": [
+    {
+      "type": "photo",
+      "name": "Photo",
+      "settings": [
+        { "type": "image_picker", "id": "image", "label": "Photo (portrait, 3:4)" },
+        { "type": "text", "id": "alt", "label": "Description" },
+        { "type": "url", "id": "link", "label": "Link to the post" }
+      ]
+    },
+    { "type": "@app" }
+  ],
+  "max_blocks": 8,
+  "presets": [
+    { "name": "Instagram strip", "blocks": [{ "type": "photo" }, { "type": "photo" }, { "type": "photo" }, { "type": "photo" }, { "type": "photo" }, { "type": "photo" }] }
+  ]
+}
+{% endschema %}

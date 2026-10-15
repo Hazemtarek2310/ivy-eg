@@ -9,19 +9,17 @@
 {
   "current": {
     "logo_width": 140,
-    "color_background": "#000000",
-    "color_surface": "#0a0a0a",
-    "color_surface_2": "#1a1a1a",
-    "color_foreground": "#ffffff",
-    "color_foreground_muted": "#b0b0b0",
-    "color_border": "#333333",
-    "color_button": "#ffffff",
-    "color_button_label": "#000000",
-    "color_sale": "#ff4757",
-    "font_body": "inter_n4",
-    "font_heading": "inter_n7",
+    "color_background": "#ffffff",
+    "color_surface": "#f6f6f6",
+    "color_surface_2": "#efefef",
+    "color_foreground": "#0a0a0a",
+    "color_foreground_muted": "#5c5c5c",
+    "color_border": "#e6e6e6",
+    "color_button": "#0a0a0a",
+    "color_button_label": "#ffffff",
+    "color_sale": "#d62839",
     "font_size_base": 16,
-    "page_width": 1200,
+    "page_width": 1240,
     "cart_type": "drawer",
     "enable_animations": true,
     "show_free_shipping_bar": true,
@@ -36,7 +34,7 @@
       "announcement-bar": {
         "type": "announcement-bar",
         "settings": {
-          "enable": true,
+          "enable": false,
           "text": "Free shipping on orders over threshold · COD available",
           "link": ""
         }

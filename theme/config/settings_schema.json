@@ -40,73 +40,61 @@
         "type": "color",
         "id": "color_background",
         "label": "Background",
-        "default": "#000000"
+        "default": "#ffffff"
       },
       {
         "type": "color",
         "id": "color_surface",
         "label": "Surface",
-        "default": "#0a0a0a"
+        "default": "#f6f6f6"
       },
       {
         "type": "color",
         "id": "color_surface_2",
         "label": "Card / panel",
-        "default": "#1a1a1a"
+        "default": "#efefef"
       },
       {
         "type": "color",
         "id": "color_foreground",
         "label": "Text",
-        "default": "#ffffff"
+        "default": "#0a0a0a"
       },
       {
         "type": "color",
         "id": "color_foreground_muted",
         "label": "Muted text",
-        "default": "#b0b0b0"
+        "default": "#5c5c5c"
       },
       {
         "type": "color",
         "id": "color_border",
         "label": "Border",
-        "default": "#333333"
+        "default": "#e6e6e6"
       },
       {
         "type": "color",
         "id": "color_button",
         "label": "Primary button",
-        "default": "#ffffff"
+        "default": "#0a0a0a"
       },
       {
         "type": "color",
         "id": "color_button_label",
         "label": "Primary button label",
-        "default": "#000000"
+        "default": "#ffffff"
       },
       {
         "type": "color",
         "id": "color_sale",
         "label": "Sale / error accent",
-        "default": "#ff4757"
+        "default": "#d62839"
       }
     ]
   },
   {
     "name": "Typography",
     "settings": [
-      {
-        "type": "font_picker",
-        "id": "font_body",
-        "label": "Body font",
-        "default": "inter_n4"
-      },
-      {
-        "type": "font_picker",
-        "id": "font_heading",
-        "label": "Heading font",
-        "default": "inter_n7"
-      },
       {
         "type": "range",
         "id": "font_size_base",
@@ -130,7 +118,7 @@
         "step": 20,
         "unit": "px",
         "label": "Page width",
-        "default": 1200
+        "default": 1240
       },
       {
         "type": "select",

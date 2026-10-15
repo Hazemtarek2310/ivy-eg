@@ -108,8 +108,7 @@ h6 {
 }
 
 .text-uppercase {
-  text-transform: uppercase;
-  letter-spacing: 0.12em;
+  letter-spacing: 0.01em;
 }
 
 .section-title {
@@ -191,8 +190,7 @@ h6 {
   padding-inline: 1.5rem;
   font-size: 0.8125rem;
   font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.12em;
+  letter-spacing: 0.01em;
   border: 1px solid transparent;
   border-radius: var(--radius-sm);
   transition:
@@ -258,8 +256,7 @@ h6 {
 .field__label {
   font-size: 0.8125rem;
   font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
+  letter-spacing: 0.01em;
 }
 
 .field__input,
@@ -371,8 +368,7 @@ h6 {
   padding-inline: 0.55rem;
   font-size: 0.6875rem;
   font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
+  letter-spacing: 0.01em;
   border-radius: var(--radius-sm);
   background-color: var(--color-surface-2);
   border: 1px solid var(--color-border);
@@ -449,8 +445,7 @@ h6 {
 
 .drawer__title {
   font-size: 1rem;
-  text-transform: uppercase;
-  letter-spacing: 0.12em;
+  letter-spacing: 0.01em;
 }
 
 .drawer__body {
@@ -489,8 +484,7 @@ h6 {
 .empty-state__title {
   font-size: 1.25rem;
   margin-block-end: var(--gap-sm);
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
+  letter-spacing: 0.01em;
 }
 
 .empty-state__text {

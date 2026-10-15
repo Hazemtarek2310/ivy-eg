@@ -1,106 +1,30 @@
 {
   "sections": {
-    "hero": {
-      "type": "hero",
-      "settings": {
-        "slogan": "Your Everyday Wingman",
-        "button_label": "Explore Collection",
-        "button_link": ""
-      }
+    "hero": { "type": "hero", "settings": { "tagline": "NEW DROP | LIVE NOW", "button_1_label": "SHOP NOW", "button_2_label": "TRACK ORDER" } },
+    "marquee": {
+      "type": "marquee",
+      "blocks": {
+        "b1": { "type": "text", "settings": { "text": "Your Everyday Wingman" } },
+        "b2": { "type": "text", "settings": { "text": "Cash on delivery" } },
+        "b3": { "type": "text", "settings": { "text": "New drops" } }
+      },
+      "block_order": ["b1", "b2", "b3"],
+      "settings": { "speed": 160 }
     },
     "featured_collection": {
       "type": "featured-collection",
-      "settings": {
-        "title": "Featured Products",
-        "subtitle": "Handpicked selections for the discerning individual",
-        "collection": "",
-        "products_to_show": 4,
-        "columns_desktop": 4,
-        "show_view_all": true
-      }
+      "settings": { "title": "Latest drop", "collection": "", "products_to_show": 4, "columns_desktop": 4, "show_view_all": true }
     },
-    "multicolumn": {
-      "type": "multicolumn",
-      "settings": {
-        "title": "Why IVY",
-        "subtitle": ""
-      },
+    "instagram": {
+      "type": "instagram-strip",
       "blocks": {
-        "column_1": {
-          "type": "column",
-          "settings": {
-            "title": "Premium Quality",
-            "text": "Crafted materials built for everyday wear."
-          }
-        },
-        "column_2": {
-          "type": "column",
-          "settings": {
-            "title": "Minimal Design",
-            "text": "Confident monochrome style that speaks for itself."
-          }
-        },
-        "column_3": {
-          "type": "column",
-          "settings": {
-            "title": "Egypt Ready",
-            "text": "Shipping and support tailored for local customers."
-          }
-        }
+        "p1": { "type": "photo", "settings": {} }, "p2": { "type": "photo", "settings": {} },
+        "p3": { "type": "photo", "settings": {} }, "p4": { "type": "photo", "settings": {} },
+        "p5": { "type": "photo", "settings": {} }, "p6": { "type": "photo", "settings": {} }
       },
-      "block_order": ["column_1", "column_2", "column_3"]
-    },
-    "rich_text_contact": {
-      "type": "rich-text",
-      "settings": {
-        "heading": "Get In Touch",
-        "text": "<p>Have questions? We're here to help you find what you need.</p>",
-        "alignment": "center",
-        "button_label": "Contact Us",
-        "button_link": "",
-        "button_label_2": "Send Us a Message",
-        "button_link_2": ""
-      }
-    },
-    "newsletter": {
-      "type": "newsletter",
-      "settings": {
-        "heading": "Stay in the loop",
-        "text": "Be the first to know about new drops and exclusive offers.",
-        "button_label": "Subscribe"
-      }
-    },
-    "testimonials": {
-      "type": "testimonials",
-      "settings": {
-        "title": "What Our Customers Say",
-        "subtitle": ""
-      },
-      "blocks": {
-        "testimonial_1": {
-          "type": "testimonial",
-          "settings": {
-            "quote": "Quality you can feel. Minimal design that still stands out.",
-            "author": "Ahmed M."
-          }
-        },
-        "testimonial_2": {
-          "type": "testimonial",
-          "settings": {
-            "quote": "Fast delivery in Egypt and the fit is perfect.",
-            "author": "Karim S."
-          }
-        }
-      },
-      "block_order": ["testimonial_1", "testimonial_2"]
+      "block_order": ["p1", "p2", "p3", "p4", "p5", "p6"],
+      "settings": {}
     }
   },
-  "order": [
-    "hero",
-    "featured_collection",
-    "multicolumn",
-    "rich_text_contact",
-    "newsletter",
-    "testimonials"
-  ]
+  "order": ["hero", "marquee", "featured_collection", "instagram"]
 }

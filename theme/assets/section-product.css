@@ -30,8 +30,7 @@
 
 .product__title {
   font-size: clamp(1.75rem, 3vw, 2.25rem);
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
+  letter-spacing: 0.01em;
 }
 
 .product__vendor {
@@ -47,8 +46,7 @@
 
 .product__inventory {
   font-size: 0.8125rem;
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
+  letter-spacing: 0.01em;
 }
 
 .product__inventory--in-stock {
@@ -66,8 +64,7 @@
 .product__quantity-label {
   display: block;
   font-size: 0.75rem;
-  text-transform: uppercase;
-  letter-spacing: 0.1em;
+  letter-spacing: 0.01em;
   margin-block-end: var(--gap-xs);
 }
 
@@ -93,8 +90,7 @@
   cursor: pointer;
   list-style: none;
   font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
+  letter-spacing: 0.01em;
   font-size: 0.8125rem;
 }
 
@@ -110,8 +106,7 @@
 .product__complementary-title {
   font-size: 1rem;
   margin-block-end: var(--gap-md);
-  text-transform: uppercase;
-  letter-spacing: 0.1em;
+  letter-spacing: 0.01em;
 }
 
 /* Media gallery */
@@ -207,8 +202,7 @@
 
 .variant-picker__legend {
   font-size: 0.75rem;
-  text-transform: uppercase;
-  letter-spacing: 0.1em;
+  letter-spacing: 0.01em;
   margin-block-end: var(--gap-sm);
 }
 
@@ -303,8 +297,7 @@
 .product-sticky-atc__title {
   font-size: 0.8125rem;
   font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
+  letter-spacing: 0.01em;
   display: block;
 }
 
@@ -315,8 +308,7 @@
 /* Cart page */
 .cart-page__title {
   margin-block-end: var(--gap-xl);
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
+  letter-spacing: 0.01em;
 }
 
 .cart-page__layout {
@@ -344,8 +336,7 @@
 
 .cart-page__line-title {
   font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
+  letter-spacing: 0.01em;
   font-size: 0.875rem;
 }
 
@@ -408,8 +399,7 @@
 
 .cart-drawer__note-summary {
   font-size: 0.75rem;
-  text-transform: uppercase;
-  letter-spacing: 0.1em;
+  letter-spacing: 0.01em;
   cursor: pointer;
   margin-block-end: var(--gap-sm);
 }
@@ -427,8 +417,7 @@
 
 .cart-drawer__upsell-title {
   font-size: 0.75rem;
-  text-transform: uppercase;
-  letter-spacing: 0.1em;
+  letter-spacing: 0.01em;
   margin-block-end: var(--gap-sm);
 }
 

@@ -31,8 +31,7 @@
 
 .facets__sort-label {
   font-size: 0.75rem;
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
+  letter-spacing: 0.01em;
   color: var(--color-foreground-muted);
 }
 
@@ -109,8 +108,7 @@
 
 .facets__heading {
   font-size: 0.8125rem;
-  text-transform: uppercase;
-  letter-spacing: 0.1em;
+  letter-spacing: 0.01em;
   margin-block-end: var(--gap-sm);
 }
 
@@ -183,8 +181,7 @@
 
 .facets__active-label {
   font-size: 0.75rem;
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
+  letter-spacing: 0.01em;
   color: var(--color-foreground-muted);
 }
 

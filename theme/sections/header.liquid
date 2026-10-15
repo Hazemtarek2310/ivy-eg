@@ -6,7 +6,7 @@
 -%}
 
 <header class="site-header" data-site-header>
-  <div class="site-header__inner container container--wide">
+  <div class="site-header__inner">
     <div class="site-header__menu-toggle">
       <button type="button" class="site-header__icon-btn" data-menu-open aria-expanded="false" aria-controls="MenuDrawer">
         {% render 'icon', icon: 'menu' %}
@@ -14,66 +14,23 @@
       </button>
     </div>
 
-    <nav class="site-header__nav site-header__nav--start" aria-label="{{ 'header.menu' | t }}">
+    <nav class="site-header__nav" aria-label="{{ 'header.menu' | t }}">
       <ul class="site-header__nav-list" role="list">
         {%- if menu.links.size > 0 -%}
           {%- for link in menu.links -%}
-            <li class="site-header__nav-item{% if link.links != blank %} site-header__nav-item--has-dropdown{% endif %}">
-              <a class="site-header__nav-link" href="{{ link.url }}"{% if link.current %} aria-current="page"{% endif %}>
-                {{ link.title | escape }}
-              </a>
-              {%- if link.links != blank -%}
-                <div class="site-header__dropdown">
-                  <ul class="site-header__dropdown-list" role="list">
-                    {%- for child_link in link.links -%}
-                      <li>
-                        <a class="site-header__dropdown-link" href="{{ child_link.url }}">{{ child_link.title | escape }}</a>
-                        {%- if child_link.links != blank -%}
-                          <ul class="site-header__dropdown-sublist" role="list">
-                            {%- for grandchild in child_link.links -%}
-                              <li>
-                                <a class="site-header__dropdown-sublink" href="{{ grandchild.url }}">{{ grandchild.title | escape }}</a>
-                              </li>
-                            {%- endfor -%}
-                          </ul>
-                        {%- endif -%}
-                      </li>
-                    {%- endfor -%}
-                  </ul>
-                  {%- for block in section.blocks -%}
-                    {%- if block.type == 'mega_promo' and block.settings.parent_link_title == link.title -%}
-                      <div class="site-header__mega-promo" {{ block.shopify_attributes }}>
-                        {%- if block.settings.image != blank -%}
-                          <a href="{{ block.settings.link | default: link.url }}">
-                            {{
-                              block.settings.image
-                              | image_url: width: 400
-                              | image_tag: loading: 'lazy', alt: block.settings.heading
-                            }}
-                          </a>
-                        {%- endif -%}
-                        {%- if block.settings.heading != blank -%}
-                          <p class="site-header__mega-promo-title">{{ block.settings.heading | escape }}</p>
-                        {%- endif -%}
-                      </div>
-                    {%- endif -%}
-                  {%- endfor -%}
-                </div>
-              {%- endif -%}
+            <li class="site-header__nav-item">
+              <a class="site-header__nav-link" href="{{ link.url }}"{% if link.current %} aria-current="page"{% endif %}>{{ link.title | escape }}</a>
             </li>
           {%- endfor -%}
         {%- else -%}
-          <li>
-            <a class="site-header__nav-link" href="{{ routes.root_url }}">{{ 'general.home' | t }}</a>
-          </li>
-          <li>
-            <a class="site-header__nav-link" href="{{ routes.all_products_collection_url }}">{{ 'header.products' | t }}</a>
-          </li>
+          <li class="site-header__nav-item"><a class="site-header__nav-link" href="{{ routes.all_products_collection_url }}">{{ 'header.products' | t }}</a></li>
+          <li class="site-header__nav-item"><a class="site-header__nav-link" href="/pages/size-guide">{{ 'header.size_guide' | t }}</a></li>
+          <li class="site-header__nav-item"><a class="site-header__nav-link" href="{{ pages.contact.url | default: '/pages/contact' }}">{{ 'header.contact' | t }}</a></li>
         {%- endif -%}
       </ul>
     </nav>
 
-    <a href="{{ routes.root_url }}" class="site-header__logo-link">
+    <a href="{{ routes.root_url }}" class="site-header__logo-link" aria-label="{{ shop.name | escape }}">
       {%- if settings.logo != blank -%}
         {{
           settings.logo
@@ -87,41 +44,13 @@
 
     <div class="site-header__actions">
       {%- if settings.predictive_search_enabled -%}
-        <div class="site-header__search predictive-search" data-predictive-search>
-          <form action="{{ routes.search_url }}" method="get" role="search" class="predictive-search__form">
-            <div class="predictive-search__input-wrapper">
-              <label class="visually-hidden" for="HeaderSearch">{{ 'search.placeholder' | t }}</label>
-              <input
-                id="HeaderSearch"
-                class="predictive-search__input"
-                type="search"
-                name="q"
-                value="{{ search.terms | escape }}"
-                placeholder="{{ 'search.placeholder' | t }}"
-                data-predictive-search-input
-                autocomplete="off"
-                aria-expanded="false"
-                aria-controls="PredictiveSearchResults"
-              >
-              <button type="submit" class="predictive-search__submit" aria-label="{{ 'general.search' | t }}">
-                {% render 'icon', icon: 'search', size: 20 %}
-              </button>
-            </div>
-            <div
-              id="PredictiveSearchResults"
-              class="predictive-search__results"
-              data-predictive-search-results
-              hidden
-              data-empty-text="{{ 'search.no_results' | t: terms: '…' }}"
-              data-products-title="{{ 'search.predictive.products' | t }}"
-              data-view-all="{{ 'search.predictive.view_all' | t }}"
-            ></div>
-          </form>
-        </div>
+        <button type="button" class="site-header__icon-btn" data-search-open aria-expanded="false" aria-controls="SearchPanel" aria-label="{{ 'general.search' | t }}">
+          {% render 'icon', icon: 'search' %}
+        </button>
       {%- endif -%}
 
       {%- if section.settings.show_account_link -%}
-        <a href="{{ routes.account_url }}" class="site-header__icon-btn" aria-label="{{ 'general.account' | t }}">
+        <a href="{{ routes.account_url }}" class="site-header__icon-btn site-header__account" aria-label="{{ 'general.account' | t }}">
           {% render 'icon', icon: 'account' %}
         </a>
       {%- endif -%}
@@ -135,6 +64,44 @@
     </div>
   </div>
 </header>
+
+{%- if settings.predictive_search_enabled -%}
+  <div class="search-scrim" data-search-scrim hidden></div>
+  <div id="SearchPanel" class="search-panel" data-search-panel hidden role="dialog" aria-label="{{ 'general.search' | t }}">
+    <div class="search-panel__inner predictive-search" data-predictive-search>
+      <form action="{{ routes.search_url }}" method="get" role="search" class="predictive-search__form">
+        <div class="predictive-search__input-wrapper">
+          {% render 'icon', icon: 'search', size: 22 %}
+          <label class="visually-hidden" for="HeaderSearch">{{ 'search.placeholder' | t }}</label>
+          <input
+            id="HeaderSearch"
+            class="predictive-search__input"
+            type="search"
+            name="q"
+            value="{{ search.terms | escape }}"
+            placeholder="{{ 'search.placeholder' | t }}"
+            data-predictive-search-input
+            autocomplete="off"
+            aria-expanded="false"
+            aria-controls="PredictiveSearchResults"
+          >
+          <button type="button" class="site-header__icon-btn" data-search-close aria-label="{{ 'general.close' | t }}">
+            {% render 'icon', icon: 'close' %}
+          </button>
+        </div>
+        <div
+          id="PredictiveSearchResults"
+          class="predictive-search__results"
+          data-predictive-search-results
+          hidden
+          data-empty-text="{{ 'search.no_results' | t: terms: '…' }}"
+          data-products-title="{{ 'search.predictive.products' | t }}"
+          data-view-all="{{ 'search.predictive.view_all' | t }}"
+        ></div>
+      </form>
+    </div>
+  </div>
+{%- endif -%}
 
 <div class="overlay menu-drawer__overlay" data-menu-overlay aria-hidden="true"></div>
 <aside id="MenuDrawer" class="menu-drawer" data-menu-drawer aria-hidden="true" aria-label="{{ 'header.menu' | t }}">

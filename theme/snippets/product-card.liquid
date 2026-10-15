@@ -43,25 +43,6 @@
       </a>
     </h3>
 
-    {%- if card_product.description != blank -%}
-      <p class="product-card__description">{{ card_product.description | strip_html | truncate: 80 }}</p>
-    {%- endif -%}
-
     {% render 'price', product: card_product, use_variant: true, class: 'product-card__price' %}
-
-    <div class="product-card__actions">
-      {%- if card_product.available -%}
-        <a href="{{ card_product.url }}" class="btn btn--primary btn--pill">
-          {{ 'products.product.add_to_cart' | t }}
-        </a>
-      {%- else -%}
-        <span class="btn btn--secondary btn--pill" aria-disabled="true">
-          {{ 'products.product.sold_out' | t }}
-        </span>
-      {%- endif -%}
-      <a href="{{ card_product.url }}" class="btn btn--secondary btn--pill">
-        {{ 'products.product.view_details' | t }}
-      </a>
-    </div>
   </div>
 </article>

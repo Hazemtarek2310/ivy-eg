@@ -50,7 +50,7 @@
   content: '';
   position: absolute;
   inset: 0;
-  background: radial-gradient(ellipse at 50% 30%, rgba(255, 255, 255, 0.06) 0%, transparent 55%);
+  background: radial-gradient(ellipse at 50% 30%, rgba(var(--rgb-fg), 0.06) 0%, transparent 55%);
   pointer-events: none;
 }
 
@@ -73,8 +73,7 @@
 .hero__wordmark {
   font-size: clamp(2.5rem, 8vw, 4rem);
   font-weight: 700;
-  letter-spacing: 0.2em;
-  text-transform: uppercase;
+  letter-spacing: 0.01em;
 }
 
 .hero__slogan-wrap {
@@ -94,8 +93,7 @@
 .hero__slogan {
   font-size: clamp(0.75rem, 2.5vw, 1rem);
   font-weight: 500;
-  text-transform: uppercase;
-  letter-spacing: 0.3rem;
+  letter-spacing: 0.01em;
   color: var(--color-foreground-muted);
   white-space: nowrap;
 }
@@ -351,8 +349,7 @@
   padding: var(--gap-md);
   background: linear-gradient(transparent, rgba(0, 0, 0, 0.85));
   font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
+  letter-spacing: 0.01em;
   font-size: 0.875rem;
 }
 
@@ -481,8 +478,7 @@
   font-size: 1.125rem;
   font-weight: 600;
   margin-block-end: var(--gap-sm);
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
+  letter-spacing: 0.01em;
 }
 
 .multicolumn__item-text {
@@ -552,8 +548,7 @@
 .testimonials__author {
   font-size: 0.8125rem;
   font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.1em;
+  letter-spacing: 0.01em;
   color: var(--color-foreground-muted);
 }
 
@@ -650,8 +645,7 @@
   display: block;
   margin-block-start: var(--gap-xs);
   font-size: 0.6875rem;
-  text-transform: uppercase;
-  letter-spacing: 0.12em;
+  letter-spacing: 0.01em;
   color: var(--color-foreground-muted);
 }
 
@@ -692,8 +686,7 @@
   flex-shrink: 0;
   font-size: 0.875rem;
   font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.2em;
+  letter-spacing: 0.01em;
   white-space: nowrap;
   color: var(--color-foreground-muted);
 }
@@ -852,8 +845,7 @@
 
 .blog-posts__meta {
   font-size: 0.75rem;
-  text-transform: uppercase;
-  letter-spacing: 0.1em;
+  letter-spacing: 0.01em;
   color: var(--color-foreground-muted);
 }
 

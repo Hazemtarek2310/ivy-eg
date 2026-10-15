@@ -261,8 +261,7 @@
 .blog-card__meta {
   font-size: 0.8125rem;
   color: var(--color-foreground-muted);
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
+  letter-spacing: 0.01em;
 }
 
 .blog-card__title {
@@ -279,8 +278,7 @@
   margin-block-start: var(--gap-sm);
   font-size: 0.8125rem;
   font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.12em;
+  letter-spacing: 0.01em;
 }
 
 /* Article */
@@ -344,8 +342,7 @@
   padding: 0.35rem 0.65rem;
   border: 1px solid var(--color-border);
   border-radius: var(--radius-sm);
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
+  letter-spacing: 0.01em;
 }
 
 .article-comments {
@@ -488,8 +485,7 @@
 
 .collection-card__title {
   font-size: 1.5rem;
-  text-transform: uppercase;
-  letter-spacing: 0.12em;
+  letter-spacing: 0.01em;
 }
 
 .collection-card__count {
