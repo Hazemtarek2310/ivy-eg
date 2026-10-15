@@ -31,7 +31,7 @@ const parseFeed = (json) => {
     .map(item => {
       const isVideo = (item.mediaType || item.media_type) === 'VIDEO'
       const src = isVideo
-        ? item.thumbnailUrl || item.thumbnail_url
+        ? item.thumbnailUrl || item.thumbnail_url || item.mediaUrl || item.media_url
         : item.sizes?.medium?.mediaUrl || item.mediaUrl || item.media_url
       return { id: item.id || src, src, href: item.permalink || INSTAGRAM_URL }
     })
