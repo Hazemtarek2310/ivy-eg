@@ -91,7 +91,7 @@
         {%- endif -%}{%- endfor -%}
         {%- for block in section.blocks -%}{%- if block.type == 'buy_buttons' -%}
               <div class="pdp-actions" {{ block.shopify_attributes }}>
-                {% render 'buy-buttons', product: product, block: block, form: form, show_dynamic_checkout: true %}
+                {% render 'buy-buttons', product: product, block: block, form: form, show_dynamic_checkout: false %}
               </div>
         {%- endif -%}{%- endfor -%}
         {%- for block in section.blocks -%}{%- if block.type == 'shipping_info' -%}
