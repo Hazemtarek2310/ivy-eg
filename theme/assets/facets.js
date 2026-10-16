@@ -43,8 +43,11 @@ export function initFacets() {
     try {
       const html = await fetchCollection(url);
       renderSection(html, '[data-product-grid]');
-      renderSection(html, '[data-facets-form]');
+      renderSection(html, '[data-facets-active-wrap]');
       renderSection(html, '[data-collection-count]');
+      const nextSort = new DOMParser().parseFromString(html, 'text/html').querySelector('[data-sortmenu]');
+      const curSort = document.querySelector('[data-sortmenu]');
+      if (nextSort && curSort) curSort.innerHTML = nextSort.innerHTML;
       document.dispatchEvent(new CustomEvent('facets:updated'));
     } catch (e) {
       console.error(e);
@@ -58,8 +61,6 @@ export function initFacets() {
   facetForm.addEventListener('submit', (e) => {
     e.preventDefault();
     onSubmit();
-    document.querySelector('[data-facets-drawer]')?.classList.remove('is-open');
-    document.querySelector('[data-facets-overlay]')?.classList.remove('is-visible');
   });
 
   document.querySelector('[data-facets-clear]')?.addEventListener('click', (e) => {
@@ -68,16 +69,62 @@ export function initFacets() {
     onSubmit();
   });
 
-  document.addEventListener('click', (e) => {
-    const toggle = e.target.closest('[data-facets-drawer-toggle]');
-    const drawer = document.querySelector('[data-facets-drawer]');
-    const overlay = document.querySelector('[data-facets-overlay]');
-    if (!toggle || !drawer) return;
-    e.preventDefault();
-    const open = drawer.classList.toggle('is-open');
+  const drawer = document.querySelector('[data-facets-drawer]');
+  const overlay = document.querySelector('[data-facets-overlay]');
+  let opener = null;
+
+  const setDrawer = (open) => {
+    if (!drawer) return;
+    if (open) opener = document.activeElement;
+    drawer.classList.toggle('is-open', open);
     overlay?.classList.toggle('is-visible', open);
     drawer.setAttribute('aria-hidden', open ? 'false' : 'true');
+    drawer.inert = !open;
+    document.querySelectorAll('.facets__toggle').forEach((b) => b.setAttribute('aria-expanded', open ? 'true' : 'false'));
+    document.body.style.overflow = open ? 'hidden' : '';
+    if (open) drawer.querySelector('button, summary, input')?.focus();
+    else opener?.focus();
+  };
+  if (drawer) drawer.inert = true;
+
+  const setSort = (open) => {
+    const menu = document.querySelector('[data-sortmenu]');
+    if (!menu) return;
+    menu.querySelector('[data-sortmenu-list]').hidden = !open;
+    menu.querySelector('[data-sortmenu-btn]').setAttribute('aria-expanded', open ? 'true' : 'false');
+  };
+
+  document.addEventListener('click', (e) => {
+    if (e.target.closest('[data-facets-drawer-toggle]')) {
+      e.preventDefault();
+      setDrawer(!drawer.classList.contains('is-open'));
+      return;
+    }
+    if (e.target.closest('[data-facets-overlay]')) { setDrawer(false); return; }
+    if (e.target.closest('[data-sortmenu-btn]')) {
+      const list = document.querySelector('[data-sortmenu-list]');
+      setSort(list.hidden);
+      return;
+    }
+    const opt = e.target.closest('[data-sort-value]');
+    if (opt) {
+      const select = document.querySelector('[data-sort-select]');
+      select.value = opt.dataset.sortValue;
+      select.dispatchEvent(new Event('change', { bubbles: true }));
+      setSort(false);
+      document.querySelector('[data-sortmenu-btn]')?.focus();
+      return;
+    }
+    if (!e.target.closest('[data-sortmenu]')) setSort(false);
   });
+
+  document.addEventListener('keydown', (e) => {
+    if (e.key !== 'Escape') return;
+    if (drawer?.classList.contains('is-open')) setDrawer(false);
+    else setSort(false);
+  });
+
+  facetForm.addEventListener('submit', () => setDrawer(false));
 
   document.querySelectorAll('[data-view-toggle]').forEach((btn) => {
     btn.addEventListener('click', () => {

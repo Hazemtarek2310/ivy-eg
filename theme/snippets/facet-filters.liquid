@@ -7,8 +7,12 @@
 {%- liquid
   assign style = filter_style | default: 'list'
 -%}
-<div class="facets__group" data-facet-group>
-  <h3 class="facets__heading">{{ filter.label | escape }}</h3>
+<details class="facets__group" data-facet-group{% if filter.active_values.size > 0 %} open{% endif %}>
+  <summary class="facets__heading">
+    <span>{{ filter.label | escape }}</span>
+    {% render 'icon', icon: 'chevron-down', size: 16 %}
+  </summary>
+  <div class="facets__panel">
 
   {%- case filter.type -%}
     {%- when 'list', 'boolean' -%}
@@ -66,4 +70,5 @@
         </div>
       </div>
   {%- endcase -%}
-</div>
+  </div>
+</details>

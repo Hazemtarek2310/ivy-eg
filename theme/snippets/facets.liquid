@@ -18,38 +18,32 @@
   {%- endif -%}
 
   <div class="facets__toolbar">
-    <button
-      type="button"
-      class="btn btn--secondary facets__toggle"
-      data-facets-drawer-toggle
-      aria-expanded="false"
-      aria-controls="FacetsDrawer"
-    >
-      {% render 'icon', icon: 'filter', size: 18 %}
-      {{ 'collections.filters.filter_and_sort' | t }}
-    </button>
-
     {%- if sort_enabled and facet_results.sort_by -%}
-      <div class="facets__sort">
-        <label class="facets__sort-label" for="SortBy">{{ 'collections.sorting.title' | t }}</label>
-        <select name="sort_by" id="SortBy" class="facets__sort-select">
+      <div class="sortmenu" data-sortmenu>
+        <button type="button" class="sortmenu__btn" aria-expanded="false" aria-controls="SortList-{{ section.id }}" data-sortmenu-btn>
+          <span class="sortmenu__label">{{ 'collections.sorting.title' | t }}</span>
+          {%- for option in facet_results.sort_options -%}{%- if option.value == facet_results.sort_by -%}<span class="sortmenu__current">{{ option.name | escape }}</span>{%- endif -%}{%- endfor -%}
+          {% render 'icon', icon: 'chevron-down', size: 14 %}
+        </button>
+        <ul id="SortList-{{ section.id }}" class="sortmenu__list" role="list" hidden data-sortmenu-list>
           {%- for option in facet_results.sort_options -%}
-            <option value="{{ option.value }}" {% if option.value == facet_results.sort_by %}selected{% endif %}>
-              {{ option.name | escape }}
-            </option>
+            <li>
+              <button type="button" class="sortmenu__option" data-sort-value="{{ option.value }}"{% if option.value == facet_results.sort_by %} aria-current="true"{% endif %}>{{ option.name | escape }}</button>
+            </li>
+          {%- endfor -%}
+        </ul>
+        <select name="sort_by" id="SortBy" class="visually-hidden" tabindex="-1" aria-hidden="true" data-sort-select>
+          {%- for option in facet_results.sort_options -%}
+            <option value="{{ option.value }}" {% if option.value == facet_results.sort_by %}selected{% endif %}>{{ option.name | escape }}</option>
           {%- endfor -%}
         </select>
       </div>
     {%- endif -%}
 
-    <div class="facets__view-toggle" role="group" aria-label="{{ 'collections.view.grid' | t }}">
-      <button type="button" class="facets__view-btn" data-view-toggle="grid" aria-pressed="true" aria-label="{{ 'collections.view.grid' | t }}">
-        {% render 'icon', icon: 'grid', size: 18 %}
-      </button>
-      <button type="button" class="facets__view-btn" data-view-toggle="list" aria-pressed="false" aria-label="{{ 'collections.view.list' | t }}">
-        {% render 'icon', icon: 'list', size: 18 %}
-      </button>
-    </div>
+    <button type="button" class="facets__toggle" data-facets-drawer-toggle aria-expanded="false" aria-controls="FacetsDrawer">
+      {% render 'icon', icon: 'filter', size: 16 %}
+      <span>{{ 'collections.filters.title' | t }}</span>
+    </button>
   </div>
 
   <div class="facets__overlay" data-facets-overlay aria-hidden="true"></div>
@@ -88,6 +82,7 @@
     {%- endfor -%}
   {%- endfor -%}
 
+  <div data-facets-active-wrap>
   {%- if active_count > 0 -%}
     <div class="facets__active" data-facets-active>
       <span class="facets__active-label">{{ 'collections.filters.active' | t }}:</span>
@@ -105,4 +100,5 @@
       </ul>
     </div>
   {%- endif -%}
+  </div>
 </form>

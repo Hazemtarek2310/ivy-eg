@@ -16,7 +16,7 @@
     endif
   endfor
 -%}
-<a href="{{ p.url }}" class="pcard{% unless p.available %} is-sold-out{% endunless %}" data-product-id="{{ p.id }}">
+<a href="{{ p.url }}" class="pcard{% unless second %} pcard--single{% endunless %}{% unless p.available %} is-sold-out{% endunless %}" data-product-id="{{ p.id }}">
   <div class="pcard-media">
     {%- if p.featured_media -%}
       {{ p.featured_media | image_url: width: 800 | image_tag: class: 'pcard-img', loading: lazy, widths: '300, 450, 600, 800', sizes: '(min-width: 1025px) 24vw, (min-width: 769px) 32vw, 48vw', alt: p.featured_media.alt | default: p.title }}
