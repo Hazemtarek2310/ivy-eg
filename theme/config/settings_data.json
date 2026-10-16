@@ -34,8 +34,7 @@
       "announcement-bar": {
         "type": "announcement-bar",
         "settings": {
-          "enable": false,
-          "text": "Free shipping on orders over threshold · COD available",
+          "text": "",
           "link": ""
         }
       },
@@ -45,23 +44,6 @@
       },
       "footer": {
         "type": "footer",
-        "blocks": {
-          "menu": {
-            "type": "link_list",
-            "settings": {
-              "heading": "Shop",
-              "menu": "footer"
-            }
-          },
-          "newsletter": {
-            "type": "newsletter",
-            "settings": {
-              "heading": "Stay in the loop",
-              "text": "New drops and private offers."
-            }
-          }
-        },
-        "block_order": ["menu", "newsletter"],
         "settings": {}
       },
       "cart-drawer": {

@@ -33,12 +33,12 @@
 .ivy-insta__app{grid-column:1/-1}
 
 /* ---------- Shop / collection ---------- */
-.shop-head{max-width:var(--page-width,1240px);margin:0 auto;padding:calc(var(--page-top,96px)) var(--header-pad,24px) 32px}
+.shop-head{max-width:calc(var(--page-width,1240px) + 2 * var(--header-pad,24px));margin:0 auto;padding:calc(var(--page-top,96px)) var(--header-pad,24px) 32px}
 .shop-eyebrow{margin:0 0 12px;font-size:12px;color:rgba(var(--rgb-fg,10,10,10),.6)}
 .shop-title{margin:0;font-size:clamp(28px,4vw,44px);font-weight:500;letter-spacing:-.02em;line-height:1.1}
 .shop-desc{margin-top:16px;max-width:42rem;color:rgba(var(--rgb-fg,10,10,10),.7)}
 .shop-body{padding:0 0 96px}
-.shop-wrap{max-width:var(--page-width,1240px);margin:0 auto;padding:0 var(--header-pad,24px)}
+.shop-wrap{max-width:calc(var(--page-width,1240px) + 2 * var(--header-pad,24px));margin:0 auto;padding:0 var(--header-pad,24px)}
 .shop-count{font-size:12px;color:rgba(var(--rgb-fg,10,10,10),.6);margin:16px 0 24px}
 .facets__view-toggle{display:none}
 .facets__toolbar{border-top:1px solid rgba(var(--rgb-fg,10,10,10),.12);border-bottom:1px solid rgba(var(--rgb-fg,10,10,10),.12);padding:12px 0}
@@ -89,7 +89,7 @@
 .pdp-perks a{text-decoration:underline}
 
 /* ---------- Info pages (size guide, returns, track, policies, FAQ) ---------- */
-.pol,.shopify-policy__container{max-width:880px;margin:0 auto;padding:var(--page-top,96px) var(--header-pad,24px) 96px}
+.pol,.shopify-policy__container{max-width:calc(880px + 2 * var(--header-pad,24px));margin:0 auto;padding:var(--page-top,96px) var(--header-pad,24px) 96px}
 .shopify-policy__title h1{font-size:clamp(28px,4vw,44px);font-weight:500;letter-spacing:-.02em}
 .shopify-policy__body{color:rgba(var(--rgb-fg,10,10,10),.75);line-height:1.6}
 .pol-head{display:flex;flex-direction:column;gap:12px;margin-bottom:40px}
