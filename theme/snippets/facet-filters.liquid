@@ -4,10 +4,7 @@
   - filter: {Object} (required)
   - filter_style: {String} list | swatch | price_range
 {% endcomment %}
-{%- liquid
-  assign style = filter_style | default: 'list'
--%}
-<details class="facets__group" data-facet-group{% if filter.active_values.size > 0 %} open{% endif %}>
+<details class="facets__group" name="facets" data-facet-group{% if filter.active_values.size > 0 %} open{% endif %}>
   <summary class="facets__heading">
     <span>{{ filter.label | escape }}</span>
     {% render 'icon', icon: 'chevron-down', size: 16 %}
@@ -16,10 +13,13 @@
 
   {%- case filter.type -%}
     {%- when 'list', 'boolean' -%}
-      <ul class="facets__list" role="list">
+      {%- assign fl = filter.label | downcase -%}
+      {%- assign is_color = false -%}
+      {%- if filter.presentation == 'swatch' or fl == 'color' or fl == 'colour' or fl == 'اللون' -%}{%- assign is_color = true -%}{%- endif -%}
+      <ul class="facets__list{% if is_color %} facets__list--colors{% endif %}" role="list">
         {%- for value in filter.values -%}
           <li class="facets__item">
-            <label class="facets__label{% if value.active %} facets__label--active{% endif %}">
+            <label class="facets__label{% if is_color %} facets__label--color{% endif %}{% if value.active %} facets__label--active{% endif %}">
               <input
                 type="checkbox"
                 name="{{ value.param_name }}"
@@ -28,11 +28,14 @@
                 {% if value.count == 0 and value.active == false %}disabled{% endif %}
                 class="facets__checkbox"
               >
-              {%- if style == 'swatch' and filter.presentation == 'swatch' -%}
-                <span class="facets__swatch" style="--swatch: {{ value.swatch.color }};"></span>
+              {%- if is_color -%}
+                {%- assign vcss = value.swatch.color -%}
+                {%- if vcss == blank -%}{%- assign vcss = value.label | handle | remove: '-' -%}{%- endif -%}
+                <span class="facets__swatch" style="--swatch: {{ vcss }};" aria-hidden="true"></span>
+                <span class="visually-hidden">{{ value.label | escape }}</span>
+              {%- else -%}
+                <span class="facets__text">{{ value.label | escape }}</span>
               {%- endif -%}
-              <span class="facets__text">{{ value.label | escape }}</span>
-              <span class="facets__count">({{ value.count }})</span>
             </label>
           </li>
         {%- endfor -%}

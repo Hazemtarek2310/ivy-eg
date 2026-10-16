@@ -11,8 +11,25 @@
       <a class="pdp-related__all" href="{{ routes.all_products_collection_url }}">{{ 'sections.featured_collection.view_all' | t }}</a>
     </header>
     <div class="pcard-grid">
+      {%- assign seen_groups = '' -%}
+      {%- for t in product.tags -%}{%- if t contains 'group:' -%}{%- assign seen_groups = seen_groups | append: '|' | append: t -%}{%- endif -%}{%- endfor -%}
       {%- for item in collections.all.products -%}
-        {%- if item.id != product.id and shown < limit -%}
+{%- liquid
+  assign group_key = ''
+  for t in item.tags
+    if t contains 'group:'
+      assign group_key = t
+      break
+    endif
+  endfor
+  assign skip = false
+  if group_key != '' and seen_groups contains group_key
+    assign skip = true
+  elsif group_key != ''
+    assign seen_groups = seen_groups | append: '|' | append: group_key
+  endif
+-%}
+        {%- if item.id != product.id and shown < limit and skip == false -%}
           {% render 'product-card', product: item, lazy_load: true %}
           {%- assign shown = shown | plus: 1 -%}
         {%- endif -%}

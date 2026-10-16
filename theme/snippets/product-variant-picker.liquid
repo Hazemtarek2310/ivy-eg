@@ -20,6 +20,10 @@
           assign picker_type = 'select'
         endif
       -%}
+      {%- if skip_color and option_name_down == 'color' or skip_color and option_name_down == 'colour' -%}
+        <input type="radio" class="visually-hidden" tabindex="-1" aria-hidden="true" name="options[{{ option.name | escape }}]" value="{{ option.selected_value | escape }}" data-option-index="{{ forloop.index0 }}" checked>
+        {%- continue -%}
+      {%- endif -%}
       <fieldset class="variant-picker__option">
         <legend class="variant-picker__legend">
           {{ option.name }}{% if picker_type == 'swatch' %}<sup>{{ option.values.size }}</sup>{% endif %}

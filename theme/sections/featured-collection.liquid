@@ -4,6 +4,7 @@
   assign collection = section.settings.collection | default: collections.all
   assign columns = section.settings.columns_desktop | at_most: 4 | at_least: 2
   assign products_to_show = section.settings.products_to_show
+  assign shown_count = 0
 -%}
 
 <section id="FeaturedCollection-{{ section.id }}" class="ivy-latest">
@@ -19,8 +20,24 @@
 
     {%- if collection != blank and collection.products_count > 0 -%}
       <ul class="ivy-latest__grid ivy-latest__grid--{{ columns }} list-unstyled" role="list">
-        {%- for product in collection.products limit: products_to_show -%}
-          <li>{% render 'product-card', product: product, lazy_load: true %}</li>
+        {%- assign seen_groups = '' -%}
+        {%- for product in collection.products limit: 50 -%}
+{%- liquid
+  assign group_key = ''
+  for t in product.tags
+    if t contains 'group:'
+      assign group_key = t
+      break
+    endif
+  endfor
+  assign skip = false
+  if group_key != '' and seen_groups contains group_key
+    assign skip = true
+  elsif group_key != ''
+    assign seen_groups = seen_groups | append: '|' | append: group_key
+  endif
+-%}
+          {%- unless skip -%}{%- assign shown_count = shown_count | plus: 1 -%}{%- if shown_count <= products_to_show -%}<li>{% render 'product-card', product: product, lazy_load: true %}</li>{%- endif -%}{%- endunless -%}
         {%- endfor -%}
       </ul>
     {%- else -%}

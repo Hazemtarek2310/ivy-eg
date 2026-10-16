@@ -63,7 +63,7 @@
     </div>
     <div class="drawer__body facets__drawer-body">
       {%- if sort_enabled and facet_results.sort_by -%}
-        <details class="facets__group" open>
+        <details class="facets__group" name="facets" open>
           <summary class="facets__heading"><span>{{ 'collections.sorting.title' | t }}</span>{% render 'icon', icon: 'chevron-down', size: 16 %}</summary>
           <div class="facets__panel">
             <ul class="facets__list" role="list">

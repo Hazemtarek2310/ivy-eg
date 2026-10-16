@@ -1,0 +1,59 @@
+{%- comment -%}
+  Colour siblings. Products that share a tag starting with "group:" (for example group:essential-basics)
+  are treated as the same item in different colours.
+  Accepts: product (required), style: 'dots' | 'thumbs'
+{%- endcomment -%}
+{%- liquid
+  assign group = ''
+  for t in product.tags
+    if t contains 'group:'
+      assign group = t
+      break
+    endif
+  endfor
+  assign count = 0
+  if group != ''
+    for sp in collections.all.products
+      if sp.tags contains group
+        assign count = count | plus: 1
+      endif
+    endfor
+  endif
+-%}
+{%- if count > 1 -%}
+  {%- if style == 'thumbs' -%}
+    <div class="variant-picker__option">
+      <p class="variant-picker__legend">Color<sup>{{ count }}</sup></p>
+      <div class="variant-picker__thumbs">
+        {%- for sp in collections.all.products -%}
+          {%- if sp.tags contains group -%}
+            <a class="variant-picker__thumb" href="{{ sp.url }}" aria-label="{{ sp.title | escape }}"{% if sp.id == product.id %} aria-current="page"{% endif %}>
+              <span class="variant-picker__thumb-box{% if sp.id == product.id %} is-current{% endif %}">
+                {%- if sp.featured_image -%}{{ sp.featured_image | image_url: width: 200 | image_tag: loading: 'lazy', widths: '100, 200', sizes: '72px', alt: '' }}{%- endif -%}
+              </span>
+            </a>
+          {%- endif -%}
+        {%- endfor -%}
+      </div>
+    </div>
+  {%- else -%}
+    <span class="pcard-swatches" role="group" aria-label="Colors">
+      {%- for sp in collections.all.products -%}
+        {%- if sp.tags contains group -%}
+          {%- assign cname = '' -%}
+          {%- assign csw = '' -%}
+          {%- for o in sp.options_with_values -%}
+            {%- assign oname = o.name | downcase -%}
+            {%- if oname == 'color' or oname == 'colour' or oname == 'اللون' -%}
+              {%- assign cname = o.selected_value -%}
+              {%- for ov in o.values -%}{%- if ov == cname -%}{%- assign csw = ov.swatch.color -%}{%- endif -%}{%- endfor -%}
+            {%- endif -%}
+          {%- endfor -%}
+          {%- assign cname_css = cname | handle | remove: '-' -%}
+          {%- if csw != blank -%}{%- assign css = csw -%}{%- elsif cname_css != blank -%}{%- assign css = cname_css -%}{%- else -%}{%- assign css = '#e5e5e5' -%}{%- endif -%}
+          <a class="pcard-swatch" href="{{ sp.url }}" aria-label="{{ cname | default: sp.title | escape }}"{% if sp.id == product.id %} aria-current="true"{% endif %}><span style="background:{{ css }}"></span></a>
+        {%- endif -%}
+      {%- endfor -%}
+    </span>
+  {%- endif -%}
+{%- endif -%}

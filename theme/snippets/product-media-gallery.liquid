@@ -11,17 +11,32 @@
 -%}
 
 <div class="product-media-gallery" data-media-gallery>
-  <div class="product-media-gallery__main">
+  <div class="product-media-gallery__rail">
     {%- if zoom_enabled -%}
-      <button
-        type="button"
-        class="product-media-gallery__zoom btn btn--icon"
-        data-media-zoom
-        aria-label="{{ 'products.product.media.zoom' | t }}"
-      >
-        {% render 'icon', icon: 'zoom', size: 20 %}
+      <button type="button" class="product-media-gallery__zoom" data-media-zoom aria-pressed="false" aria-label="{{ 'products.product.media.zoom' | t }}">
+        <svg viewBox="0 0 16 16" width="18" height="18" aria-hidden="true" focusable="false"><path d="M8 1v14M1 8h14" stroke="currentColor" stroke-width="1.3" fill="none"/></svg>
       </button>
     {%- endif -%}
+    {%- if gallery_product.media.size > 1 -%}
+      <div class="product-media-gallery__thumbs" role="list">
+        {%- for media in gallery_product.media -%}
+          {%- liquid
+            assign thumb_selected = false
+            if featured and media.id == featured.id
+              assign thumb_selected = true
+            elsif featured == blank and forloop.first
+              assign thumb_selected = true
+            endif
+          -%}
+          <div role="listitem">
+            {% render 'product-thumbnail', media: media, product: gallery_product, index: forloop.index, selected: thumb_selected %}
+          </div>
+        {%- endfor -%}
+      </div>
+    {%- endif -%}
+  </div>
+
+  <div class="product-media-gallery__main">
 
     <div class="product-media-gallery__viewer">
       {%- for media in gallery_product.media -%}
@@ -68,21 +83,4 @@
     </div>
   </div>
 
-  {%- if gallery_product.media.size > 1 -%}
-    <div class="product-media-gallery__thumbs" role="list">
-      {%- for media in gallery_product.media -%}
-        {%- liquid
-          assign thumb_selected = false
-          if featured and media.id == featured.id
-            assign thumb_selected = true
-          elsif featured == blank and forloop.first
-            assign thumb_selected = true
-          endif
-        -%}
-        <div role="listitem">
-          {% render 'product-thumbnail', media: media, product: gallery_product, index: forloop.index, selected: thumb_selected %}
-        </div>
-      {%- endfor -%}
-    </div>
-  {%- endif -%}
 </div>

@@ -3,6 +3,12 @@
 {%- liquid
   assign current_variant = product.selected_or_first_available_variant
   assign form_id = 'product-form-' | append: section.id
+  assign has_group = false
+  for t in product.tags
+    if t contains 'group:'
+      assign has_group = true
+    endif
+  endfor
 -%}
 
 {%- capture left_col -%}
@@ -66,7 +72,8 @@
         <input type="hidden" name="quantity" value="1">
         {%- for block in section.blocks -%}{%- if block.type == 'variant_picker' -%}
               <div class="pdp-variants" {{ block.shopify_attributes }}>
-                {% render 'product-variant-picker', product: product, block: block, form_id: form_id %}
+                {%- if has_group -%}{% render 'product-color-links', product: product, style: 'thumbs' %}{%- endif -%}
+                {% render 'product-variant-picker', product: product, block: block, form_id: form_id, skip_color: has_group %}
               </div>
         {%- endif -%}{%- endfor -%}
         {%- for block in section.blocks -%}{%- if block.type == 'inventory' -%}
