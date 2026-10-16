@@ -23,7 +23,7 @@
 
 .site-header__inner {
   block-size: 100%;
-  padding-inline: var(--header-pad);
+  padding-inline: max(var(--header-pad), calc((100% - var(--page-width)) / 2));
   display: grid;
   grid-template-columns: 1fr auto 1fr;
   align-items: center;

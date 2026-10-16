@@ -55,9 +55,9 @@
         {%- if oname == 'color' or oname == 'colour' or oname == 'اللون' -%}{%- assign color_opt = o -%}{%- endif -%}
       {%- endfor -%}
       {%- if color_opt -%}
-        <span class="pcard-swatches" aria-label="{{ color_opt.values.size }} colors">
+        <span class="pcard-swatches" role="img" aria-label="Colors: {{ color_opt.values | join: ', ' | escape }}">
           {%- for val in color_opt.values limit: 5 -%}
-            <span class="pcard-swatch" style="background:{{ val.swatch.color | default: '#e5e5e5' }}" title="{{ val | escape }}"></span>
+            <span class="pcard-swatch" aria-hidden="true" style="background:{{ val.swatch.color | default: '#e5e5e5' }}" title="{{ val | escape }}"></span>
           {%- endfor -%}
           {%- if color_opt.values.size > 5 -%}<span class="pcard-more">+{{ color_opt.values.size | minus: 5 }}</span>{%- endif -%}
         </span>

@@ -1,7 +1,11 @@
 {%- liquid
   assign copies = 8
 -%}
-<section class="ivy-marquee" aria-label="{{ section.settings.accessibility_label | default: shop.name }}" style="--marquee-duration: {{ section.settings.speed }}s;">
+<section class="ivy-marquee" role="region" aria-label="{{ section.settings.accessibility_label | default: shop.name }}" style="--marquee-duration: {{ section.settings.speed }}s;">
+  <p class="visually-hidden">
+    {%- for block in section.blocks -%}{{ block.settings.text | escape }}{% unless forloop.last %}, {% endunless %}{%- endfor -%}
+  </p>
+  <button type="button" class="ivy-marquee__toggle" data-marquee-toggle aria-pressed="false" aria-label="Pause scrolling text" data-label-pause="Pause scrolling text" data-label-play="Play scrolling text"><span aria-hidden="true" class="ivy-marquee__icon"></span></button>
   <div class="ivy-marquee__track" aria-hidden="true">
     {%- for group in (1..2) -%}
       <div class="ivy-marquee__group">

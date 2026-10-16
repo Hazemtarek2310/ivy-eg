@@ -10,7 +10,7 @@
         {%- else -%}
           {%- if block.settings.image == blank and request.design_mode == false -%}{%- continue -%}{%- endif -%}
           <li {{ block.shopify_attributes }}>
-            <a class="ivy-insta__tile" href="{{ block.settings.link | default: profile }}" target="_blank" rel="noopener" aria-label="Instagram post {{ forloop.index }}">
+            <a class="ivy-insta__tile" href="{{ block.settings.link | default: profile }}" target="_blank" rel="noopener" aria-label="Instagram post {{ forloop.index }}{% if block.settings.alt != blank %}: {{ block.settings.alt | escape }}{% endif %} (opens in a new tab)">
               {%- if block.settings.image != blank -%}
                 {{ block.settings.image | image_url: width: 900 | image_tag: loading: 'lazy', widths: '300, 450, 600, 900', sizes: '(min-width: 768px) 17vw, 42vw', alt: block.settings.alt }}
               {%- else -%}

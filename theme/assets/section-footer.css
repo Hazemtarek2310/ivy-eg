@@ -5,7 +5,7 @@
 .ivy-footer__col-title sup{margin-left:.2em;font-size:.5em;vertical-align:super}
 .ivy-footer__news-text{margin:16px 0 0;font-size:14px}
 .ivy-footer__form{margin-top:32px;max-width:24rem}
-.ivy-footer__input{width:100%;min-height:52px;padding:0 24px;background:transparent;border:1px solid rgba(var(--rgb-fg,10,10,10),.35);border-radius:999px;color:inherit;font:inherit;font-size:14px}
+.ivy-footer__input{width:100%;min-height:52px;padding:0 24px;background:transparent;border:1px solid rgba(var(--rgb-fg,10,10,10),.35);border-radius:var(--radius-md);color:inherit;font:inherit;font-size:14px}
 .ivy-footer__input:focus{outline:none;border-color:#0a0a0a}
 .ivy-footer__input[aria-invalid=true]{border-color:#c0392b}
 .ivy-footer__submit{display:inline-flex;align-items:center;gap:8px;margin-top:24px;padding:0 0 4px;background:none;border:0;border-bottom:1px solid #0a0a0a;color:inherit;font:inherit;font-size:14px;cursor:pointer}

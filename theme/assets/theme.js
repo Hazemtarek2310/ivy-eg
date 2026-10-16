@@ -65,7 +65,10 @@ function initSearchPanel() {
   const input = panel.querySelector('[data-predictive-search-input]');
   const openers = document.querySelectorAll('[data-search-open]');
 
+  let lastOpener = null;
   const setOpen = (open) => {
+    if (open) lastOpener = document.activeElement;
+    else if (!panel.hidden) lastOpener?.focus();
     panel.hidden = !open;
     if (scrim) scrim.hidden = !open;
     openers.forEach((b) => b.setAttribute('aria-expanded', open ? 'true' : 'false'));
@@ -86,21 +89,40 @@ function initMobileMenu() {
   const overlay = document.querySelector('[data-menu-overlay]');
   if (!drawer) return;
 
+  drawer.inert = true;
+  let opener = null;
+  const focusables = () => drawer.querySelectorAll('a[href], button:not([disabled]), input, select, textarea');
+
   const open = () => {
+    opener = document.activeElement;
+    drawer.inert = false;
     drawer.classList.add('is-open');
     overlay?.classList.add('is-visible');
     drawer.setAttribute('aria-hidden', 'false');
     document.body.style.overflow = 'hidden';
     document.dispatchEvent(new Event('ivy:header-state'));
+    focusables()[0]?.focus();
   };
 
   const close = () => {
+    const wasOpen = drawer.classList.contains('is-open');
+    drawer.inert = true;
     drawer.classList.remove('is-open');
     overlay?.classList.remove('is-visible');
     drawer.setAttribute('aria-hidden', 'true');
     document.body.style.overflow = '';
     document.dispatchEvent(new Event('ivy:header-state'));
+    if (wasOpen) opener?.focus();
   };
+
+  drawer.addEventListener('keydown', (e) => {
+    if (e.key !== 'Tab') return;
+    const items = focusables();
+    const first = items[0];
+    const last = items[items.length - 1];
+    if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+    else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+  });
 
   document.querySelectorAll('[data-menu-open]').forEach((btn) => {
     btn.addEventListener('click', (e) => {
@@ -207,3 +229,19 @@ document.addEventListener('DOMContentLoaded', () => {
   trackRecentlyViewedProduct();
   exposeThemeApi();
 });
+
+
+function initMarquee() {
+  document.querySelectorAll('[data-marquee-toggle]').forEach((btn) => {
+    const root = btn.closest('.ivy-marquee');
+    const reduce = window.matchMedia('(prefers-reduced-motion: reduce)');
+    const set = (paused) => {
+      root.classList.toggle('is-paused', paused);
+      btn.setAttribute('aria-pressed', paused ? 'true' : 'false');
+      btn.setAttribute('aria-label', paused ? btn.dataset.labelPlay : btn.dataset.labelPause);
+    };
+    set(reduce.matches);
+    btn.addEventListener('click', () => set(!root.classList.contains('is-paused')));
+  });
+}
+document.addEventListener('DOMContentLoaded', initMarquee);
