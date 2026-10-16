@@ -1,40 +1,4 @@
-<div class="pol">
-  <header class="pol-head">
-    <p class="shop-eyebrow">Policy</p>
-    <h1 class="shop-title">Returns &amp; exchanges</h1>
-    <p class="pol-lead">IVY makes underwear. For hygiene reasons, items can't be returned or exchanged once they're delivered, except in the two cases below.</p>
-  </header>
-  <div class="pol-grid">
-    <section class="pol-card">
-      <h2 class="pol-card-title">Refunds</h2>
-      <ul class="pol-list">
-        <li class="is-no"><span aria-hidden="true">&times;</span> No refunds for change of mind, fit or style</li>
-        <li class="is-yes"><span aria-hidden="true">&check;</span> Refund only if the item arrives with a manufacturing defect</li>
-      </ul>
-    </section>
-    <section class="pol-card">
-      <h2 class="pol-card-title">Exchanges</h2>
-      <ul class="pol-list">
-        <li class="is-no"><span aria-hidden="true">&times;</span> No exchanges for a different size, color or product you'd prefer</li>
-        <li class="is-yes"><span aria-hidden="true">&check;</span> Exchange only if you received a different size or color than you ordered</li>
-      </ul>
-    </section>
-  </div>
-  <section class="pol-section" id="report">
-    <h2 class="pol-card-title">How to report a problem</h2>
-    <ol class="pol-steps">
-      <li>Contact us as soon as you receive your order. Include your order number.</li>
-      <li>For a defect, send clear photos of the defect. For a wrong size or color, send a photo of the item and its label.</li>
-      <li>Items sent back for a wrong size or color must be unworn, unwashed and in their original packaging.</li>
-      <li>We'll review your request and reply with the next steps.</li>
-    </ol>
-    <p class="pol-tip">Please double-check your size and color before placing your order. <a href="{{ pages['size-guide'].url | default: '/pages/size-guide' }}">Check the size guide</a></p>
-  </section>
-  <div class="pol-actions">
-    <a class="ivy-btn" href="{{ pages.contact.url | default: '/pages/contact' }}">Contact us</a>
-    <a class="ivy-btn ivy-btn--ghost" href="{{ pages['track-your-order'].url | default: '/pages/track-your-order' }}">Find my order</a>
-  </div>
-</div>
+{% render 'ivy-returns' %}
 
 {% schema %}
 { "name": "Returns page", "settings": [] }

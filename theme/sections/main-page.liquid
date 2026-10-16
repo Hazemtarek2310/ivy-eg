@@ -1,21 +1,16 @@
 {{ 'section-pages.css' | asset_url | stylesheet_tag }}
 
-<section class="page-section" style="--section-pad-top: {{ section.settings.padding_top }}px; --section-pad-bottom: {{ section.settings.padding_bottom }}px;">
-  {%- if section.settings.show_title -%}
-    <div class="page-hero">
-      <h1 class="page-hero__title">{{ page.title | escape }}</h1>
-      {%- if section.settings.subtitle != blank -%}
-        <p class="page-hero__subtitle">{{ section.settings.subtitle | escape }}</p>
-      {%- endif -%}
+{%- case page.handle -%}
+  {%- when 'size-guide' -%}{% render 'ivy-size-guide' %}
+  {%- when 'make-a-return', 'returns' -%}{% render 'ivy-returns' %}
+  {%- when 'track-your-order', 'track-order', 'track-orders' -%}{% render 'ivy-track' %}
+  {%- when 'faqs', 'faq' -%}{% render 'ivy-faq' %}
+  {%- else -%}
+    <div class="pol">
+      <header class="pol-head"><h1 class="shop-title">{{ page.title | escape }}</h1></header>
+      <div class="rte">{{ page.content }}</div>
     </div>
-  {%- endif -%}
-
-  <div class="page-content" style="padding-block-start: {{ section.settings.padding_top }}px; padding-block-end: {{ section.settings.padding_bottom }}px;">
-    <div class="page-content__rte rte">
-      {{ page.content }}
-    </div>
-  </div>
-</section>
+{%- endcase -%}
 
 {% schema %}
 {

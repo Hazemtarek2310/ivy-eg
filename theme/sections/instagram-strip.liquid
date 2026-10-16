@@ -8,6 +8,7 @@
         {%- if block.type == '@app' -%}
           <li class="ivy-insta__app" {{ block.shopify_attributes }}>{% render block %}</li>
         {%- else -%}
+          {%- if block.settings.image == blank and request.design_mode == false -%}{%- continue -%}{%- endif -%}
           <li {{ block.shopify_attributes }}>
             <a class="ivy-insta__tile" href="{{ block.settings.link | default: profile }}" target="_blank" rel="noopener" aria-label="Instagram post {{ forloop.index }}">
               {%- if block.settings.image != blank -%}

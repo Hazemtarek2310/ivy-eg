@@ -1,7 +1,7 @@
 {% render 'section-home-assets' %}
 
 {%- liquid
-  assign collection = section.settings.collection
+  assign collection = section.settings.collection | default: collections.all
   assign columns = section.settings.columns_desktop | at_most: 4 | at_least: 2
   assign products_to_show = section.settings.products_to_show
 -%}

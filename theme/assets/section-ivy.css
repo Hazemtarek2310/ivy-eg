@@ -133,3 +133,15 @@
 .faq-list summary{cursor:pointer;font-size:16px;font-weight:500;list-style:none}
 .faq-list p{margin:12px 0 0;color:rgba(var(--rgb-fg,10,10,10),.7);line-height:1.6}
 .faq-list a{text-decoration:underline;text-underline-offset:3px}
+
+/* Page frame + product extras */
+.breadcrumbs__list{list-style:none;padding:0;margin:0}
+.product .container,.related-products .container,.cart-page .container{max-width:calc(var(--page-width,1240px) + 2 * var(--header-pad,24px));padding-inline:var(--header-pad,24px)}
+.related-products .section-title{text-align:left;font-size:24px;font-weight:500;letter-spacing:-.01em;margin-bottom:24px}
+.related-products__grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:40px 20px}
+@media(max-width:768px){.related-products__grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+/* Match React button shape; reset legacy list indent */
+.btn,.btn--pill{border-radius:2px}
+.faq-list,.faq-list details{margin-left:0;padding-left:0}
+.faq-list{padding:0}
