@@ -12,11 +12,6 @@
 
 <div class="product-media-gallery" data-media-gallery>
   <div class="product-media-gallery__rail">
-    {%- if zoom_enabled -%}
-      <button type="button" class="product-media-gallery__zoom" data-media-zoom aria-pressed="false" aria-label="{{ 'products.product.media.zoom' | t }}">
-        <svg viewBox="0 0 16 16" width="18" height="18" aria-hidden="true" focusable="false"><path d="M8 1v14M1 8h14" stroke="currentColor" stroke-width="1.3" fill="none"/></svg>
-      </button>
-    {%- endif -%}
     {%- if gallery_product.media.size > 1 -%}
       <div class="product-media-gallery__thumbs" role="list">
         {%- for media in gallery_product.media -%}
@@ -36,7 +31,7 @@
     {%- endif -%}
   </div>
 
-  <div class="product-media-gallery__main">
+  <div class="product-media-gallery__main" tabindex="0" role="group" aria-roledescription="carousel" aria-label="{{ gallery_product.title | escape }}" data-media-stage>
 
     <div class="product-media-gallery__viewer">
       {%- for media in gallery_product.media -%}
@@ -81,6 +76,12 @@
         </div>
       {%- endfor -%}
     </div>
+    {%- if gallery_product.media.size > 1 -%}
+      <button type="button" class="product-media-gallery__nav product-media-gallery__nav--prev" data-media-prev aria-label="Previous image"><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" focusable="false"><path d="M10 2L4 8l6 6" stroke="currentColor" stroke-width="1.4" fill="none"/></svg></button>
+      <button type="button" class="product-media-gallery__nav product-media-gallery__nav--next" data-media-next aria-label="Next image"><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" focusable="false"><path d="M6 2l6 6-6 6" stroke="currentColor" stroke-width="1.4" fill="none"/></svg></button>
+      <span class="product-media-gallery__count visually-hidden" aria-live="polite" data-media-count></span>
+    {%- endif -%}
+    {%- if zoom_enabled -%}<span class="product-media-gallery__cursor" aria-hidden="true" data-media-cursor><span></span></span>{%- endif -%}
   </div>
 
 </div>
