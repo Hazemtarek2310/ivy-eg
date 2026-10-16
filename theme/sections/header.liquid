@@ -49,11 +49,6 @@
         </button>
       {%- endif -%}
 
-      {%- if section.settings.show_account_link -%}
-        <a href="{{ routes.account_url }}" class="site-header__icon-btn site-header__account" aria-label="{{ 'general.account' | t }}">
-          {% render 'icon', icon: 'account' %}
-        </a>
-      {%- endif -%}
 
       <button type="button" class="site-header__icon-btn site-header__cart-btn" data-cart-open aria-label="{{ 'cart.drawer.open' | t }}">
         {% render 'icon', icon: 'cart' %}

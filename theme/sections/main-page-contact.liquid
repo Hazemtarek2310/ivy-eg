@@ -1,18 +1,13 @@
 {{ 'section-pages.css' | asset_url | stylesheet_tag }}
 
 <section class="page-section contact-page">
-  <div class="page-hero">
-    <h1 class="page-hero__title">
-      {%- if section.settings.heading != blank -%}
-        {{ section.settings.heading | escape }}
-      {%- else -%}
-        {{ page.title | escape }}
-      {%- endif -%}
+  <header class="shop-head">
+    <p class="shop-eyebrow">Contact</p>
+    <h1 class="shop-title">
+      {%- if section.settings.heading != blank -%}{{ section.settings.heading | escape }}{%- else -%}{{ page.title | escape }}{%- endif -%}
     </h1>
-    {%- if section.settings.subheading != blank -%}
-      <p class="page-hero__subtitle">{{ section.settings.subheading | escape }}</p>
-    {%- endif -%}
-  </div>
+    {%- if section.settings.subheading != blank -%}<p class="pol-lead">{{ section.settings.subheading | escape }}</p>{%- endif -%}
+  </header>
 
   <div class="page-content contact-page__grid" style="padding-block: {{ section.settings.padding_top }}px {{ section.settings.padding_bottom }}px;">
     <aside class="contact-panel">

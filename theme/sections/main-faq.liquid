@@ -10,7 +10,7 @@
   <div class="faq-list">
     {%- for block in section.blocks -%}
       <details {{ block.shopify_attributes }}>
-        <summary>{{ block.settings.question | escape }}</summary>
+        <summary><span>{{ block.settings.question | escape | replace: '[b]', '<strong>' | replace: '[/b]', '</strong>' }}</span></summary>
         <div class="rte">{{ block.settings.answer }}</div>
       </details>
     {%- endfor -%}

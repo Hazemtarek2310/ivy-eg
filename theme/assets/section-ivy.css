@@ -411,3 +411,79 @@ input:focus-visible,select:focus-visible,textarea:focus-visible{outline:2px soli
 }
 @media (prefers-reduced-motion:reduce){.pdp__media .product-media-gallery__image{transition:none}}
 .product-media-gallery__slide[hidden]{display:none!important}
+
+/* ---------- Toolbar: no bottom rule ---------- */
+.facets__toolbar{border-bottom:0}
+
+/* ---------- FAQ rows ---------- */
+.faq-list{border-top:1px solid rgba(var(--rgb-fg,10,10,10),.12);display:flex;flex-direction:column;gap:0}
+.faq-list details{border:0;border-bottom:1px solid rgba(var(--rgb-fg,10,10,10),.12);border-radius:0;padding:0;margin:0}
+.faq-list summary{display:flex;align-items:center;justify-content:space-between;gap:16px;min-height:64px;padding:0;font-size:16px;font-weight:400;cursor:pointer;list-style:none}
+.faq-list summary::-webkit-details-marker{display:none}
+.faq-list summary strong{font-weight:700}
+.faq-list summary::after{content:"+";flex:none;font-size:20px;font-weight:300;line-height:1}
+.faq-list details[open] summary::after{content:"\2013"}
+.faq-list details > div,.faq-list details > p{padding:0 0 22px;margin:0;max-width:62ch;color:rgba(var(--rgb-fg,10,10,10),.7);line-height:1.6}
+
+/* ---------- Contact page in site branding ---------- */
+.contact-page.page-section{padding:0}
+.contact-page .page-content.contact-page__grid{max-width:calc(1240px + 2 * var(--header-pad,24px));margin:0 auto;padding:8px var(--header-pad,24px) 96px;display:grid;grid-template-columns:1fr 1fr;gap:64px;align-items:start}
+@media(max-width:860px){.contact-page .page-content.contact-page__grid{grid-template-columns:1fr;gap:40px}}
+.contact-panel{background:transparent;border:0;border-radius:0;padding:0;box-shadow:none}
+.contact-panel__title,.contact-form__title{margin:0 0 8px;font-size:20px;font-weight:500;letter-spacing:-.01em}
+.contact-panel__text{margin:0 0 24px;color:rgba(var(--rgb-fg,10,10,10),.6)}
+.contact-info{display:flex;flex-direction:column;gap:0;border-top:1px solid rgba(var(--rgb-fg,10,10,10),.12)}
+.contact-info__item{display:flex;align-items:center;gap:16px;padding:18px 0;background:transparent;border:0;border-bottom:1px solid rgba(var(--rgb-fg,10,10,10),.12);border-radius:0}
+.contact-info__icon{width:auto;height:auto;background:transparent;color:#0a0a0a;border-radius:0;display:inline-flex}
+.contact-info__label{margin:0;font-size:13px;font-weight:500}
+.contact-info__value{margin:2px 0 0;font-size:14px;color:rgba(var(--rgb-fg,10,10,10),.7)}
+.contact-info__value a{text-decoration:none;color:inherit}
+.contact-panel__social{margin-top:28px}
+.contact-form .field{margin-bottom:16px}
+.contact-form .field__label{display:block;margin-bottom:6px;font-size:13px;font-weight:400}
+.contact-form .field__input,.contact-form .field__textarea{width:100%;background:#fff;border:1px solid rgba(var(--rgb-fg,10,10,10),.3);border-radius:var(--r-md);padding:12px 16px;font:inherit;font-size:15px;color:#0a0a0a}
+.contact-form .field__input:hover,.contact-form .field__textarea:hover{border-color:rgba(var(--rgb-fg,10,10,10),.3)}
+.contact-form .field__input:focus-visible,.contact-form .field__textarea:focus-visible{border-color:#0a0a0a}
+.contact-form .btn{min-height:48px;padding:0 28px;border-radius:var(--r-md);font-weight:500}
+
+/* ---------- Footer: grey hover only, no underline ---------- */
+.ivy-footer a,.ivy-footer a:hover,.ivy-footer button{text-decoration:none}
+.ivy-footer__col a:hover,.ivy-footer__submit:hover{opacity:.6}
+.ivy-footer__submit{border-bottom:0;padding:0;transition:opacity .2s}
+.ivy-footer__fine a{text-decoration:underline}
+.ivy-footer__fine a:hover{text-decoration:underline;opacity:.6}
+
+/* scoped above section-pages.css (loaded inside the section) */
+.main-content .faq-list{border-top:1px solid rgba(var(--rgb-fg,10,10,10),.12);display:flex;flex-direction:column;gap:0}
+.main-content .faq-list details{border:0;border-bottom:1px solid rgba(var(--rgb-fg,10,10,10),.12);border-radius:0;padding:0;margin:0}
+.main-content .faq-list summary{display:flex;align-items:center;justify-content:space-between;gap:16px;min-height:64px;padding:0;font-size:16px;font-weight:400;cursor:pointer;list-style:none}
+.main-content .faq-list summary::-webkit-details-marker{display:none}
+.main-content .faq-list summary strong{font-weight:700}
+.main-content .faq-list summary::after{content:"+";flex:none;font-size:20px;font-weight:300;line-height:1}
+.main-content .faq-list details[open] summary::after{content:"\2013"}
+.main-content .faq-list details > div,.main-content .faq-list details > p{padding:0 0 22px;margin:0;max-width:62ch;color:rgba(var(--rgb-fg,10,10,10),.7);line-height:1.6}
+.main-content .contact-page.page-section{padding:0}
+.main-content .contact-page .page-content.contact-page__grid{max-width:calc(1240px + 2 * var(--header-pad,24px));margin:0 auto;padding:8px var(--header-pad,24px) 96px;display:grid;grid-template-columns:1fr 1fr;gap:64px;align-items:start}
+.main-content .contact-panel{background:transparent;border:0;border-radius:0;padding:0;box-shadow:none}
+.main-content .contact-panel__title,.main-content .contact-form__title{margin:0 0 8px;font-size:20px;font-weight:500;letter-spacing:-.01em}
+.main-content .contact-panel__text{margin:0 0 24px;color:rgba(var(--rgb-fg,10,10,10),.6)}
+.main-content .contact-info{display:flex;flex-direction:column;gap:0;border-top:1px solid rgba(var(--rgb-fg,10,10,10),.12)}
+.main-content .contact-info__item{display:flex;align-items:center;gap:16px;padding:18px 0;background:transparent;border:0;border-bottom:1px solid rgba(var(--rgb-fg,10,10,10),.12);border-radius:0}
+.main-content .contact-info__icon{width:auto;height:auto;background:transparent;color:#0a0a0a;border-radius:0;display:inline-flex}
+.main-content .contact-info__label{margin:0;font-size:13px;font-weight:500}
+.main-content .contact-info__value{margin:2px 0 0;font-size:14px;color:rgba(var(--rgb-fg,10,10,10),.7)}
+.main-content .contact-info__value a{text-decoration:none;color:inherit}
+.main-content .contact-panel__social{margin-top:28px}
+.main-content .contact-form .field{margin-bottom:16px}
+.main-content .contact-form .field__label{display:block;margin-bottom:6px;font-size:13px;font-weight:400}
+.main-content .contact-form .field__input,.main-content .contact-form .field__textarea{width:100%;background:#fff;border:1px solid rgba(var(--rgb-fg,10,10,10),.3);border-radius:var(--r-md);padding:12px 16px;font:inherit;font-size:15px;color:#0a0a0a}
+.main-content .contact-form .field__input:hover,.main-content .contact-form .field__textarea:hover{border-color:rgba(var(--rgb-fg,10,10,10),.3)}
+.main-content .contact-form .field__input:focus-visible,.main-content .contact-form .field__textarea:focus-visible{border-color:#0a0a0a}
+.main-content .contact-form .btn{min-height:48px;padding:0 28px;border-radius:var(--r-md);font-weight:500}
+@media(max-width:860px){.main-content .contact-page .page-content.contact-page__grid{grid-template-columns:1fr;gap:40px}}
+
+.main-content .pol .faq-list{max-inline-size:none;margin-inline:0}
+.shop-head .pol-lead{margin-top:12px}
+.main-content .contact-panel__social .site-footer__social,.main-content .contact-panel__social ul,.main-content .contact-panel__social>div{justify-content:flex-start;margin-left:0;padding-left:0}
+.main-content .contact-panel__social{display:flex;flex-direction:column;gap:12px;align-items:flex-start}
+.main-content .contact-form__title{margin-bottom:20px}
