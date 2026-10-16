@@ -62,6 +62,18 @@
       </button>
     </div>
     <div class="drawer__body facets__drawer-body">
+      {%- if sort_enabled and facet_results.sort_by -%}
+        <details class="facets__group" open>
+          <summary class="facets__heading"><span>{{ 'collections.sorting.title' | t }}</span>{% render 'icon', icon: 'chevron-down', size: 16 %}</summary>
+          <div class="facets__panel">
+            <ul class="facets__list" role="list">
+              {%- for option in facet_results.sort_options -%}
+                <li><button type="button" class="facets__chip" data-sort-value="{{ option.value }}"{% if option.value == current_sort %} aria-current="true"{% endif %}>{{ option.name | escape }}</button></li>
+              {%- endfor -%}
+            </ul>
+          </div>
+        </details>
+      {%- endif -%}
       {%- if filters.size > 0 -%}
         {%- for filter in filters -%}
           {% render 'facet-filters', filter: filter, filter_style: filter_style %}

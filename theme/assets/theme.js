@@ -245,3 +245,65 @@ function initMarquee() {
   });
 }
 document.addEventListener('DOMContentLoaded', initMarquee);
+
+
+function initQuickAdd() {
+  const closeAll = (except) => {
+    document.querySelectorAll('.pcard-media.is-quick').forEach((m) => {
+      if (m === except) return;
+      m.classList.remove('is-quick');
+      m.querySelector('[data-quick-panel]')?.setAttribute('hidden', '');
+      m.querySelector('[data-quick-open]')?.setAttribute('aria-expanded', 'false');
+    });
+  };
+
+  const add = async (btn) => {
+    const media = btn.closest('.pcard-media');
+    const status = media.querySelector('[data-quick-status]');
+    btn.setAttribute('aria-busy', 'true');
+    try {
+      const fd = new FormData();
+      fd.append('id', btn.dataset.quickAdd);
+      fd.append('quantity', '1');
+      await addToCart(fd);
+      if (status) status.textContent = 'Added to bag';
+      closeAll();
+    } catch (err) {
+      if (status) status.textContent = (err && err.description) || 'Could not add this item';
+    } finally {
+      btn.removeAttribute('aria-busy');
+    }
+  };
+
+  document.addEventListener('click', (e) => {
+    const open = e.target.closest('[data-quick-open]');
+    if (open) {
+      const media = open.closest('.pcard-media');
+      closeAll(media);
+      const panel = media.querySelector('[data-quick-panel]');
+      media.classList.add('is-quick');
+      panel.hidden = false;
+      open.setAttribute('aria-expanded', 'true');
+      panel.querySelector('.pcard-size:not(:disabled)')?.focus();
+      return;
+    }
+    const close = e.target.closest('[data-quick-close]');
+    if (close) {
+      const media = close.closest('.pcard-media');
+      closeAll();
+      media.querySelector('[data-quick-open]')?.focus();
+      return;
+    }
+    const addBtn = e.target.closest('[data-quick-add]');
+    if (addBtn && !addBtn.disabled) { add(addBtn); return; }
+    if (!e.target.closest('.pcard-media')) closeAll();
+  });
+
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') {
+      const openMedia = document.querySelector('.pcard-media.is-quick');
+      if (openMedia) { closeAll(); openMedia.querySelector('[data-quick-open]')?.focus(); }
+    }
+  });
+}
+document.addEventListener('DOMContentLoaded', initQuickAdd);

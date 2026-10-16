@@ -111,8 +111,14 @@ export function initFacets() {
       const select = document.querySelector('[data-sort-select]');
       select.value = opt.dataset.sortValue;
       select.dispatchEvent(new Event('change', { bubbles: true }));
-      setSort(false);
-      document.querySelector('[data-sortmenu-btn]')?.focus();
+      document.querySelectorAll('[data-sort-value]').forEach((b) => {
+        if (b.dataset.sortValue === opt.dataset.sortValue) b.setAttribute('aria-current', 'true');
+        else b.removeAttribute('aria-current');
+      });
+      if (opt.closest('[data-sortmenu-list]')) {
+        setSort(false);
+        document.querySelector('[data-sortmenu-btn]')?.focus();
+      }
       return;
     }
     if (!e.target.closest('[data-sortmenu]')) setSort(false);

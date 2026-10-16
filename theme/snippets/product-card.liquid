@@ -8,36 +8,73 @@
     assign on_sale = true
     assign pct = v.compare_at_price | minus: v.price | times: 100 | divided_by: v.compare_at_price
   endif
-  assign has_size = false
+  assign size_idx = -1
+  assign color_opt = null
   for o in p.options_with_values
     assign oname = o.name | downcase
     if oname == 'size' or oname == 'المقاس'
-      assign has_size = true
+      assign size_idx = forloop.index0
+      assign size_opt = o
+    endif
+    if oname == 'color' or oname == 'colour' or oname == 'اللون'
+      assign color_opt = o
     endif
   endfor
 -%}
-<a href="{{ p.url }}" class="pcard{% unless second %} pcard--single{% endunless %}{% unless p.available %} is-sold-out{% endunless %}" data-product-id="{{ p.id }}">
+<article class="pcard{% if second %} pcard--multi{% endif %}{% unless p.available %} is-sold-out{% endunless %}" data-product-id="{{ p.id }}" data-pcard>
   <div class="pcard-media">
-    {%- if p.featured_media -%}
-      {{ p.featured_media | image_url: width: 800 | image_tag: class: 'pcard-img', loading: lazy, widths: '300, 450, 600, 800', sizes: '(min-width: 1025px) 24vw, (min-width: 769px) 32vw, 48vw', alt: p.featured_media.alt | default: p.title }}
-    {%- else -%}
-      {{ 'product-1' | placeholder_svg_tag: 'pcard-img is-fallback' }}
-    {%- endif -%}
-    {%- if second -%}
-      {{ second | image_url: width: 800 | image_tag: class: 'pcard-img pcard-img--alt', loading: 'lazy', widths: '300, 450, 600, 800', sizes: '24vw', alt: '' }}
-    {%- endif -%}
-    <div class="pcard-tags">
-      {%- if p.available == false -%}
-        <span class="pcard-tag">{{ 'products.product.sold_out' | t }}</span>
-      {%- elsif on_sale -%}
-        <span class="pcard-tag pcard-tag--sale">&minus;{{ pct }}%</span>
+    <a href="{{ p.url }}" class="pcard-link" aria-label="{{ p.title | escape }}" tabindex="-1">
+      {%- if second -%}
+        {{ second | image_url: width: 900 | image_tag: class: 'pcard-img pcard-img--alt', loading: 'lazy', widths: '300, 450, 600, 900', sizes: '(min-width: 1025px) 24vw, (min-width: 769px) 32vw, 48vw', alt: '' }}
       {%- endif -%}
-    </div>
-    <span class="pcard-cta" aria-hidden="true">{% if p.available == false %}View{% elsif has_size %}Choose size{% else %}View product{% endif %}</span>
+      {%- if p.featured_media -%}
+        {{ p.featured_media | image_url: width: 900 | image_tag: class: 'pcard-img pcard-img--main', loading: lazy, widths: '300, 450, 600, 900', sizes: '(min-width: 1025px) 24vw, (min-width: 769px) 32vw, 48vw', alt: p.featured_media.alt | default: p.title }}
+      {%- else -%}
+        {{ 'product-1' | placeholder_svg_tag: 'pcard-img pcard-img--main is-fallback' }}
+      {%- endif -%}
+      <span class="pcard-tags">
+        {%- if p.available == false -%}
+          <span class="pcard-tag">{{ 'products.product.sold_out' | t }}</span>
+        {%- elsif on_sale -%}
+          <span class="pcard-tag pcard-tag--sale">&minus;{{ pct }}%</span>
+        {%- endif -%}
+      </span>
+    </a>
+
+    {%- if p.available -%}
+      {%- if size_idx >= 0 -%}
+        <button type="button" class="pcard-plus" data-quick-open aria-expanded="false" aria-label="Quick add {{ p.title | escape }}: choose a size">
+          <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" focusable="false"><path d="M8 1v14M1 8h14" stroke="currentColor" stroke-width="1.2" fill="none"/></svg>
+        </button>
+        <div class="pcard-sizes" data-quick-panel hidden role="group" aria-label="Choose a size for {{ p.title | escape }}">
+          {%- for val in size_opt.values -%}
+            {%- assign vid = null -%}
+            {%- for pv in p.variants -%}
+              {%- if pv.options[size_idx] == val and pv.available -%}{%- assign vid = pv.id -%}{%- break -%}{%- endif -%}
+            {%- endfor -%}
+            <button type="button" class="pcard-size" data-quick-add="{{ vid }}"{% unless vid %} disabled aria-label="{{ val | escape }}, sold out"{% endunless %}>{{ val | escape }}</button>
+          {%- endfor -%}
+          <button type="button" class="pcard-close" data-quick-close aria-label="{{ 'general.close' | t }}">
+            <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" focusable="false"><path d="M2 2l12 12M14 2L2 14" stroke="currentColor" stroke-width="1.2" fill="none"/></svg>
+          </button>
+          <span class="visually-hidden" role="status" aria-live="polite" data-quick-status></span>
+        </div>
+      {%- elsif p.variants.size == 1 -%}
+        <button type="button" class="pcard-plus" data-quick-add="{{ v.id }}" data-quick-direct aria-label="Add {{ p.title | escape }} to bag">
+          <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" focusable="false"><path d="M8 1v14M1 8h14" stroke="currentColor" stroke-width="1.2" fill="none"/></svg>
+        </button>
+        <span class="visually-hidden" role="status" aria-live="polite" data-quick-status></span>
+      {%- else -%}
+        <a class="pcard-plus" href="{{ p.url }}" aria-label="Choose options for {{ p.title | escape }}">
+          <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" focusable="false"><path d="M8 1v14M1 8h14" stroke="currentColor" stroke-width="1.2" fill="none"/></svg>
+        </a>
+      {%- endif -%}
+    {%- endif -%}
   </div>
+
   <div class="pcard-body">
     <div class="pcard-row">
-      <h3 class="pcard-title">{{ p.title | escape }}</h3>
+      <h3 class="pcard-title"><a href="{{ p.url }}">{{ p.title | escape }}</a></h3>
       <p class="pcard-price">
         {%- if on_sale -%}
           <span class="price--sale">{{ v.price | money }}</span>
@@ -47,21 +84,14 @@
         {%- endif -%}
       </p>
     </div>
-    <div class="pcard-meta">
-      <span class="pcard-category">{{ p.type }}</span>
-      {%- assign color_opt = null -%}
-      {%- for o in p.options_with_values -%}
-        {%- assign oname = o.name | downcase -%}
-        {%- if oname == 'color' or oname == 'colour' or oname == 'اللون' -%}{%- assign color_opt = o -%}{%- endif -%}
-      {%- endfor -%}
-      {%- if color_opt -%}
-        <span class="pcard-swatches" role="img" aria-label="Colors: {{ color_opt.values | join: ', ' | escape }}">
-          {%- for val in color_opt.values limit: 5 -%}
-            <span class="pcard-swatch" aria-hidden="true" style="background:{{ val.swatch.color | default: '#e5e5e5' }}" title="{{ val | escape }}"></span>
-          {%- endfor -%}
-          {%- if color_opt.values.size > 5 -%}<span class="pcard-more">+{{ color_opt.values.size | minus: 5 }}</span>{%- endif -%}
-        </span>
-      {%- endif -%}
-    </div>
+    {%- if color_opt -%}
+      <span class="pcard-swatches" role="img" aria-label="Colors: {{ color_opt.values | join: ', ' | escape }}">
+        {%- for val in color_opt.values limit: 6 -%}
+          {%- assign cname = val | handle | remove: '-' -%}
+          <span class="pcard-swatch" aria-hidden="true" style="background:{{ val.swatch.color | default: cname }}"></span>
+        {%- endfor -%}
+        {%- if color_opt.values.size > 6 -%}<span class="pcard-more">+{{ color_opt.values.size | minus: 6 }}</span>{%- endif -%}
+      </span>
+    {%- endif -%}
   </div>
-</a>
+</article>
