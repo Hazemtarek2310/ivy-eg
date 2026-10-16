@@ -31,38 +31,10 @@ export function initPredictiveSearch() {
       input.setAttribute('aria-expanded', 'true');
     };
 
-    const render = (data) => {
-      const products = data.resources?.results?.products || [];
-      if (!products.length) {
-        results.innerHTML = `<p class="predictive-search__empty">${results.dataset.emptyText || ''}</p>`;
-        open();
-        return;
-      }
-
-      const productsTitle = results.dataset.productsTitle || '';
-      results.innerHTML = `
-        <p class="predictive-search__group-title">${productsTitle}</p>
-        <ul role="list">
-          ${products
-            .map(
-              (p) => `
-            <li>
-              <a class="predictive-search__item" href="${p.url}" data-predictive-item>
-                ${p.featured_image?.url ? `<img class="predictive-search__item-image" src="${p.featured_image.url}&width=120" alt="" width="48" height="48" loading="lazy">` : ''}
-                <span>
-                  <span class="predictive-search__item-title">${p.title}</span>
-                  ${p.price ? `<span class="predictive-search__item-price">${p.price}</span>` : ''}
-                </span>
-              </a>
-            </li>`
-            )
-            .join('')}
-        </ul>
-        <div class="predictive-search__footer">
-          <a href="${form?.action || '/search'}?q=${encodeURIComponent(input.value)}" class="btn btn--secondary btn--pill">
-            ${results.dataset.viewAll || ''}
-          </a>
-        </div>`;
+    const render = (html) => {
+      const doc = new DOMParser().parseFromString(html, 'text/html');
+      const found = doc.querySelector('[data-ps-results]');
+      results.innerHTML = found ? found.outerHTML : '';
       open();
     };
 
@@ -73,23 +45,30 @@ export function initPredictiveSearch() {
         return;
       }
 
-      results.innerHTML = `<div class="predictive-search__loading"><span class="loading-spinner"><svg class="loading-spinner__svg" width="32" height="32" viewBox="0 0 32 32"><circle cx="16" cy="16" r="13" stroke="currentColor" stroke-width="2" opacity="0.25"/><path d="M16 3a13 13 0 0113 13" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></span></div>`;
+      results.setAttribute('aria-busy', 'true');
       open();
 
       try {
         const rootPath = window.Shopify?.routes?.root || '/';
-        const url = `${rootPath}search/suggest.json?q=${encodeURIComponent(q)}&resources[type]=product&resources[limit]=6`;
+        const url = `${rootPath}search/suggest?q=${encodeURIComponent(q)}&resources[type]=product&resources[limit]=10&resources[options][unavailable_products]=last&section_id=predictive-search`;
         const res = await fetch(url);
         if (!res.ok) throw new Error('Search failed');
-        const data = await res.json();
-        render(data);
+        render(await res.text());
+        results.removeAttribute('aria-busy');
       } catch (e) {
         console.error(e);
         close();
       }
     });
 
-    input.addEventListener('input', fetchResults);
+    const clearBtn = root.querySelector('[data-search-clear]');
+    const syncClear = () => { if (clearBtn) clearBtn.textContent = input.value ? 'clear' : 'close'; };
+    clearBtn?.addEventListener('click', () => {
+      if (input.value) { input.value = ''; close(); results.innerHTML = ''; syncClear(); input.focus(); }
+      else document.dispatchEvent(new CustomEvent('ivy:search-close'));
+    });
+    input.addEventListener('input', () => { syncClear(); fetchResults(); });
+    syncClear();
     input.addEventListener('focus', () => {
       if (input.value.trim().length >= 2) fetchResults();
     });

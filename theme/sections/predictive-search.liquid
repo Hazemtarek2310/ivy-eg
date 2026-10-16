@@ -1,0 +1,22 @@
+{%- if predictive_search.performed -%}
+  {%- assign items = predictive_search.resources.products -%}
+  <div class="ps" data-ps-results data-count="{{ items.size }}">
+    <div class="ps__head">
+      <p class="ps__count" aria-live="polite">{% if items.size >= 10 %}+{% endif %}{{ items.size }} {% if items.size == 1 %}result{% else %}results{% endif %}</p>
+      {%- if items.size > 0 -%}<a class="ps__all" href="{{ routes.search_url }}?q={{ predictive_search.terms | url_encode }}">View all</a>{%- endif -%}
+    </div>
+    {%- if items.size > 0 -%}
+      <div class="pcard-grid ps__grid">
+        {%- for product in items -%}
+          {% render 'product-card', product: product, lazy_load: true %}
+        {%- endfor -%}
+      </div>
+    {%- else -%}
+      <p class="ps__empty">Nothing found for &ldquo;{{ predictive_search.terms | escape }}&rdquo;. Try a different word.</p>
+    {%- endif -%}
+  </div>
+{%- endif -%}
+
+{% schema %}
+{ "name": "Predictive search", "settings": [] }
+{% endschema %}

@@ -70,6 +70,7 @@ function initSearchPanel() {
     if (open) lastOpener = document.activeElement;
     else if (!panel.hidden) lastOpener?.focus();
     panel.hidden = !open;
+    document.body.style.overflow = open ? 'hidden' : '';
     if (scrim) scrim.hidden = !open;
     openers.forEach((b) => b.setAttribute('aria-expanded', open ? 'true' : 'false'));
     if (open) input?.focus();
@@ -79,6 +80,8 @@ function initSearchPanel() {
   openers.forEach((b) => b.addEventListener('click', () => setOpen(panel.hidden)));
   panel.querySelectorAll('[data-search-close]').forEach((b) => b.addEventListener('click', () => setOpen(false)));
   scrim?.addEventListener('click', () => setOpen(false));
+  document.addEventListener('ivy:search-close', () => setOpen(false));
+  panel.addEventListener('click', (e) => { if (e.target === panel || e.target.classList.contains('search-panel__inner')) setOpen(false); });
   document.addEventListener('keydown', (e) => {
     if (e.key === 'Escape' && !panel.hidden) setOpen(false);
   });

@@ -62,11 +62,11 @@
 
 {%- if settings.predictive_search_enabled -%}
   <div class="search-scrim" data-search-scrim hidden></div>
-  <div id="SearchPanel" class="search-panel" data-search-panel hidden role="dialog" aria-label="{{ 'general.search' | t }}">
+  <div id="SearchPanel" class="search-panel" data-search-panel hidden role="dialog" aria-modal="true" aria-label="{{ 'general.search' | t }}">
     <div class="search-panel__inner predictive-search" data-predictive-search>
       <form action="{{ routes.search_url }}" method="get" role="search" class="predictive-search__form">
         <div class="predictive-search__input-wrapper">
-          {% render 'icon', icon: 'search', size: 22 %}
+          {% render 'icon', icon: 'search', size: 20 %}
           <label class="visually-hidden" for="HeaderSearch">{{ 'search.placeholder' | t }}</label>
           <input
             id="HeaderSearch"
@@ -80,19 +80,9 @@
             aria-expanded="false"
             aria-controls="PredictiveSearchResults"
           >
-          <button type="button" class="site-header__icon-btn" data-search-close aria-label="{{ 'general.close' | t }}">
-            {% render 'icon', icon: 'close' %}
-          </button>
+          <button type="button" class="search-panel__clear" data-search-clear>close</button>
         </div>
-        <div
-          id="PredictiveSearchResults"
-          class="predictive-search__results"
-          data-predictive-search-results
-          hidden
-          data-empty-text="{{ 'search.no_results' | t: terms: '…' }}"
-          data-products-title="{{ 'search.predictive.products' | t }}"
-          data-view-all="{{ 'search.predictive.view_all' | t }}"
-        ></div>
+        <div id="PredictiveSearchResults" class="predictive-search__results" data-predictive-search-results hidden></div>
       </form>
     </div>
   </div>
