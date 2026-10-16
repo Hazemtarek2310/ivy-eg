@@ -1,10 +1,10 @@
-import { initCartDrawer, addToCart, refreshCart } from './cart.js';
-import { initFacets } from './facets.js';
-import { initPredictiveSearch } from './predictive-search.js';
-import { initMediaGallery } from './media-gallery.js';
-import { initVariantPicker, initStickyAtc } from './variant-picker.js';
-import { initAnimations, observeReveal, prefersReducedMotion } from './animations.js';
-import './recommendations.js';
+import { initCartDrawer, addToCart, refreshCart } from 'ivy/cart';
+import { initFacets } from 'ivy/facets';
+import { initPredictiveSearch } from 'ivy/predictive-search';
+import { initMediaGallery } from 'ivy/media-gallery';
+import { initVariantPicker, initStickyAtc } from 'ivy/variant-picker';
+import { initAnimations, observeReveal, prefersReducedMotion } from 'ivy/animations';
+import 'ivy/recommendations';
 
 const RECENTLY_VIEWED_KEY = 'ivy_recently_viewed';
 const RECENTLY_VIEWED_MAX = 8;

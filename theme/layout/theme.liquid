@@ -65,6 +65,19 @@
     {% section 'footer' %}
     {% section 'cart-drawer' %}
 
+    <script type="importmap">
+    {
+      "imports": {
+        "ivy/cart": "{{ 'cart.js' | asset_url }}",
+        "ivy/facets": "{{ 'facets.js' | asset_url }}",
+        "ivy/predictive-search": "{{ 'predictive-search.js' | asset_url }}",
+        "ivy/media-gallery": "{{ 'media-gallery.js' | asset_url }}",
+        "ivy/variant-picker": "{{ 'variant-picker.js' | asset_url }}",
+        "ivy/animations": "{{ 'animations.js' | asset_url }}",
+        "ivy/recommendations": "{{ 'recommendations.js' | asset_url }}"
+      }
+    }
+    </script>
     <script src="{{ 'theme.js' | asset_url }}" type="module" defer></script>
   </body>
 </html>
