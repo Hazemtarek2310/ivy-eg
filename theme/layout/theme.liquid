@@ -22,6 +22,8 @@
     {{ 'section-ivy.css' | asset_url | stylesheet_tag }}
 
     <script>
+      window.theme = window.theme || {};
+      window.theme.moneyFormat = {{ shop.money_format | json }};
       document.documentElement.className = document.documentElement.className.replace('no-js', 'js');
     </script>
 
@@ -68,6 +70,7 @@
     <script type="importmap">
     {
       "imports": {
+        "ivy/money": "{{ 'money.js' | asset_url }}",
         "ivy/cart": "{{ 'cart.js' | asset_url }}",
         "ivy/facets": "{{ 'facets.js' | asset_url }}",
         "ivy/predictive-search": "{{ 'predictive-search.js' | asset_url }}",

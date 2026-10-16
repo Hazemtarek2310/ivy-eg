@@ -1,23 +1,23 @@
 {{ 'section-product.css' | asset_url | stylesheet_tag }}
 
-<section class="related-products section-padding" id="Related-{{ section.id }}">
-  <div class="container">
-    {%- if section.settings.heading != blank -%}
-      <h2 class="section-title">{{ section.settings.heading | escape }}</h2>
-    {%- endif -%}
-
-    <product-recommendations
-      class="related-products__grid grid grid--4"
-      data-url="{{ routes.product_recommendations_url }}?section_id={{ section.id }}&product_id={{ product.id }}&limit={{ section.settings.products_to_show }}&intent=related"
-    >
-      {%- if recommendations.performed and recommendations.products_count > 0 -%}
-        {%- for rec_product in recommendations.products -%}
-          {% render 'product-card', product: rec_product, lazy_load: true %}
-        {%- endfor -%}
-      {%- elsif section.settings.show_placeholder -%}
-        <p class="related-products__empty text-muted">{{ 'products.product.recommendations.empty' | t }}</p>
-      {%- endif -%}
-    </product-recommendations>
+{%- liquid
+  assign shown = 0
+  assign limit = section.settings.products_to_show | default: 4
+-%}
+<section class="pdp-related" id="Related-{{ section.id }}">
+  <div class="pdp-related__inner">
+    <header class="pdp-related__head">
+      {%- if section.settings.heading != blank -%}<h2 class="pdp-related__title">{{ section.settings.heading | escape }}</h2>{%- endif -%}
+      <a class="pdp-related__all" href="{{ routes.all_products_collection_url }}">{{ 'sections.featured_collection.view_all' | t }}</a>
+    </header>
+    <div class="pcard-grid">
+      {%- for item in collections.all.products -%}
+        {%- if item.id != product.id and shown < limit -%}
+          {% render 'product-card', product: item, lazy_load: true %}
+          {%- assign shown = shown | plus: 1 -%}
+        {%- endif -%}
+      {%- endfor -%}
+    </div>
   </div>
 </section>
 

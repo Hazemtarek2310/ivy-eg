@@ -1,3 +1,5 @@
+import { formatMoney } from 'ivy/money';
+
 export function initVariantPicker() {
   document.querySelectorAll('[data-variant-picker]').forEach((picker) => {
     const productJson = picker.querySelector('[data-product-json]');
@@ -39,22 +41,27 @@ export function initVariantPicker() {
       if (idInput) idInput.value = variant.id;
 
       if (priceEl) {
-        const money = (cents) => {
-          if (typeof Shopify !== 'undefined' && Shopify.formatMoney) {
-            return Shopify.formatMoney(cents);
-          }
-          return (cents / 100).toFixed(2);
-        };
+        const money = (cents) => formatMoney(cents);
         const priceContainer = priceEl.querySelector('.price__container') || priceEl;
         priceContainer.innerHTML = variant.compare_at_price > variant.price
           ? `<s class="price__compare">${money(variant.compare_at_price)}</s> <span class="price__regular">${money(variant.price)}</span>`
           : `<span class="price__regular">${money(variant.price)}</span>`;
       }
 
+      const money2 = (cents) => formatMoney(cents);
       if (submitBtn) {
+        if (!submitBtn.dataset.html) submitBtn.dataset.html = submitBtn.innerHTML;
+        submitBtn.innerHTML = variant.available ? submitBtn.dataset.html : '<span>Sold out</span>';
+        submitBtn.querySelectorAll('[data-atc-price]').forEach((el) => { el.textContent = money2(variant.price); });
+        if (variant.available) submitBtn.dataset.html = submitBtn.innerHTML;
         submitBtn.disabled = !variant.available;
         submitBtn.setAttribute('aria-disabled', variant.available ? 'false' : 'true');
       }
+
+      const chosen = getSelectedOptions();
+      picker.querySelectorAll('[data-selected-option]').forEach((el) => {
+        el.textContent = chosen[parseInt(el.dataset.selectedOption, 10)] || '';
+      });
 
       picker.dispatchEvent(new CustomEvent('variant:change', { detail: { variant }, bubbles: true }));
     };

@@ -20,7 +20,7 @@
     {% unless current_variant.available %}disabled aria-disabled="true"{% endunless %}
   >
     {%- if current_variant.available -%}
-      {{ 'products.product.add_to_cart' | t }} &middot; {{ current_variant.price | money }}
+      <span>{{ 'products.product.add_to_cart' | t }}</span><span class="buy-buttons__price" data-atc-price>{{ current_variant.price | money }}</span>
     {%- else -%}
       {{ 'products.product.sold_out' | t }}
     {%- endif -%}

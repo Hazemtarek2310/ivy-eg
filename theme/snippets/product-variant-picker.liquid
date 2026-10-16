@@ -22,36 +22,29 @@
       -%}
       <fieldset class="variant-picker__option">
         <legend class="variant-picker__legend">
-          {{ option.name }}:
+          {{ option.name }}{% if picker_type == 'swatch' %}<sup>{{ option.values.size }}</sup>{% endif %}
           <span class="variant-picker__selected" data-selected-option="{{ forloop.index0 }}">{{ option.selected_value }}</span>
           {%- if option_name_down == 'size' -%}<a class="pdp-size-guide" href="{{ pages['size-guide'].url | default: '/pages/size-guide' }}" target="_blank" rel="noopener">Size guide</a>{%- endif -%}
         </legend>
 
         {%- if picker_type == 'swatch' -%}
-          <div class="variant-picker__swatches" role="radiogroup" aria-label="{{ 'products.product.variant_picker.choose_option' | t: option: option.name }}">
+          <div class="variant-picker__thumbs" role="radiogroup" aria-label="{{ 'products.product.variant_picker.choose_option' | t: option: option.name }}">
             {%- for value in option.values -%}
-              {%- liquid
-                assign swatch_style = ''
-                assign swatch_file = value | handle | append: '.png'
-                assign swatch_image = images[swatch_file]
-                if swatch_image != blank
-                  assign swatch_style = 'background-image: url(' | append: swatch_image | image_url: width: 80 | append: ');'
-                else
-                  assign swatch_style = 'background-color: ' | append: value | handle | replace: '-', ''
-                endif
-              -%}
-              <label class="variant-picker__swatch">
-                <input
-                  type="radio"
-                  name="options[{{ option.name | escape }}]"
-                  value="{{ value | escape }}"
-                  data-option-index="{{ forloop.parentloop.index0 }}"
-                  {% if option.selected_value == value %}checked{% endif %}
-                  class="variant-picker__input visually-hidden"
-                >
-                <span class="variant-picker__swatch-dot" style="{{ swatch_style }}" title="{{ value | escape }}">
-                  <span class="visually-hidden">{{ value }}</span>
+              {%- assign thumb_variant = null -%}
+              {%- for pv in product.variants -%}
+                {%- if pv.options[forloop.parentloop.parentloop.index0] == value -%}{%- assign thumb_variant = pv -%}{%- break -%}{%- endif -%}
+              {%- endfor -%}
+              <label class="variant-picker__thumb">
+                <input type="radio" name="options[{{ option.name | escape }}]" value="{{ value | escape }}" data-option-index="{{ forloop.parentloop.index0 }}" {% if option.selected_value == value %}checked{% endif %} class="variant-picker__input visually-hidden">
+                <span class="variant-picker__thumb-box" title="{{ value | escape }}">
+                  {%- assign timg = thumb_variant.featured_image | default: product.featured_image -%}
+                  {%- if timg -%}
+                    {{ timg | image_url: width: 200 | image_tag: loading: 'lazy', widths: '100, 200', sizes: '72px', alt: value }}
+                  {%- else -%}
+                    <span class="variant-picker__thumb-text">{{ value }}</span>
+                  {%- endif -%}
                 </span>
+                <span class="visually-hidden">{{ value }}</span>
               </label>
             {%- endfor -%}
           </div>
@@ -67,7 +60,9 @@
                   {% if option.selected_value == value %}checked{% endif %}
                   class="variant-picker__input visually-hidden"
                 >
-                <span class="variant-picker__button-label">{{ value }}</span>
+                {%- assign any_avail = false -%}
+                {%- for pv in product.variants -%}{%- if pv.options[forloop.parentloop.parentloop.index0] == value and pv.available -%}{%- assign any_avail = true -%}{%- break -%}{%- endif -%}{%- endfor -%}
+                <span class="variant-picker__button-label{% unless any_avail %} is-unavailable{% endunless %}">{{ value }}</span>
               </label>
             {%- endfor -%}
           </div>

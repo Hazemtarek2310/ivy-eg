@@ -5,177 +5,101 @@
   assign form_id = 'product-form-' | append: section.id
 -%}
 
-<section class="product section-padding" id="Product-{{ section.id }}" data-section-id="{{ section.id }}">
-  <div class="container">
-    {% render 'breadcrumbs', class: 'product__breadcrumbs' %}
+{%- capture left_col -%}
+  {%- for block in section.blocks -%}
+    {%- case block.type -%}
+      {%- when 'title' -%}
+        <h1 class="pdp-title" {{ block.shopify_attributes }}>{{ product.title | escape }}</h1>
+      {%- when 'price' -%}
+        <div class="pdp-price" data-product-price {{ block.shopify_attributes }}>
+          {% render 'price', product: product, use_variant: true, show_badges: false, class: 'product__price' %}
+        </div>
+      {%- when 'description' -%}
+        {%- if product.description != blank -%}
+          <details class="pdp-acc" open {{ block.shopify_attributes }}>
+            <summary><span>Details</span><span class="pdp-acc__icon" aria-hidden="true"></span></summary>
+            <div class="pdp-acc__body rte">{{ product.description }}</div>
+          </details>
+        {%- endif -%}
+      {%- when 'collapsible_tab' -%}
+        <details class="pdp-acc" {{ block.shopify_attributes }}>
+          <summary><span>{{ block.settings.heading | default: block.settings.page.title | escape }}</span><span class="pdp-acc__icon" aria-hidden="true"></span></summary>
+          <div class="pdp-acc__body rte">{%- if block.settings.page.content != blank -%}{{ block.settings.page.content }}{%- else -%}{{ block.settings.content }}{%- endif -%}</div>
+        </details>
+      {%- when 'size_guide' -%}
+        {%- if block.settings.page != blank -%}
+          <details class="pdp-acc" {{ block.shopify_attributes }}>
+            <summary><span>{{ block.settings.heading | default: 'products.product.size_guide' | t }}</span><span class="pdp-acc__icon" aria-hidden="true"></span></summary>
+            <div class="pdp-acc__body rte">{{ block.settings.page.content }}</div>
+          </details>
+        {%- endif -%}
+    {%- endcase -%}
+  {%- endfor -%}
+  <details class="pdp-acc">
+    <summary><span>Shipping</span><span class="pdp-acc__icon" aria-hidden="true"></span></summary>
+    <div class="pdp-acc__body rte"><p>Cash on delivery is available. The delivery fee depends on your governorate and is shown at checkout.{% if shop.shipping_policy != blank %} <a href="{{ shop.shipping_policy.url }}">Shipping policy</a>{% endif %}</p></div>
+  </details>
+  <details class="pdp-acc">
+    <summary><span>Size guide</span><span class="pdp-acc__icon" aria-hidden="true"></span></summary>
+    <div class="pdp-acc__body rte"><p>IVY sizes go by your waist. Measure once and match it to the chart.</p><p><a href="{{ pages['size-guide'].url | default: '/pages/size-guide' }}">Open the size guide</a></p></div>
+  </details>
+{%- endcapture -%}
 
-    <div class="product__layout">
-      <div class="product__media-column">
-        {% render 'product-media-gallery', product: product, enable_zoom: section.settings.enable_zoom %}
-      </div>
+<section class="pdp" id="Product-{{ section.id }}" data-section-id="{{ section.id }}">
+  <div class="pdp__grid">
+    <div class="pdp__info">
+      <nav class="pdp-crumbs" aria-label="{{ 'breadcrumbs.label' | t }}">
+        <a href="{{ routes.all_products_collection_url }}">Shop</a>
+        <span aria-hidden="true">/</span>
+        <span aria-current="page">{{ product.title | escape | truncate: 22 }}</span>
+      </nav>
+      {{ left_col }}
+    </div>
 
-      <div class="product__info-column">
-        {%- form 'product', product, id: form_id, class: 'product__form', data-product-form: '' -%}
-          <input type="hidden" name="id" value="{{ current_variant.id }}">
+    <div class="pdp__media">
+      {% render 'product-media-gallery', product: product, enable_zoom: section.settings.enable_zoom %}
+    </div>
 
-          {%- for block in section.blocks -%}
-            {%- case block.type -%}
-              {%- when '@app' -%}
-                <div class="product__block product__block--app" {{ block.shopify_attributes }}>
-                  {% render block %}
-                </div>
-
-              {%- when 'title' -%}
-                <div class="product__block product__block--title" {{ block.shopify_attributes }}>
-                  {%- if product.type != blank -%}<p class="pdp-eyebrow">{{ product.type | escape }}</p>{%- endif -%}
-                  <h1 class="product__title">{{ product.title | escape }}</h1>
-                  {%- if block.settings.show_vendor and product.vendor != blank -%}
-                    <p class="product__vendor text-muted">{{ product.vendor | escape }}</p>
+    <div class="pdp__buy">
+      {%- form 'product', product, id: form_id, class: 'product__form', data-product-form: '' -%}
+        <input type="hidden" name="id" value="{{ current_variant.id }}">
+        <input type="hidden" name="quantity" value="1">
+        {%- for block in section.blocks -%}{%- if block.type == 'variant_picker' -%}
+              <div class="pdp-variants" {{ block.shopify_attributes }}>
+                {% render 'product-variant-picker', product: product, block: block, form_id: form_id %}
+              </div>
+        {%- endif -%}{%- endfor -%}
+        {%- for block in section.blocks -%}{%- if block.type == 'inventory' -%}
+              <div class="pdp-stock" data-inventory-status {{ block.shopify_attributes }}>
+                {%- if current_variant.available -%}
+                  {%- if current_variant.inventory_management == 'shopify' and current_variant.inventory_quantity > 0 and current_variant.inventory_quantity <= block.settings.inventory_threshold -%}
+                    <p class="pdp-stock__line pdp-stock__line--low"><span class="pdp-dot"></span>{{ 'products.product.inventory.low_stock' | t: count: current_variant.inventory_quantity }}</p>
+                  {%- elsif block.settings.show_in_stock -%}
+                    <p class="pdp-stock__line"><span class="pdp-dot"></span>Orders shipped within 1-2 days.</p>
                   {%- endif -%}
-                </div>
-
-              {%- when 'price' -%}
-                <div class="product__block product__block--price" data-product-price {{ block.shopify_attributes }}>
-                  {% render 'price', product: product, use_variant: true, show_badges: block.settings.show_badges, class: 'product__price' %}
-                </div>
-
-              {%- when 'inventory' -%}
-                <div class="product__block product__block--inventory" {{ block.shopify_attributes }} data-inventory-status>
-                  {%- if current_variant.inventory_management == 'shopify' -%}
-                    {%- if current_variant.inventory_quantity <= 0 and current_variant.available == false -%}
-                      <p class="product__inventory product__inventory--sold-out">{{ 'products.product.inventory.out_of_stock' | t }}</p>
-                    {%- elsif current_variant.inventory_quantity <= block.settings.inventory_threshold and current_variant.inventory_quantity > 0 -%}
-                      <p class="product__inventory product__inventory--low">
-                        {{ 'products.product.inventory.low_stock' | t: count: current_variant.inventory_quantity }}
-                      </p>
-                    {%- elsif block.settings.show_in_stock -%}
-                      <p class="product__inventory product__inventory--in-stock">{{ 'products.product.inventory.in_stock' | t }}</p>
-                    {%- endif -%}
-                  {%- endif -%}
-                </div>
-
-              {%- when 'variant_picker' -%}
-                <div class="product__block product__block--variants" {{ block.shopify_attributes }}>
-                  {% render 'product-variant-picker', product: product, block: block, form_id: form_id %}
-                </div>
-
-              {%- when 'quantity' -%}
-                <div class="product__block product__block--quantity" {{ block.shopify_attributes }}>
-                  <label class="product__quantity-label" for="Quantity-{{ section.id }}">{{ 'products.product.quantity' | t }}</label>
-                  <div class="quantity product__quantity">
-                    <button type="button" class="quantity__button" data-quantity-minus aria-label="−">
-                      <span aria-hidden="true">−</span>
-                    </button>
-                    <input
-                      id="Quantity-{{ section.id }}"
-                      class="quantity__input"
-                      type="number"
-                      name="quantity"
-                      value="{{ block.settings.default_quantity | default: 1 }}"
-                      min="1"
-                      form="{{ form_id }}"
-                    >
-                    <button type="button" class="quantity__button" data-quantity-plus aria-label="+">
-                      <span aria-hidden="true">+</span>
-                    </button>
-                  </div>
-                </div>
-
-              {%- when 'buy_buttons' -%}
-                <div class="product__block product__block--buy" {{ block.shopify_attributes }}>
-                  {% render 'buy-buttons', product: product, block: block, form: form %}
-                </div>
-
-              {%- when 'description' -%}
-                {%- if product.description != blank -%}
-                  <div class="product__block product__block--description rte" {{ block.shopify_attributes }}>
-                    {{ product.description }}
-                  </div>
+                {%- else -%}
+                  <p class="pdp-stock__line pdp-stock__line--out">{{ 'products.product.inventory.out_of_stock' | t }}</p>
                 {%- endif -%}
-
-              {%- when 'collapsible_tab' -%}
-                <details class="product__accordion" {{ block.shopify_attributes }}>
-                  <summary class="product__accordion-summary">
-                    <span>{{ block.settings.heading | default: block.settings.page.title | escape }}</span>
-                    {% render 'icon', icon: 'chevron-down', size: 18 %}
-                  </summary>
-                  <div class="product__accordion-content rte">
-                    {%- if block.settings.page.content != blank -%}
-                      {{ block.settings.page.content }}
-                    {%- else -%}
-                      {{ block.settings.content }}
-                    {%- endif -%}
-                  </div>
-                </details>
-
-              {%- when 'shipping_info' -%}
-                <div class="product__block product__block--shipping" {{ block.shopify_attributes }}>
-                  <ul class="pdp-perks">
-                    <li>Cash on delivery available</li>
-                    <li>Delivery fee calculated by governorate at checkout</li>
-                    <li>Underwear can't be returned or exchanged, except for defects or a wrong size/color sent.{% if shop.refund_policy != blank %} <a href="{{ shop.refund_policy.url }}">Policy</a>{% endif %}</li>
-                  </ul>
-                </div>
-
-              {%- when 'size_guide' -%}
-                {%- if block.settings.page != blank -%}
-                  <details class="product__accordion" {{ block.shopify_attributes }}>
-                    <summary class="product__accordion-summary">
-                      <span>{{ block.settings.heading | default: 'products.product.size_guide' | t }}</span>
-                      {% render 'icon', icon: 'chevron-down', size: 18 %}
-                    </summary>
-                    <div class="product__accordion-content rte">
-                      {{ block.settings.page.content }}
-                    </div>
-                  </details>
-                {%- endif -%}
-
-              {%- when 'complementary' -%}
-                <div class="product__block product__block--complementary" {{ block.shopify_attributes }}>
-                  <product-recommendations
-                    class="product-recommendations"
-                    data-url="{{ routes.product_recommendations_url }}?section_id={{ section.id }}&product_id={{ product.id }}&limit={{ block.settings.product_limit }}&intent=complementary"
-                  >
-                    {%- if recommendations.performed and recommendations.products_count > 0 -%}
-                      <h2 class="product__complementary-title">{{ block.settings.heading | escape }}</h2>
-                      <div class="product__complementary-grid grid grid--2">
-                        {%- for rec_product in recommendations.products -%}
-                          {% render 'product-card', product: rec_product %}
-                        {%- endfor -%}
-                      </div>
-                    {%- endif -%}
-                  </product-recommendations>
-                </div>
-            {%- endcase -%}
-          {%- endfor -%}
-        {%- endform -%}
-      </div>
+              </div>
+        {%- endif -%}{%- endfor -%}
+        {%- for block in section.blocks -%}{%- if block.type == 'buy_buttons' -%}
+              <div class="pdp-actions" {{ block.shopify_attributes }}>
+                {% render 'buy-buttons', product: product, block: block, form: form, show_dynamic_checkout: true %}
+              </div>
+        {%- endif -%}{%- endfor -%}
+        {%- for block in section.blocks -%}{%- if block.type == 'shipping_info' -%}
+              <ul class="pdp-perks" {{ block.shopify_attributes }}>
+                <li>Cash on delivery available</li>
+                <li>Delivery fee calculated by governorate at checkout</li>
+                <li>Underwear can't be returned or exchanged, except for defects or a wrong size/color sent.{% if shop.refund_policy != blank %} <a href="{{ shop.refund_policy.url }}">Policy</a>{% endif %}</li>
+              </ul>
+        {%- endif -%}{%- endfor -%}
+        {%- for block in section.blocks -%}{%- if block.type == '@app' -%}
+              <div class="product__block--app" {{ block.shopify_attributes }}>{% render block %}</div>
+        {%- endif -%}{%- endfor -%}
+      {%- endform -%}
     </div>
   </div>
-
-  {%- if section.settings.enable_sticky_atc -%}
-    <div class="product-sticky-atc" data-sticky-atc hidden aria-hidden="true">
-      <div class="container product-sticky-atc__inner">
-        <div class="product-sticky-atc__info">
-          <span class="product-sticky-atc__title">{{ product.title | escape }}</span>
-          {% render 'price', product: product, use_variant: true, class: 'product-sticky-atc__price' %}
-        </div>
-        <button type="button" class="btn btn--primary btn--pill" data-sticky-atc-button>
-          {{ 'products.product.add_to_cart' | t }}
-        </button>
-      </div>
-    </div>
-  {%- endif -%}
-
-  <script type="application/json" data-recently-viewed-product>
-    {
-      "id": {{ product.id | json }},
-      "handle": {{ product.handle | json }},
-      "title": {{ product.title | json }},
-      "url": {{ product.url | json }},
-      "featured_image": {{ product.featured_image | image_url: width: 600 | json }}
-    }
-  </script>
 
   <script type="application/ld+json">
     {
@@ -202,19 +126,6 @@
     }
   </script>
 </section>
-
-<script>
-  document.querySelector('#Product-{{ section.id }} .product__quantity')?.addEventListener('click', (e) => {
-    const input = e.currentTarget.querySelector('.quantity__input');
-    if (!input) return;
-    if (e.target.closest('[data-quantity-minus]')) {
-      input.value = Math.max(1, parseInt(input.value, 10) - 1);
-    }
-    if (e.target.closest('[data-quantity-plus]')) {
-      input.value = parseInt(input.value, 10) + 1;
-    }
-  });
-</script>
 
 {% schema %}
 {

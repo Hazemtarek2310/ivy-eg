@@ -1,12 +1,6 @@
+import { formatMoney } from 'ivy/money';
+
 const CART_SECTION_ID = 'cart-drawer';
-
-function formatMoney(cents, format) {
-  if (typeof Shopify !== 'undefined' && Shopify.formatMoney) {
-    return Shopify.formatMoney(cents, format || window.theme?.moneyFormat);
-  }
-  return (cents / 100).toFixed(2);
-}
-
 async function fetchCart() {
   const res = await fetch(`${window.Shopify?.routes?.root || '/'}cart.js`);
   if (!res.ok) throw new Error('Cart fetch failed');
