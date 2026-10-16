@@ -61,7 +61,16 @@
     {% section 'header' %}
 
     <main id="MainContent" class="main-content" role="main" tabindex="-1">
-      {{ content_for_layout }}
+      {%- if request.page_type == 'policy' -%}
+        {%- if request.path contains 'privacy-policy' -%}{% render 'ivy-privacy' %}
+        {%- elsif request.path contains 'terms-of-service' -%}{% render 'ivy-terms' %}
+        {%- elsif request.path contains 'shipping-policy' -%}{% render 'ivy-shipping' %}
+        {%- elsif request.path contains 'refund-policy' -%}{% render 'ivy-returns' %}
+        {%- else -%}{{ content_for_layout }}
+        {%- endif -%}
+      {%- else -%}
+        {{ content_for_layout }}
+      {%- endif -%}
     </main>
 
     {% section 'footer' %}

@@ -50,9 +50,9 @@
           <h3 class="ivy-footer__col-title">Company<sup>4</sup></h3>
           <ul>
             <li><a href="{{ shop.refund_policy.url | default: '/policies/refund-policy' }}">Returns &amp; exchanges</a></li>
-            <li><a href="{{ shop.privacy_policy.url | default: '/policies/privacy-policy' }}">Privacy policy</a></li>
-            <li><a href="{{ shop.shipping_policy.url | default: '/policies/shipping-policy' }}">Shipping policy</a></li>
-            <li><a href="{{ shop.terms_of_service.url | default: '/policies/terms-of-service' }}">Terms &amp; conditions</a></li>
+            <li><a href="{{ pages['privacy-policy'].url | default: shop.privacy_policy.url | default: '/policies/privacy-policy' }}">Privacy policy</a></li>
+            <li><a href="{{ pages['shipping-policy'].url | default: shop.shipping_policy.url | default: '/policies/shipping-policy' }}">Shipping policy</a></li>
+            <li><a href="{{ pages['terms-and-conditions'].url | default: shop.terms_of_service.url | default: '/policies/terms-of-service' }}">Terms &amp; conditions</a></li>
           </ul>
         </div>
         <div class="ivy-footer__col">

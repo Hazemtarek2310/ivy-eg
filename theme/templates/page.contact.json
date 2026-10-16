@@ -15,12 +15,18 @@
         "heading": "Get In Touch",
         "subheading": "Have questions? We're here to help you find what you need.",
         "info_heading": "Contact Information",
-        "form_heading": "Send Us a Message",
+        "info_text": "Reach out anytime — our team responds within one business day.",
+        "email": "ivywear@gmail.com",
+        "phone": "",
+        "hours": "Anytime",
         "show_social": true,
+        "form_heading": "Send Us a Message",
         "padding_top": 36,
         "padding_bottom": 36
       }
     }
   },
-  "order": ["main"]
+  "order": [
+    "main"
+  ]
 }

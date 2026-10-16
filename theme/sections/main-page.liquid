@@ -5,6 +5,9 @@
   {%- when 'make-a-return', 'returns' -%}{% render 'ivy-returns' %}
   {%- when 'track-your-order', 'track-order', 'track-orders' -%}{% render 'ivy-track' %}
   {%- when 'faqs', 'faq' -%}{% render 'ivy-faq' %}
+  {%- when 'privacy-policy', 'privacy' -%}{% render 'ivy-privacy' %}
+  {%- when 'terms-and-conditions', 'terms-of-service', 'terms' -%}{% render 'ivy-terms' %}
+  {%- when 'shipping-policy', 'shipping' -%}{% render 'ivy-shipping' %}
   {%- else -%}
     <div class="pol">
       <header class="pol-head"><h1 class="shop-title">{{ page.title | escape }}</h1></header>
