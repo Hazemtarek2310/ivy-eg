@@ -310,3 +310,13 @@ function initQuickAdd() {
   });
 }
 document.addEventListener('DOMContentLoaded', initQuickAdd);
+
+
+document.addEventListener('DOMContentLoaded', () => {
+  const url = new URL(window.location.href);
+  if (url.searchParams.get('cart') === 'open') {
+    url.searchParams.delete('cart');
+    window.history.replaceState({}, '', url.pathname + (url.search || '') + url.hash);
+    setTimeout(() => document.dispatchEvent(new CustomEvent('cart:open')), 150);
+  }
+});

@@ -77,7 +77,6 @@
     </div>
     <p class="cart-drawer__note-text">{{ 'cart.general.taxes_and_shipping_at_checkout' | t }}</p>
     <div class="cart-drawer__actions">
-      <a href="{{ routes.cart_url }}" class="btn btn--secondary btn--pill">{{ 'cart.general.view_cart' | t }}</a>
       <form action="{{ routes.cart_url }}" method="post" id="CartDrawerCheckout">
         <button type="submit" name="checkout" class="btn btn--primary btn--pill">{{ 'cart.general.checkout' | t }}</button>
       </form>

@@ -45,7 +45,8 @@
     <div class="site-header__actions">
       {%- if settings.predictive_search_enabled -%}
         <button type="button" class="site-header__icon-btn" data-search-open aria-expanded="false" aria-controls="SearchPanel" aria-label="{{ 'general.search' | t }}">
-          {% render 'icon', icon: 'search' %}
+          <span class="icon-swap icon-swap--search">{% render 'icon', icon: 'search' %}</span>
+          <span class="icon-swap icon-swap--close">{% render 'icon', icon: 'close' %}</span>
         </button>
       {%- endif -%}
 

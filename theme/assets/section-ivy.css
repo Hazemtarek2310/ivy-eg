@@ -591,3 +591,34 @@ input:focus-visible,select:focus-visible,textarea:focus-visible{outline:2px soli
 .search-panel .pcard-plus{right:6px}
 .search-panel .predictive-search__input,.search-panel .predictive-search__input:hover,.search-panel .predictive-search__input:focus,.search-panel .predictive-search__input:focus-visible{border:0!important;box-shadow:none!important;outline:none!important;background:transparent!important;border-radius:0}
 .search-panel .predictive-search__input-wrapper:focus-within{border-color:#0a0a0a}
+
+/* ---------- Product gallery: photos touch each other ---------- */
+.pdp__media .product-media-gallery__viewer{gap:0}
+
+/* ---------- Header search icon becomes X while open ---------- */
+.icon-swap{display:inline-flex}
+.icon-swap--close{display:none}
+[data-search-open][aria-expanded=true] .icon-swap--search{display:none}
+[data-search-open][aria-expanded=true] .icon-swap--close{display:inline-flex}
+
+/* ---------- Search overlay sits under the header, content centred ---------- */
+.search-panel{top:var(--header-height,56px);z-index:95;padding:40px 16px 0}
+.search-panel__inner{max-width:min(1320px,100%);margin:0 auto}
+.ps__head{padding:0 4px}
+.ps__grid{padding:0 0 64px;grid-template-columns:repeat(4,minmax(0,1fr));gap:32px 12px}
+@media(max-width:1024px){.ps__grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:768px){.search-panel{padding-top:16px}.ps__grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:24px 8px}}
+.ps__empty{padding:0 4px}
+
+/* ---------- Cart drawer: square, white boxes, checkout only ---------- */
+.cart-drawer,.cart-drawer.drawer{border-radius:0}
+.cart-drawer__item{background:#fff;border-radius:0}
+.cart-drawer__item-media,.cart-drawer__item-image{border-radius:0}
+.cart-drawer .quantity,.cart-drawer .quantity__button,.cart-drawer .quantity__input{border-radius:0}
+.cart-drawer .btn,.cart-drawer .field__input,.cart-drawer__note-input{border-radius:0}
+.cart-drawer .cart-free-shipping,.cart-drawer__free-shipping{border-radius:0}
+.cart-drawer__actions{display:block}
+.cart-drawer__actions form{width:100%;margin:0}
+.cart-drawer__actions .btn{width:100%;min-height:52px;justify-content:center;font-weight:500}
+.cart-drawer__note-text{font-size:13px;margin:4px 0 16px;color:rgba(var(--rgb-fg,10,10,10),.6)}
+.pol-sec a.ivy-btn,.pol-sec a.ivy-btn:hover{text-decoration:none;color:#0a0a0a}
