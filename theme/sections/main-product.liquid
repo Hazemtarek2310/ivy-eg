@@ -27,6 +27,7 @@
 
               {%- when 'title' -%}
                 <div class="product__block product__block--title" {{ block.shopify_attributes }}>
+                  {%- if product.type != blank -%}<p class="pdp-eyebrow">{{ product.type | escape }}</p>{%- endif -%}
                   <h1 class="product__title">{{ product.title | escape }}</h1>
                   {%- if block.settings.show_vendor and product.vendor != blank -%}
                     <p class="product__vendor text-muted">{{ product.vendor | escape }}</p>
@@ -109,13 +110,11 @@
 
               {%- when 'shipping_info' -%}
                 <div class="product__block product__block--shipping" {{ block.shopify_attributes }}>
-                  <p class="product__shipping">
-                    {%- if block.settings.text != blank -%}
-                      {{ block.settings.text }}
-                    {%- else -%}
-                      {{ 'products.product.shipping.default' | t }}
-                    {%- endif -%}
-                  </p>
+                  <ul class="pdp-perks">
+                    <li>Cash on delivery available</li>
+                    <li>Delivery fee calculated by governorate at checkout</li>
+                    <li>Underwear can't be returned or exchanged, except for defects or a wrong size/color sent.{% if shop.refund_policy != blank %} <a href="{{ shop.refund_policy.url }}">Policy</a>{% endif %}</li>
+                  </ul>
                 </div>
 
               {%- when 'size_guide' -%}

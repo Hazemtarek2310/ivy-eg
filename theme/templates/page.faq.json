@@ -6,33 +6,71 @@
         "q1": {
           "type": "question",
           "settings": {
-            "question": "What is your shipping policy?",
-            "answer": "<p>We ship across Egypt. Delivery times vary by city; you'll see estimates at checkout.</p>"
+            "question": "How do I find my size?",
+            "answer": "<p>IVY sizes go by your waist. Measure once, then match it to the chart on the <a href=\"/pages/size-guide\">size guide page</a>. We recommend checking before you order, because underwear cannot be exchanged for a different size after delivery.</p>"
           }
         },
         "q2": {
           "type": "question",
           "settings": {
-            "question": "How do returns work?",
-            "answer": "<p>Unused items in original packaging may be returned within 14 days. Contact us to start a return.</p>"
+            "question": "How can I pay?",
+            "answer": "<p>Cash on delivery, Telda or InstaPay. The details for Telda and InstaPay are shown at checkout.</p>"
           }
         },
         "q3": {
           "type": "question",
           "settings": {
-            "question": "How can I track my order?",
-            "answer": "<p>You'll receive tracking by email once your order ships. You can also view orders in your account.</p>"
+            "question": "How much is delivery?",
+            "answer": "<p>The fee depends on your governorate. Pick yours at checkout and it is added to your total before you confirm.</p>"
+          }
+        },
+        "q4": {
+          "type": "question",
+          "settings": {
+            "question": "Where is my order?",
+            "answer": "<p>Send us your order number and phone number and we will update you on its status. <a href=\"/pages/track-your-order\">Track your order</a></p>"
+          }
+        },
+        "q5": {
+          "type": "question",
+          "settings": {
+            "question": "Can I return or exchange something?",
+            "answer": "<p>For hygiene reasons, items cannot be returned or exchanged once delivered. The exceptions are a manufacturing defect, or receiving a different size or color than you ordered. <a href=\"/pages/make-a-return\">How to report a problem</a></p>"
+          }
+        },
+        "q6": {
+          "type": "question",
+          "settings": {
+            "question": "Which colors and sizes are in stock?",
+            "answer": "<p>Each product page shows the colors and sizes available. Sizes that are sold out are crossed out.</p>"
+          }
+        },
+        "q7": {
+          "type": "question",
+          "settings": {
+            "question": "How do I contact IVY?",
+            "answer": "<p>Use the <a href=\"/pages/contact\">contact page</a> or message us on Instagram or TikTok @ivywear.eg.</p>"
           }
         }
       },
-      "block_order": ["q1", "q2", "q3"],
+      "block_order": [
+        "q1",
+        "q2",
+        "q3",
+        "q4",
+        "q5",
+        "q6",
+        "q7"
+      ],
       "settings": {
-        "heading": "FAQ",
-        "subheading": "Answers to common questions about IVY.",
-        "padding_top": 36,
-        "padding_bottom": 36
+        "heading": "FAQs",
+        "subheading": "Quick answers about sizing, payment, delivery and returns.",
+        "padding_top": 0,
+        "padding_bottom": 0
       }
     }
   },
-  "order": ["main"]
+  "order": [
+    "main"
+  ]
 }

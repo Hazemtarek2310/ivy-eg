@@ -1,45 +1,22 @@
 {{ 'section-pages.css' | asset_url | stylesheet_tag }}
 
-<section class="page-section">
-  <div class="page-hero">
-    <h1 class="page-hero__title">
-      {%- if section.settings.heading != blank -%}
-        {{ section.settings.heading | escape }}
-      {%- else -%}
-        {{ page.title | escape }}
-      {%- endif -%}
-    </h1>
-    {%- if section.settings.subheading != blank -%}
-      <p class="page-hero__subtitle">{{ section.settings.subheading | escape }}</p>
-    {%- endif -%}
+<div class="pol">
+  <header class="pol-head">
+    <p class="shop-eyebrow">Help</p>
+    <h1 class="shop-title">{{ section.settings.heading | default: page.title | escape }}</h1>
+    {%- if section.settings.subheading != blank -%}<p class="pol-lead">{{ section.settings.subheading | escape }}</p>{%- endif -%}
+  </header>
+  {%- if page.content != blank -%}<div class="rte" style="margin-bottom:32px">{{ page.content }}</div>{%- endif -%}
+  <div class="faq-list">
+    {%- for block in section.blocks -%}
+      <details {{ block.shopify_attributes }}>
+        <summary>{{ block.settings.question | escape }}</summary>
+        <div class="rte">{{ block.settings.answer }}</div>
+      </details>
+    {%- endfor -%}
   </div>
-
-  <div class="page-content" style="padding-block: {{ section.settings.padding_top }}px {{ section.settings.padding_bottom }}px;">
-    {%- if page.content != blank -%}
-      <div class="page-content__rte rte" style="margin-block-end: var(--gap-2xl);">
-        {{ page.content }}
-      </div>
-    {%- endif -%}
-
-    {%- if section.blocks.size > 0 -%}
-      <div class="faq-list">
-        {%- for block in section.blocks -%}
-          <details class="faq-item" {{ block.shopify_attributes }}>
-            <summary class="faq-item__summary">
-              <span>{{ block.settings.question | escape }}</span>
-              <span class="faq-item__icon" aria-hidden="true">{% render 'icon', icon: 'plus', size: 20 %}</span>
-            </summary>
-            <div class="faq-item__answer rte">
-              {{ block.settings.answer }}
-            </div>
-          </details>
-        {%- endfor -%}
-      </div>
-    {%- else -%}
-      <p class="empty-state">{{ 'faq.empty' | t }}</p>
-    {%- endif -%}
-  </div>
-</section>
+  <div class="pol-actions"><a class="ivy-btn" href="{{ pages.contact.url | default: '/pages/contact' }}">Still need help? Contact us</a></div>
+</div>
 
 {% schema %}
 {

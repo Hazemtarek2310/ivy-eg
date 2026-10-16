@@ -61,7 +61,7 @@
       ],
       "settings": {
         "enable_zoom": true,
-        "enable_sticky_atc": true
+        "enable_sticky_atc": false
       }
     },
     "related": {
@@ -71,14 +71,10 @@
         "products_to_show": 4,
         "show_placeholder": false
       }
-    },
-    "recently_viewed": {
-      "type": "recently-viewed",
-      "settings": {
-        "heading": "Recently viewed",
-        "products_to_show": 4
-      }
     }
   },
-  "order": ["main", "related", "recently_viewed"]
+  "order": [
+    "main",
+    "related"
+  ]
 }

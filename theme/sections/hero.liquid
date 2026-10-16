@@ -11,6 +11,8 @@
         loading: 'eager',
         fetchpriority: 'high'
     }}
+  {%- else -%}
+    <img class="ivy-hero__img" src="{{ 'ivy-size-guide.jpg' | asset_url }}" alt="" width="1200" height="900" loading="eager" fetchpriority="high">
   {%- endif -%}
   <div class="ivy-hero__shade" aria-hidden="true"></div>
   <h1 class="visually-hidden">{{ shop.name }}, {{ 'general.tagline' | t | downcase }}</h1>
@@ -24,7 +26,7 @@
         <a class="ivy-hero__btn" href="{{ section.settings.button_1_link | default: routes.all_products_collection_url }}">{{ section.settings.button_1_label | escape }}</a>
       {%- endif -%}
       {%- if section.settings.button_2_label != blank -%}
-        <a class="ivy-hero__btn" href="{{ section.settings.button_2_link | default: routes.account_url }}">{{ section.settings.button_2_label | escape }}</a>
+        <a class="ivy-hero__btn" href="{{ section.settings.button_2_link | default: '/pages/track-your-order' }}">{{ section.settings.button_2_label | escape }}</a>
       {%- endif -%}
     </div>
   </div>

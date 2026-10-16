@@ -33,7 +33,7 @@
   },
   "products": {
     "product": {
-      "add_to_cart": "Add to cart",
+      "add_to_cart": "Add to bag",
       "view_details": "View details",
       "sold_out": "Sold out",
       "unavailable": "Unavailable",
@@ -62,7 +62,7 @@
         "empty": "No recommendations yet"
       },
       "shipping": {
-        "default": "Shipping calculated at checkout. Cash on delivery available where enabled."
+        "default": "Cash on delivery available"
       }
     }
   },

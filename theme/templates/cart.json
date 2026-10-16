@@ -1,19 +1,6 @@
 {
   "sections": {
-    "main": {
-      "type": "main-cart",
-      "settings": {
-        "enable_note": true,
-        "show_upsell": true
-      }
-    },
-    "recently_viewed": {
-      "type": "recently-viewed",
-      "settings": {
-        "heading": "Recently viewed",
-        "products_to_show": 4
-      }
-    }
+    "main": { "type": "main-cart", "settings": { "enable_note": true, "show_upsell": false } }
   },
-  "order": ["main", "recently_viewed"]
+  "order": ["main"]
 }

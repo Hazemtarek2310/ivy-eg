@@ -24,6 +24,7 @@
         <legend class="variant-picker__legend">
           {{ option.name }}:
           <span class="variant-picker__selected" data-selected-option="{{ forloop.index0 }}">{{ option.selected_value }}</span>
+          {%- if option_name_down == 'size' -%}<a class="pdp-size-guide" href="{{ pages['size-guide'].url | default: '/pages/size-guide' }}" target="_blank" rel="noopener">Size guide</a>{%- endif -%}
         </legend>
 
         {%- if picker_type == 'swatch' -%}

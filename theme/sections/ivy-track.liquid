@@ -1,0 +1,23 @@
+<div class="pol">
+  <header class="pol-head">
+    <p class="shop-eyebrow">Orders</p>
+    <h1 class="shop-title">Track your order</h1>
+    <p class="pol-lead">See the status of your order, or ask us and we'll update you.</p>
+  </header>
+  <div class="pol-grid">
+    <section class="pol-card">
+      <h2 class="pol-card-title">Have an account?</h2>
+      <p>Sign in to see every order and its status.</p>
+      <p><a class="ivy-btn" href="{{ routes.account_login_url }}">{% if customer %}My orders{% else %}Sign in{% endif %}</a></p>
+    </section>
+    <section class="pol-card">
+      <h2 class="pol-card-title">Checked out as a guest?</h2>
+      <p>Open the confirmation or shipping email we sent you and use the order status link, or send us your order number and phone number.</p>
+      <p><a class="ivy-btn ivy-btn--ghost" href="{{ pages.contact.url | default: '/pages/contact' }}">Contact us</a></p>
+    </section>
+  </div>
+</div>
+
+{% schema %}
+{ "name": "Track order page", "settings": [] }
+{% endschema %}

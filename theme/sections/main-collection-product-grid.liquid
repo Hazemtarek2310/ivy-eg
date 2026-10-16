@@ -1,16 +1,16 @@
 {{ 'section-collection.css' | asset_url | stylesheet_tag }}
 {{ 'component-facets.css' | asset_url | stylesheet_tag }}
 
-<section class="collection-grid section-padding" id="CollectionGrid-{{ section.id }}">
-  <div class="container">
+<section class="collection-grid shop-body" id="CollectionGrid-{{ section.id }}">
+  <div class="shop-wrap">
     {% render 'facets', results: collection, enable_sorting: section.settings.enable_sorting, filter_style: section.settings.filter_style %}
 
-    <p class="collection-grid__count text-muted" data-collection-count>
+    <p class="collection-grid__count shop-count" data-collection-count>
       {{ 'collections.general.items_with_count' | t: count: collection.products_count }}
     </p>
 
     <div
-      class="collection-grid__products grid grid--4{% if section.settings.default_view == 'list' %} grid--list{% endif %}"
+      class="collection-grid__products pcard-grid{% if section.settings.default_view == 'list' %} grid--list{% endif %}"
       data-product-grid
       data-view="{{ section.settings.default_view }}"
       id="ProductGrid"

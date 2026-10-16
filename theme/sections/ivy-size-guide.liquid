@@ -1,0 +1,87 @@
+<div class="pol sgp">
+  <header class="pol-head">
+    <p class="shop-eyebrow">Size guide</p>
+    <h1 class="shop-title">Find your fit</h1>
+    <p class="pol-lead">IVY sizes go by your waist. Measure once, match it to the chart and you're set.</p>
+  </header>
+
+  <div class="sg">
+    <img class="sg-img" src="{{ 'ivy-size-guide.jpg' | asset_url }}" alt="Mannequin wearing IVY boxer briefs with a measuring tape around the waist, just above the waistband" width="1200" height="900" loading="lazy">
+    <div class="sg-body" data-size-finder>
+      <ol class="pol-steps">
+        <li>Stand relaxed and breathe out normally.</li>
+        <li>Wrap a soft measuring tape around your waist, where the waistband sits.</li>
+        <li>Keep the tape level and snug, not tight, then read the number.</li>
+      </ol>
+      <div class="sg-table-head">
+        <h2 class="pol-card-title">Size chart &middot; waist</h2>
+        <div class="sg-units" role="group" aria-label="Units">
+          <button type="button" class="is-active" data-unit="cm">cm</button>
+          <button type="button" data-unit="inch">inch</button>
+        </div>
+      </div>
+      <table class="sg-table">
+        <thead><tr><th scope="col">Size</th><th scope="col">Waist (<span data-unit-label>cm</span>)</th></tr></thead>
+        <tbody>
+          <tr data-size="S" data-cm="84"><th scope="row"><span class="sg-size">S</span>Small</th><td data-cell>84</td></tr>
+          <tr data-size="M" data-cm="92"><th scope="row"><span class="sg-size">M</span>Medium</th><td data-cell>92</td></tr>
+          <tr data-size="L" data-cm="100"><th scope="row"><span class="sg-size">L</span>Large</th><td data-cell>100</td></tr>
+        </tbody>
+      </table>
+      <p class="pol-tip">Please allow &plusmn;1 cm measurement difference.</p>
+      <div class="sg-finder">
+        <label class="pol-card-title" for="sg-waist">Find your size</label>
+        <div class="sg-finder-row">
+          <input id="sg-waist" type="number" inputmode="decimal" min="1" step="0.1" placeholder="e.g. 90" data-waist>
+          <p class="sg-result" aria-live="polite" data-result></p>
+        </div>
+        <p class="sg-note" data-note></p>
+      </div>
+    </div>
+  </div>
+
+  <p class="pol-tip">Underwear can't be exchanged for a different size after delivery, so please check your measurement first.{% if shop.refund_policy != blank %} <a href="{{ shop.refund_policy.url }}">Read the returns &amp; exchanges policy</a>{% endif %}</p>
+  <div class="pol-actions"><a class="ivy-btn" href="{{ routes.all_products_collection_url }}">Shop now</a></div>
+</div>
+
+<script>
+  (function () {
+    var root = document.querySelector('[data-size-finder]');
+    if (!root) return;
+    var unit = 'cm', rows = root.querySelectorAll('tr[data-size]');
+    var sizes = [['S', 'Small', 84], ['M', 'Medium', 92], ['L', 'Large', 100]];
+    var waist = root.querySelector('[data-waist]'), out = root.querySelector('[data-result]'), note = root.querySelector('[data-note]');
+    function render() {
+      root.querySelector('[data-unit-label]').textContent = unit;
+      rows.forEach(function (r) {
+        var cm = +r.dataset.cm;
+        r.querySelector('[data-cell]').textContent = unit === 'cm' ? cm : (cm / 2.54).toFixed(1) + '"';
+      });
+      var v = parseFloat(waist.value);
+      rows.forEach(function (r) { r.classList.remove('is-match'); });
+      out.textContent = ''; note.textContent = '';
+      if (!(v > 0)) return;
+      var cm = unit === 'inch' ? v * 2.54 : v, best = sizes[0];
+      sizes.forEach(function (s) { if (Math.abs(cm - s[2]) <= Math.abs(cm - best[2])) best = s; });
+      out.innerHTML = 'Your size: <strong>' + best[1] + ' (' + best[0] + ')</strong>';
+      root.querySelector('tr[data-size="' + best[0] + '"]').classList.add('is-match');
+      if (cm > 104) note.textContent = 'Your waist is above our Large (100 cm), so it may feel tight.';
+      else if (cm > 101) note.textContent = "You're just above our Large (100 cm), so it may feel snug.";
+      else if (cm < 80) note.textContent = 'Your waist is below our Small (84 cm), so it may feel loose.';
+      else if (cm < 83) note.textContent = "You're just under our Small (84 cm), so it may feel a little loose.";
+      else if (Math.abs(cm - best[2]) > 1) note.textContent = "You're between sizes; we picked the closer one, sizing up when it's a tie.";
+    }
+    root.querySelectorAll('[data-unit]').forEach(function (b) {
+      b.addEventListener('click', function () {
+        unit = b.dataset.unit; waist.value = '';
+        root.querySelectorAll('[data-unit]').forEach(function (x) { x.classList.toggle('is-active', x === b); });
+        render();
+      });
+    });
+    waist.addEventListener('input', render);
+  })();
+</script>
+
+{% schema %}
+{ "name": "Size guide page", "settings": [] }
+{% endschema %}
