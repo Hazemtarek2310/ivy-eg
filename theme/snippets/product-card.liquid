@@ -18,6 +18,7 @@
     endif
     if oname == 'color' or oname == 'colour' or oname == 'اللون'
       assign color_opt = o
+      assign color_idx = forloop.index0
     endif
   endfor
 -%}
@@ -85,12 +86,16 @@
       </p>
     </div>
     {%- if color_opt -%}
-      <span class="pcard-swatches" role="img" aria-label="Colors: {{ color_opt.values | join: ', ' | escape }}">
+      <span class="pcard-swatches" role="group" aria-label="Colors">
         {%- for val in color_opt.values limit: 6 -%}
           {%- assign cname = val | handle | remove: '-' -%}
-          <span class="pcard-swatch" aria-hidden="true" style="background:{{ val.swatch.color | default: cname }}"></span>
+          {%- assign cvid = null -%}
+          {%- for pv in p.variants -%}
+            {%- if pv.options[color_idx] == val -%}{%- assign cvid = pv.id -%}{%- break -%}{%- endif -%}
+          {%- endfor -%}
+          <a class="pcard-swatch" href="{{ p.url }}{% if cvid %}?variant={{ cvid }}{% endif %}" aria-label="{{ val | escape }}" title="{{ val | escape }}"><span style="background:{{ val.swatch.color | default: cname }}"></span></a>
         {%- endfor -%}
-        {%- if color_opt.values.size > 6 -%}<span class="pcard-more">+{{ color_opt.values.size | minus: 6 }}</span>{%- endif -%}
+        {%- if color_opt.values.size > 6 -%}<a class="pcard-more" href="{{ p.url }}">+{{ color_opt.values.size | minus: 6 }}</a>{%- endif -%}
       </span>
     {%- endif -%}
   </div>

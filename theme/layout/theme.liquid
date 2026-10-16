@@ -12,7 +12,6 @@
 
     {{ 'base.css' | asset_url | stylesheet_tag: preload: true }}
     {{ 'section-header.css' | asset_url | stylesheet_tag }}
-    {{ 'section-ivy.css' | asset_url | stylesheet_tag }}
     {{ 'section-footer.css' | asset_url | stylesheet_tag }}
     {{ 'component-cart-drawer.css' | asset_url | stylesheet_tag }}
     {{ 'component-product-card.css' | asset_url | stylesheet_tag }}
@@ -20,6 +19,7 @@
     {{ 'section-product.css' | asset_url | stylesheet_tag }}
     {{ 'section-collection.css' | asset_url | stylesheet_tag }}
     {{ 'component-facets.css' | asset_url | stylesheet_tag }}
+    {{ 'section-ivy.css' | asset_url | stylesheet_tag }}
 
     <script>
       document.documentElement.className = document.documentElement.className.replace('no-js', 'js');

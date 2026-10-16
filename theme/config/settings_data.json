@@ -9,6 +9,7 @@
  */
 {
   "current": {
+    "logo": "shopify://shop_images/Ivy_4x_d10ccbec-8d7b-4441-8416-d338e609c1be.png",
     "logo_width": 140,
     "color_background": "#ffffff",
     "color_surface": "#f6f6f6",
@@ -41,15 +42,28 @@
       },
       "header": {
         "type": "header",
-        "settings": {}
+        "settings": {
+          "menu": "main-menu",
+          "show_account_link": true,
+          "show_account_in_drawer": true,
+          "show_localization_in_drawer": true
+        }
       },
       "footer": {
         "type": "footer",
-        "settings": {}
+        "settings": {
+          "news_title": "Newsletter | subscribe & stay in the loop",
+          "news_text": "Receive news about IVY drops, restocks and sales.",
+          "slogan": "Your everyday wingman"
+        }
       },
       "cart-drawer": {
         "type": "cart-drawer",
-        "settings": {}
+        "settings": {
+          "enable_note": true,
+          "show_upsell": false,
+          "upsell_heading": "You might also like"
+        }
       }
     },
     "content_for_index": []
