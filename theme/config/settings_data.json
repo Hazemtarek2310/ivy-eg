@@ -10,7 +10,8 @@
 {
   "current": {
     "logo": "shopify://shop_images/Ivy_4x_d10ccbec-8d7b-4441-8416-d338e609c1be.png",
-    "logo_width": 140,
+    "logo_width": 144,
+    "favicon": "shopify://shop_images/favicon.png",
     "color_background": "#ffffff",
     "color_surface": "#f6f6f6",
     "color_surface_2": "#efefef",
