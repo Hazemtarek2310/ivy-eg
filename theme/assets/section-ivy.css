@@ -179,3 +179,6 @@ input:focus-visible,select:focus-visible,textarea:focus-visible{outline:2px soli
 @media (prefers-reduced-motion:reduce){.pcard-img,.pcard-cta{transition:none}.pcard:hover .pcard-img{transform:none}}
 @media (forced-colors:active){.ivy-hero__btn,.btn,.ivy-btn,.pcard-media,.pol-card{border:1px solid CanvasText}.ivy-marquee__dot{background:CanvasText}}
 @media (pointer:coarse){.pcard-cta{display:none}}
+.faq-list{max-inline-size:none;margin-inline:0;gap:0}
+.buy-buttons__dynamic{--shopify-accelerated-checkout-button-border-radius:var(--radius-md,12px);--shopify-accelerated-checkout-button-block-size:52px}
+.buy-buttons__dynamic .shopify-payment-button__more-options{font-size:13px;color:rgba(var(--rgb-fg,10,10,10),.7)}
