@@ -9,6 +9,7 @@
   assign facet_results = results
   assign sort_enabled = enable_sorting | default: true
   assign filters = facet_results.filters
+  assign current_sort = facet_results.sort_by | default: facet_results.default_sort_by
 -%}
 
 <form class="facets" data-facets-form action="{{ facet_results.url }}" method="get">
@@ -22,19 +23,19 @@
       <div class="sortmenu" data-sortmenu>
         <button type="button" class="sortmenu__btn" aria-expanded="false" aria-controls="SortList-{{ section.id }}" data-sortmenu-btn>
           <span class="sortmenu__label">{{ 'collections.sorting.title' | t }}</span>
-          {%- for option in facet_results.sort_options -%}{%- if option.value == facet_results.sort_by -%}<span class="sortmenu__current">{{ option.name | escape }}</span>{%- endif -%}{%- endfor -%}
+          {%- for option in facet_results.sort_options -%}{%- if option.value == current_sort -%}<span class="sortmenu__current">{{ option.name | escape }}</span>{%- endif -%}{%- endfor -%}
           {% render 'icon', icon: 'chevron-down', size: 14 %}
         </button>
         <ul id="SortList-{{ section.id }}" class="sortmenu__list" role="list" hidden data-sortmenu-list>
           {%- for option in facet_results.sort_options -%}
             <li>
-              <button type="button" class="sortmenu__option" data-sort-value="{{ option.value }}"{% if option.value == facet_results.sort_by %} aria-current="true"{% endif %}>{{ option.name | escape }}</button>
+              <button type="button" class="sortmenu__option" data-sort-value="{{ option.value }}"{% if option.value == current_sort %} aria-current="true"{% endif %}>{{ option.name | escape }}</button>
             </li>
           {%- endfor -%}
         </ul>
         <select name="sort_by" id="SortBy" class="visually-hidden" tabindex="-1" aria-hidden="true" data-sort-select>
           {%- for option in facet_results.sort_options -%}
-            <option value="{{ option.value }}" {% if option.value == facet_results.sort_by %}selected{% endif %}>{{ option.name | escape }}</option>
+            <option value="{{ option.value }}" {% if option.value == current_sort %}selected{% endif %}>{{ option.name | escape }}</option>
           {%- endfor -%}
         </select>
       </div>

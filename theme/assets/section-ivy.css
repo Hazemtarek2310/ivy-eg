@@ -226,3 +226,5 @@ input:focus-visible,select:focus-visible,textarea:focus-visible{outline:2px soli
 .facets__drawer-footer .btn{min-height:48px;border-radius:var(--r-md);font-weight:500}
 .facets__drawer-footer .btn--primary{background:#0a0a0a;color:#fff;border:1px solid #0a0a0a}
 .facets__drawer-footer .btn--secondary{background:transparent;color:#0a0a0a;border:1px solid rgba(var(--rgb-fg,10,10,10),.3)}
+
+.facets__drawer.drawer:not(.is-open){visibility:hidden;box-shadow:none;transition:transform .3s,visibility 0s .3s}
