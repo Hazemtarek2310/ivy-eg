@@ -152,7 +152,9 @@
     else if (remaining === 0) setMsg('Your pack is full');
     else if (left === 0) setMsg('You have added all that is in stock');
     else if (!els.msg.dataset.keep) setMsg('');
-    els.buy.disabled = state.slots.length !== state.size;
+    var packOut = root.dataset.packAvailable === 'false';
+    els.buy.disabled = packOut || state.slots.length !== state.size;
+    if (packOut) setMsg('This pack is currently sold out');
     els.total.textContent = '- ' + money(packCents());
     renderSizes(); renderSlots(); renderOptions(); renderDesigns();
   }
