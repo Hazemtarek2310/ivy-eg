@@ -622,3 +622,7 @@ input:focus-visible,select:focus-visible,textarea:focus-visible{outline:2px soli
 .cart-drawer__actions .btn{width:100%;min-height:52px;justify-content:center;font-weight:500}
 .cart-drawer__note-text{font-size:13px;margin:4px 0 16px;color:rgba(var(--rgb-fg,10,10,10),.6)}
 .pol-sec a.ivy-btn,.pol-sec a.ivy-btn:hover{text-decoration:none;color:#0a0a0a}
+
+.cart-drawer__item-msg{margin:6px 0 0;font-size:12px;color:#c0392b}
+.cart-drawer .quantity__button:disabled{opacity:.35;cursor:not-allowed}
+.cart-drawer__item[aria-busy=true]{opacity:.6;pointer-events:none}

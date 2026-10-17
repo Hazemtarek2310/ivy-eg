@@ -107,10 +107,11 @@ function renderCartDrawer(cart) {
           <div class="quantity" data-quantity>
             <button type="button" class="quantity__button" data-quantity-minus aria-label="−"><span aria-hidden="true">−</span></button>
             <input type="number" class="quantity__input" value="${item.quantity}" min="0" data-quantity-input data-line-key="${item.key}" aria-label="${document.querySelector('[data-cart-quantity-label]')?.textContent || ''}">
-            <button type="button" class="quantity__button" data-quantity-plus aria-label="+"><span aria-hidden="true">+</span></button>
+            <button type="button" class="quantity__button" data-quantity-plus aria-label="+"${maxByKey.has(item.key) && item.quantity >= maxByKey.get(item.key) ? ' disabled aria-disabled="true"' : ''}><span aria-hidden="true">+</span></button>
           </div>
           <button type="button" class="cart-drawer__remove" data-remove-line="${item.key}">${document.querySelector('[data-cart-remove-label]')?.textContent || ''}</button>
         </div>
+        ${msgByKey.has(item.key) ? `<p class="cart-drawer__item-msg" role="alert">${msgByKey.get(item.key)}</p>` : ''}
       </div>
     </div>`
     )
@@ -128,10 +129,33 @@ export async function refreshCart() {
   }
 }
 
+const maxByKey = new Map();
+const msgByKey = new Map();
+
 async function changeLine(key, quantity) {
   const cart = await cartChange({ id: key, quantity });
+  maxByKey.delete(key);
+  msgByKey.delete(key);
   renderCartDrawer(cart);
   return cart;
+}
+
+// Same as changeLine, but when Shopify refuses (for example not enough stock)
+// the drawer snaps back to the real quantity and explains why.
+async function safeChange(key, quantity) {
+  document.querySelector(`[data-cart-item][data-key="${key}"]`)?.setAttribute('aria-busy', 'true');
+  try {
+    return await changeLine(key, quantity);
+  } catch (err) {
+    const cart = await refreshCart();
+    const item = cart?.items.find((i) => i.key === key);
+    if (item) {
+      maxByKey.set(key, item.quantity);
+      msgByKey.set(key, item.quantity === 1 ? 'Only 1 available' : `Only ${item.quantity} available`);
+      renderCartDrawer(cart);
+    }
+    return null;
+  }
 }
 
 function openDrawer() {
@@ -206,7 +230,7 @@ export function initCartDrawer() {
 
     if (remove) {
       e.preventDefault();
-      await changeLine(remove.dataset.removeLine, 0);
+      await safeChange(remove.dataset.removeLine, 0);
       return;
     }
 
@@ -217,14 +241,13 @@ export function initCartDrawer() {
       if (!field) return;
       let qty = parseInt(field.value, 10) || 0;
       qty = minus ? Math.max(0, qty - 1) : qty + 1;
-      field.value = qty;
-      await changeLine(field.dataset.lineKey, qty);
+      await safeChange(field.dataset.lineKey, qty);
       return;
     }
 
     if (input && e.type === 'change') {
       const qty = Math.max(0, parseInt(input.value, 10) || 0);
-      await changeLine(input.dataset.lineKey, qty);
+      await safeChange(input.dataset.lineKey, qty);
     }
   });
 
@@ -234,7 +257,7 @@ export function initCartDrawer() {
       const input = e.target.closest('[data-quantity-input]');
       if (!input) return;
       const qty = Math.max(0, parseInt(input.value, 10) || 0);
-      await changeLine(input.dataset.lineKey, qty);
+      await safeChange(input.dataset.lineKey, qty);
     },
     true
   );
