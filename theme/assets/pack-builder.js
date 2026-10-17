@@ -5,28 +5,36 @@
   var data;
   try { data = JSON.parse(root.querySelector('[data-pack-data]').textContent); } catch (e) { return; }
   var products = data.products || [];
+  var fixed = parseInt(root.dataset.fixedSize, 10) || 0;
+  var fixedCents = parseInt(root.dataset.priceCents, 10) || 0;
   var prices = { 3: parseFloat(root.dataset.price3) || 800, 4: parseFloat(root.dataset.price4) || 1000 };
+  var SIZE_RE = /size|المقاس|مقاس/i;
 
+  var q = function (s) { return root.querySelector(s); };
   var els = {
-    designs: root.querySelector('[data-designs]'),
-    picked: root.querySelector('[data-picked]'),
-    options: root.querySelector('[data-options]'),
-    qty: root.querySelector('[data-qty]'),
-    minus: root.querySelector('[data-qty-minus]'),
-    plus: root.querySelector('[data-qty-plus]'),
-    addPack: root.querySelector('[data-add-to-pack]'),
-    msg: root.querySelector('[data-msg]'),
-    slots: root.querySelector('[data-slots]'),
-    count: root.querySelector('[data-count]'),
-    buy: root.querySelector('[data-add-to-cart]'),
-    total: root.querySelector('[data-total]'),
-    tabs: root.querySelectorAll('[data-pack-size]')
+    sizesWrap: q('[data-sizes-wrap]'), sizes: q('[data-sizes]'),
+    designs: q('[data-designs]'), picked: q('[data-picked]'), options: q('[data-options]'),
+    qty: q('[data-qty]'), minus: q('[data-qty-minus]'), plus: q('[data-qty-plus]'),
+    addPack: q('[data-add-to-pack]'), msg: q('[data-msg]'),
+    slots: q('[data-slots]'), count: q('[data-count]'),
+    buy: q('[data-add-to-cart]'), total: q('[data-total]'), tabs: root.querySelectorAll('[data-pack-size]')
   };
 
-  var state = { size: 3, product: products[0] || null, sel: [], qty: 1, slots: [] };
+  var state = { size: fixed || 3, sizeVal: null, product: null, sel: [], qty: 1, slots: [] };
+
+  function sizeIdx(p) {
+    for (var i = 0; i < p.options.length; i++) if (SIZE_RE.test(p.options[i].name)) return i;
+    return -1;
+  }
+  var allSizes = [];
+  products.forEach(function (p) {
+    var i = sizeIdx(p);
+    if (i < 0) return;
+    p.options[i].values.forEach(function (v) { if (allSizes.indexOf(v) < 0) allSizes.push(v); });
+  });
 
   function money(units) {
-    var cents = Math.round(units * 100);
+    var cents = Math.round(units);
     var fmt = (window.theme && window.theme.moneyFormat) || '{{amount}}';
     function group(v, dec, th, dot) {
       var parts = (v / 100).toFixed(dec).split('.');
@@ -40,24 +48,27 @@
       return group(cents, 2, ',', '.');
     });
   }
-
   function esc(t) { var d = document.createElement('div'); d.textContent = t == null ? '' : t; return d.innerHTML; }
+  function packCents() { return fixed ? fixedCents : prices[state.size] * 100; }
+
+  function variantFor(p, sel) {
+    return p.variants.filter(function (v) { return v.options.every(function (o, i) { return o === sel[i]; }); })[0] || null;
+  }
+  function inPack(id) { return state.slots.filter(function (s) { return s.variant.id === id; }).length; }
+  function availInSize(p) {
+    var i = sizeIdx(p);
+    return p.variants.some(function (v) { return v.available && (i < 0 || !state.sizeVal || v.options[i] === state.sizeVal); });
+  }
+  function anyAvailable(p) { return p.variants.some(function (v) { return v.available; }); }
 
   function selectProduct(p) {
     state.product = p;
-    var av = p.variants.filter(function (v) { return v.available; })[0] || p.variants[0];
-    state.sel = av ? av.options.slice() : p.options.map(function (o) { return o.values[0]; });
+    var i = sizeIdx(p);
+    var pool = p.variants.filter(function (v) { return v.available && (i < 0 || !state.sizeVal || v.options[i] === state.sizeVal); });
+    var v = pool[0] || p.variants.filter(function (x) { return x.available; })[0] || p.variants[0];
+    state.sel = v ? v.options.slice() : p.options.map(function (o) { return o.values[0]; });
+    if (i >= 0 && state.sizeVal) state.sel[i] = state.sizeVal;
     state.qty = 1;
-  }
-
-  function variantFor(p, sel) {
-    return p.variants.filter(function (v) {
-      return v.options.every(function (o, i) { return o === sel[i]; });
-    })[0] || null;
-  }
-
-  function inPack(variantId) {
-    return state.slots.filter(function (s) { return s.variant.id === variantId; }).length;
   }
 
   function valueAvailable(p, optIndex, value) {
@@ -67,15 +78,24 @@
     });
   }
 
-  function anyAvailable(p) { return p.variants.some(function (v) { return v.available; }); }
-
   function setMsg(t) { els.msg.textContent = t || ''; }
+
+  function renderSizes() {
+    if (!els.sizesWrap) return;
+    if (!allSizes.length) { els.sizesWrap.hidden = true; return; }
+    els.sizesWrap.hidden = false;
+    els.sizes.innerHTML = allSizes.map(function (v) {
+      var on = state.sizeVal === v;
+      var ok = products.some(function (p) { var i = sizeIdx(p); return p.variants.some(function (x) { return x.available && x.options[i] === v; }); });
+      return '<button type="button" class="pb__size' + (on ? ' is-on' : '') + (ok ? '' : ' is-out') + '" aria-pressed="' + on + '" data-size-val="' + esc(v) + '">' + esc(v) + '</button>';
+    }).join('');
+  }
 
   function renderDesigns() {
     els.designs.innerHTML = products.map(function (p) {
       var on = state.product && state.product.id === p.id;
-      var ok = anyAvailable(p);
-      return '<button type="button" class="pb__design' + (on ? ' is-on' : '') + (ok ? '' : ' is-out') + '" role="radio" aria-checked="' + on + '" data-design="' + p.id + '" aria-label="' + esc(p.title) + (ok ? '' : ', sold out') + '">' +
+      var ok = availInSize(p);
+      return '<button type="button" class="pb__design' + (on ? ' is-on' : '') + (ok ? '' : ' is-out') + '" role="radio" aria-checked="' + on + '" data-design="' + p.id + '" aria-label="' + esc(p.title) + (ok ? '' : ', sold out in this size') + '">' +
         (p.image ? '<img src="' + esc(p.image) + '" alt="" loading="lazy" width="66" height="66">' : '') + '</button>';
     }).join('');
     var p = state.product;
@@ -85,8 +105,9 @@
   function renderOptions() {
     var p = state.product;
     if (!p) { els.options.innerHTML = ''; return; }
+    var si = sizeIdx(p);
     els.options.innerHTML = p.options.map(function (o, i) {
-      if (o.values.length < 2) return '';
+      if (i === si || o.values.length < 2) return '';
       return '<fieldset class="pb__opt"><legend>' + esc(o.name) + ' <span>' + esc(state.sel[i]) + '</span></legend><div class="pb__chips">' +
         o.values.map(function (v) {
           var on = state.sel[i] === v;
@@ -124,18 +145,16 @@
     els.qty.textContent = state.qty;
     els.minus.disabled = state.qty <= 1;
     els.plus.disabled = state.qty >= cap;
-    var can = !!(v && v.available && cap >= state.qty && cap > 0);
-    els.addPack.disabled = !can;
-    if (!v || !v.available) setMsg(p && !anyAvailable(p) ? 'Sold out' : 'This combination is sold out');
+    var needSize = allSizes.length > 0 && !state.sizeVal;
+    els.addPack.disabled = needSize || !(v && v.available && cap >= state.qty && cap > 0);
+    if (needSize) setMsg('Choose a size first');
+    else if (!v || !v.available) setMsg(p && !anyAvailable(p) ? 'Sold out' : (state.sizeVal ? 'Sold out in size ' + state.sizeVal : 'This combination is sold out'));
     else if (remaining === 0) setMsg('Your pack is full');
     else if (left === 0) setMsg('You have added all that is in stock');
-    else setMsg('');
-    var full = state.slots.length === state.size;
-    els.buy.disabled = !full;
-    els.total.textContent = '- ' + money(prices[state.size]);
-    renderSlots();
-    renderOptions();
-    renderDesigns();
+    else if (!els.msg.dataset.keep) setMsg('');
+    els.buy.disabled = state.slots.length !== state.size;
+    els.total.textContent = '- ' + money(packCents());
+    renderSizes(); renderSlots(); renderOptions(); renderDesigns();
   }
 
   root.addEventListener('click', function (e) {
@@ -143,17 +162,20 @@
     if ((t = e.target.closest('[data-pack-size]'))) {
       state.size = parseInt(t.dataset.packSize, 10);
       els.tabs.forEach(function (b) { var on = b === t; b.classList.toggle('is-active', on); b.setAttribute('aria-pressed', on ? 'true' : 'false'); });
-      if (state.slots.length > state.size) { state.slots = state.slots.slice(0, state.size); }
+      if (state.slots.length > state.size) state.slots = state.slots.slice(0, state.size);
       refresh(); return;
+    }
+    if ((t = e.target.closest('[data-size-val]'))) {
+      state.sizeVal = t.dataset.sizeVal;
+      if (state.product) { var si = sizeIdx(state.product); if (si >= 0) state.sel[si] = state.sizeVal; }
+      state.qty = 1; refresh(); return;
     }
     if ((t = e.target.closest('[data-design]'))) {
       var p = products.filter(function (x) { return String(x.id) === t.dataset.design; })[0];
       if (p) { selectProduct(p); refresh(); }
       return;
     }
-    if ((t = e.target.closest('[data-opt]'))) {
-      state.sel[parseInt(t.dataset.opt, 10)] = t.dataset.val; state.qty = 1; refresh(); return;
-    }
+    if ((t = e.target.closest('[data-opt]'))) { state.sel[parseInt(t.dataset.opt, 10)] = t.dataset.val; state.qty = 1; refresh(); return; }
     if (e.target.closest('[data-qty-minus]')) { state.qty = Math.max(1, state.qty - 1); refresh(); return; }
     if (e.target.closest('[data-qty-plus]')) { state.qty += 1; refresh(); return; }
     if (e.target.closest('[data-add-to-pack]')) {
@@ -161,13 +183,11 @@
       if (!v) return;
       for (var i = 0; i < state.qty; i++) state.slots.push({ product: state.product, variant: v });
       state.qty = 1; refresh();
-      els.msg.textContent = state.slots.length === state.size ? 'Your pack is full. Add it to your cart.' : state.slots.length + ' of ' + state.size + ' selected';
+      setMsg(state.slots.length === state.size ? 'Your pack is full. Add it to your cart.' : state.slots.length + ' of ' + state.size + ' selected');
       return;
     }
-    if ((t = e.target.closest('[data-remove]'))) {
-      state.slots.splice(parseInt(t.dataset.remove, 10), 1); refresh(); return;
-    }
-    if (e.target.closest('[data-add-to-cart]')) { addToCart(); }
+    if ((t = e.target.closest('[data-remove]'))) { state.slots.splice(parseInt(t.dataset.remove, 10), 1); refresh(); return; }
+    if (e.target.closest('[data-add-to-cart]')) addToCart();
   });
 
   function addToCart() {
@@ -180,17 +200,11 @@
     var rootPath = (window.Shopify && window.Shopify.routes && window.Shopify.routes.root) || '/';
     fetch(rootPath + 'cart/add.js', { method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json' }, body: JSON.stringify({ items: items }) })
       .then(function (r) { return r.json().then(function (j) { if (!r.ok) throw j; return j; }); })
-      .then(function () {
-        state.slots = []; refresh(); setMsg('Added to your bag');
-        document.dispatchEvent(new CustomEvent('cart:open'));
-      })
-      .catch(function (err) {
-        setMsg((err && (err.description || err.message)) || 'Could not add this pack. Please try again.');
-        els.buy.disabled = state.slots.length !== state.size;
-      })
+      .then(function () { state.slots = []; refresh(); setMsg('Added to your bag'); document.dispatchEvent(new CustomEvent('cart:open')); })
+      .catch(function (err) { setMsg((err && (err.description || err.message)) || 'Could not add this pack. Please try again.'); els.buy.disabled = state.slots.length !== state.size; })
       .then(function () { els.buy.removeAttribute('aria-busy'); });
   }
 
-  if (state.product) selectProduct(state.product);
+  if (products[0]) selectProduct(products[0]);
   refresh();
 })();

@@ -8,6 +8,12 @@
     assign on_sale = true
     assign pct = v.compare_at_price | minus: v.price | times: 100 | divided_by: v.compare_at_price
   endif
+  assign is_pack = false
+  for t in p.tags
+    if t contains 'pack-size:'
+      assign is_pack = true
+    endif
+  endfor
   assign size_idx = -1
   assign card_group = ''
   for t in p.tags
@@ -50,7 +56,11 @@
     </a>
 
     {%- if p.available -%}
-      {%- if size_idx >= 0 -%}
+      {%- if is_pack -%}
+        <a class="pcard-plus" href="{{ p.url }}" aria-label="Build your pack: {{ p.title | escape }}">
+          <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" focusable="false"><path d="M8 1v14M1 8h14" stroke="currentColor" stroke-width="1.2" fill="none"/></svg>
+        </a>
+      {%- elsif size_idx >= 0 -%}
         <button type="button" class="pcard-plus" data-quick-open aria-expanded="false" aria-label="Quick add {{ p.title | escape }}: choose a size">
           <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" focusable="false"><path d="M8 1v14M1 8h14" stroke="currentColor" stroke-width="1.2" fill="none"/></svg>
         </button>

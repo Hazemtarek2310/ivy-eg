@@ -7,7 +7,8 @@
   assign p3 = price_3 | default: 800
   assign p4 = price_4 | default: 1000
 -%}
-<div class="pb" data-pack-builder data-price-3="{{ p3 }}" data-price-4="{{ p4 }}">
+<div class="pb{% if embedded %} pb--embedded{% endif %}" data-pack-builder data-price-3="{{ p3 }}" data-price-4="{{ p4 }}"{% if embedded %} data-fixed-size="{{ pack_size | default: 3 }}" data-price-cents="{{ price_cents }}"{% endif %}>
+  {%- unless embedded -%}
   <header class="pol-head">
     <p class="shop-eyebrow">Build your pack</p>
     <h1 class="shop-title">{{ heading | default: 'Choose your pack' | escape }}</h1>
@@ -18,6 +19,12 @@
     <button type="button" class="pb__tab is-active" data-pack-size="3" aria-pressed="true">Pack of 3 <span>{{ p3 | times: 100 | money_without_trailing_zeros }}</span></button>
     <button type="button" class="pb__tab" data-pack-size="4" aria-pressed="false">Pack of 4 <span>{{ p4 | times: 100 | money_without_trailing_zeros }}</span></button>
   </div>
+  {%- endunless -%}
+
+  <section class="pb__step pb__step--sizes" aria-labelledby="pb-sizes" data-sizes-wrap hidden>
+    <h2 id="pb-sizes" class="pb__h">Sizes</h2>
+    <div class="pb__chips pb__chips--sizes" role="group" aria-label="Sizes" data-sizes></div>
+  </section>
 
   <section class="pb__step" aria-labelledby="pb-designs">
     <h2 id="pb-designs" class="pb__h">Available designs</h2>

@@ -626,3 +626,31 @@ input:focus-visible,select:focus-visible,textarea:focus-visible{outline:2px soli
 .cart-drawer__item-msg{margin:6px 0 0;font-size:12px;color:#c0392b}
 .cart-drawer .quantity__button:disabled{opacity:.35;cursor:not-allowed}
 .cart-drawer__item[aria-busy=true]{opacity:.6;pointer-events:none}
+
+/* ---------- Pack product page ---------- */
+.pdp__grid--pack{grid-template-columns:1fr}
+@media(min-width:1100px){
+  .pdp__grid--pack{grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);grid-template-areas:"media buy";gap:56px}
+  .pdp--pack .pdp__buy{position:sticky;top:calc(var(--header-height,56px) + 24px);max-height:calc(100vh - var(--header-height,56px) - 48px);overflow-y:auto;padding-right:4px}
+}
+.pdp-pack .pdp-title{font-size:clamp(22px,2.2vw,28px);font-weight:600;line-height:1.2}
+.pdp-pack__type{margin:6px 0 0;font-size:15px;color:rgba(var(--rgb-fg,10,10,10),.8)}
+.pdp-pack__price{display:flex;align-items:baseline;gap:10px;margin:10px 0 28px;font-size:18px;font-weight:600}
+.pdp-pack__price s{font-weight:400;color:rgba(var(--rgb-fg,10,10,10),.5)}
+.pdp-pack__price strong{font-size:13px;font-weight:600;color:rgba(var(--rgb-fg,10,10,10),.6)}
+.pdp-pack__how{margin:0 0 8px;font-size:20px;font-weight:600;letter-spacing:-.01em}
+.pdp-pack__howto{margin:0 0 24px;line-height:1.6;color:rgba(var(--rgb-fg,10,10,10),.8);max-width:60ch}
+.pb--embedded{max-width:none;margin:0;padding:0}
+.pb--embedded .pb__step{padding-bottom:20px;margin-bottom:20px}
+.pb__step--sizes{border-bottom:0;margin-bottom:12px;padding-bottom:0}
+.pb__chips--sizes{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:8px}
+.pb__size{min-width:48px;min-height:48px;padding:0 16px;background:transparent;border:1px solid rgba(var(--rgb-fg,10,10,10),.3);border-radius:var(--radius-md,12px);font:inherit;font-size:14px;color:#0a0a0a;cursor:pointer}
+.pb__size.is-on{background:#0a0a0a;border-color:#0a0a0a;color:#fff}
+.pb__size.is-out{color:rgba(var(--rgb-fg,10,10,10),.35);text-decoration:line-through}
+.pb__size.is-on.is-out{color:#fff;opacity:.6}
+.pb__size:focus-visible{outline:2px solid #0a0a0a;outline-offset:2px}
+.pb--embedded .pb__slots li,.pb--embedded .pb__slot{width:84px}
+.pb--embedded .pb__slot{height:84px}
+.pb--embedded .pb__slot{width:84px}
+.pdp--pack .pdp-acc:first-of-type{margin-top:8px}
+.pdp .pb.pb--embedded{max-width:none;margin:0;padding:0}
