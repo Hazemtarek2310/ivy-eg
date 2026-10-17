@@ -24,24 +24,8 @@
             </a>
           </div>
         {%- else -%}
-          {%- assign seen_groups = '' -%}
           {%- for product in collection.products -%}
-{%- liquid
-  assign group_key = ''
-  for t in product.tags
-    if t contains 'group:'
-      assign group_key = t
-      break
-    endif
-  endfor
-  assign skip = false
-  if group_key != '' and seen_groups contains group_key
-    assign skip = true
-  elsif group_key != ''
-    assign seen_groups = seen_groups | append: '|' | append: group_key
-  endif
--%}
-            {%- unless skip -%}{% render 'product-card', product: product, lazy_load: true, show_vendor: section.settings.show_vendor %}{%- endunless -%}
+            {% render 'product-card', product: product, lazy_load: true, show_vendor: section.settings.show_vendor %}
           {%- endfor -%}
         {%- endif -%}
 

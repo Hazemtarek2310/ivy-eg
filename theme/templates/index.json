@@ -12,6 +12,7 @@
     "hero": {
       "type": "hero",
       "settings": {
+        "image": "shopify://shop_images/DSC03033.jpg",
         "height": 70,
         "tagline": "NEW DROP | LIVE NOW",
         "button_1_label": "SHOP NOW",
