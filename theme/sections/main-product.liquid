@@ -4,6 +4,24 @@
   assign current_variant = product.selected_or_first_available_variant
   assign form_id = 'product-form-' | append: section.id
   assign has_group = false
+  assign has_pack = false
+  assign pack_size = 3
+  for b in section.blocks
+    if b.type == 'pack_builder'
+      assign has_pack = true
+      if b.settings.pack_size != 'auto'
+        assign pack_size = b.settings.pack_size | plus: 0
+      endif
+    endif
+  endfor
+  for t in product.tags
+    if t contains 'pack-size:' and has_pack
+      assign tag_size = t | remove: 'pack-size:' | strip | plus: 0
+      if tag_size > 0
+        assign pack_size = tag_size
+      endif
+    endif
+  endfor
   for t in product.tags
     if t contains 'group:'
       assign has_group = true
@@ -51,8 +69,8 @@
   </details>
 {%- endcapture -%}
 
-<section class="pdp" id="Product-{{ section.id }}" data-section-id="{{ section.id }}">
-  <div class="pdp__grid">
+<section class="pdp{% if has_pack %} pdp--packpage{% endif %}" id="Product-{{ section.id }}" data-section-id="{{ section.id }}">
+  <div class="pdp__grid{% if has_pack %} pdp__grid--packpage{% endif %}">
     <div class="pdp__info">
       <nav class="pdp-crumbs" aria-label="{{ 'breadcrumbs.label' | t }}">
         <a href="{{ routes.all_products_collection_url }}">Shop</a>
@@ -74,6 +92,13 @@
               <div class="pdp-variants" {{ block.shopify_attributes }}>
                 {%- if has_group -%}{% render 'product-color-links', product: product, style: 'thumbs' %}{%- endif -%}
                 {% render 'product-variant-picker', product: product, block: block, form_id: form_id, skip_color: has_group %}
+              </div>
+        {%- endif -%}{%- endfor -%}
+        {%- for block in section.blocks -%}{%- if block.type == 'pack_builder' -%}
+              <div class="pdp-pack-block" {{ block.shopify_attributes }}>
+                <h2 class="pdp-pack__how">{{ block.settings.heading | escape }}</h2>
+                {%- if block.settings.text != blank -%}<p class="pdp-pack__howto">{{ block.settings.text | escape }}</p>{%- endif -%}
+                {% render 'ivy-pack-builder', embedded: true, pack_size: pack_size, price_cents: current_variant.price, coll: block.settings.collection %}
               </div>
         {%- endif -%}{%- endfor -%}
         {%- for block in section.blocks -%}{%- if block.type == 'inventory' -%}
@@ -206,6 +231,17 @@
       ]
     },
     {
+      "type": "pack_builder",
+      "name": "Pack builder",
+      "limit": 1,
+      "settings": [
+        { "type": "text", "id": "heading", "label": "Heading", "default": "How to build your bundle." },
+        { "type": "textarea", "id": "text", "label": "Instructions", "default": "First choose your size. Then select the style you like. Adjust the number of pairs you want, then click “Add to pack” when you’re done." },
+        { "type": "collection", "id": "collection", "label": "Products to choose from", "info": "Your single products. If empty, the collection with the handle \"singles\" is used." },
+        { "type": "select", "id": "pack_size", "label": "Pack size", "default": "auto", "options": [ { "value": "auto", "label": "Automatic (from product tag)" }, { "value": "3", "label": "Pack of 3" }, { "value": "4", "label": "Pack of 4" } ] }
+      ]
+    },
+    {
       "type": "variant_picker",
       "name": "Variant picker",
       "limit": 1,
@@ -330,7 +366,7 @@
           "default": 4
         }
       ]
-    },
+    }
   ],
   "enabled_on": {
     "templates": ["product"]

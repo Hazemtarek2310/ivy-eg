@@ -654,3 +654,18 @@ input:focus-visible,select:focus-visible,textarea:focus-visible{outline:2px soli
 .pb--embedded .pb__slot{width:84px}
 .pdp--pack .pdp-acc:first-of-type{margin-top:8px}
 .pdp .pb.pb--embedded{max-width:none;margin:0;padding:0}
+
+/* ---------- Pack page = normal product page + builder block ---------- */
+@media(min-width:1100px){
+  .pdp__grid--packpage{grid-template-columns:minmax(220px,.9fr) minmax(0,1.6fr) minmax(360px,1.15fr)}
+}
+.pdp-pack-block .pdp-pack__how{font-size:18px;margin-bottom:6px}
+.pdp-pack-block .pdp-pack__howto{font-size:14px;margin-bottom:20px}
+.pdp-pack-block .pb__h{font-size:17px}
+.pdp-pack-block .pb__design{width:56px;height:56px}
+.pdp-pack-block .pb__designs{gap:10px}
+.pdp-pack-block .pb--embedded .pb__slots{gap:12px}
+.pdp-pack-block .pb--embedded .pb__slots li,.pdp-pack-block .pb--embedded .pb__slot{width:76px}
+.pdp-pack-block .pb--embedded .pb__slot{height:76px}
+.pdp-pack-block .pb__row{gap:10px}
+.pdp-pack-block .pb__qty button{width:40px}
