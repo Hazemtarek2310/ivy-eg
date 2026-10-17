@@ -1,6 +1,7 @@
 /* IVY home sections: hero, marquee, latest drop, Instagram strip */
 .ivy-hero{position:relative;height:var(--hero-height,72svh);min-height:420px;margin-top:calc(var(--header-height,56px) * -1);overflow:hidden;background:#111;color:#fff}
-.ivy-hero__img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.ivy-hero picture{position:absolute;inset:0;display:block}
+.ivy-hero__img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:var(--focus-x,50%) 50%}
 .ivy-hero__shade{position:absolute;inset:0;background:linear-gradient(to bottom,rgba(0,0,0,.35),rgba(0,0,0,0) 30%,rgba(0,0,0,.35))}
 .ivy-hero__bar{position:absolute;left:0;right:0;bottom:0;display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;padding:20px max(var(--header-pad,24px),calc((100% - var(--page-width,1240px))/2))}
 .ivy-hero__tag{margin:0;font-size:13px;font-weight:500;letter-spacing:.08em}
@@ -764,3 +765,31 @@ input:focus-visible,select:focus-visible,textarea:focus-visible{outline:2px soli
   .ivy-latest__tile--hide-mobile{display:none}
   .ivy-latest__tile-body{padding:16px}
 }
+
+/* ---------- Phones: hero, cards, pack builder, Instagram ---------- */
+@media(max-width:767px){
+  .ivy-hero{height:var(--hero-height-m,78svh);min-height:520px}
+  .ivy-hero__img{object-position:var(--focus-x-m,75%) var(--focus-y-m,50%)}
+  .ivy-hero__shade{background:linear-gradient(to bottom,rgba(0,0,0,.4),rgba(0,0,0,0) 28%,rgba(0,0,0,0) 45%,rgba(0,0,0,.55))}
+  .ivy-hero__tag{font-size:12px}
+  .ivy-hero__btn{min-height:48px}
+  .ivy-marquee__item{padding-block:12px;font-size:12px}
+  .ivy-latest__head{margin-bottom:16px}
+  .ivy-latest__title{font-size:20px}
+  .pcard-title{font-size:13px}
+  .pcard-price{font-size:13px}
+  .pcard-body{gap:2px}
+  .pcard-swatches{margin-top:4px}
+  .pdp{padding-top:calc(var(--page-top,96px) - 40px)}
+  .pb__designs{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch;padding-bottom:4px;margin-right:calc(var(--header-pad,16px) * -1);padding-right:var(--header-pad,16px)}
+  .pb__designs::-webkit-scrollbar{display:none}
+  .pb__design{flex:none}
+  .pdp .pb--embedded .pb__design{flex:none}
+  .ivy-insta{padding-inline:0;padding-bottom:32px}
+  .ivy-insta__grid{max-width:none}
+  .ivy-insta__app{grid-column:1 / -1;min-width:0;overflow:hidden}
+  .ivy-insta__app > *{max-width:100%}
+  .ivy-footer{padding-top:40px}
+  .ivy-footer__news-title,.ivy-footer__col-title{font-size:18px}
+}
+.pdp-pack-block{min-width:0}
