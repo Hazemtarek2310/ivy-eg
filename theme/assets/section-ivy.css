@@ -768,7 +768,7 @@ input:focus-visible,select:focus-visible,textarea:focus-visible{outline:2px soli
 
 /* ---------- Phones: hero, cards, pack builder, Instagram ---------- */
 @media(max-width:767px){
-  .ivy-hero{height:var(--hero-height-m,78svh);min-height:520px}
+  .ivy-hero{height:var(--hero-height-m,60svh);min-height:400px}
   .ivy-hero__img{object-position:var(--focus-x-m,75%) var(--focus-y-m,50%)}
   .ivy-hero__shade{background:linear-gradient(to bottom,rgba(0,0,0,.4),rgba(0,0,0,0) 28%,rgba(0,0,0,0) 45%,rgba(0,0,0,.55))}
   .ivy-hero__tag{font-size:12px}
@@ -793,3 +793,13 @@ input:focus-visible,select:focus-visible,textarea:focus-visible{outline:2px soli
   .ivy-footer__news-title,.ivy-footer__col-title{font-size:18px}
 }
 .pdp-pack-block{min-width:0}
+
+/* ---------- Mobile menu drawer: breathing room ---------- */
+.menu-drawer{inline-size:min(84vw,22rem);max-inline-size:none}
+.menu-drawer__header{padding:16px 24px;min-height:64px}
+.menu-drawer__header .menu-drawer__title,.menu-drawer__header h2{font-size:15px;font-weight:400}
+.menu-drawer .menu-drawer__list{padding:8px 24px;margin:0;list-style:none;gap:0}
+.menu-drawer__link{gap:20px;padding:20px 0;min-height:56px;font-size:16px}
+.menu-drawer__index{min-inline-size:28px;font-size:12px;padding-inline-start:0}
+.menu-drawer__localization,.menu-drawer__footer{padding:16px 24px 24px}
+.menu-drawer__account{border-radius:var(--radius-md,12px)}
