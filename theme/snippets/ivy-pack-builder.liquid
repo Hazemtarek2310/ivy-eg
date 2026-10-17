@@ -7,7 +7,7 @@
   assign p3 = price_3 | default: 800
   assign p4 = price_4 | default: 1000
 -%}
-<div class="pb{% if embedded %} pb--embedded{% endif %}" data-pack-builder data-price-3="{{ p3 }}" data-price-4="{{ p4 }}"{% if embedded %} data-fixed-size="{{ pack_size | default: 3 }}" data-price-cents="{{ price_cents }}" data-pack-variant="{{ pack_variant_id }}" data-pack-available="{{ pack_available | default: true }}"{% endif %}>
+<div class="pb{% if embedded %} pb--embedded{% endif %}" data-pack-builder data-price-3="{{ p3 }}" data-price-4="{{ p4 }}"{% if embedded %} data-fixed-size="{{ pack_size | default: 3 }}" data-price-cents="{{ price_cents }}" data-pack-variant="{{ pack_variant_id }}" data-pack-available="{{ pack_available | default: true, allow_false: true }}"{% endif %}>
   {%- unless embedded -%}
   <header class="pol-head">
     <p class="shop-eyebrow">Build your pack</p>
