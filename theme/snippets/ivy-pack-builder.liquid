@@ -1,0 +1,76 @@
+{%- comment -%}
+  Build-your-pack. Accepts: coll (collection), price_3, price_4 (EGP, numbers), heading
+{%- endcomment -%}
+{{ 'section-pack.css' | asset_url | stylesheet_tag }}
+{%- liquid
+  assign src = coll | default: collections['singles'] | default: collections.all
+  assign p3 = price_3 | default: 800
+  assign p4 = price_4 | default: 1000
+-%}
+<div class="pb" data-pack-builder data-price-3="{{ p3 }}" data-price-4="{{ p4 }}">
+  <header class="pol-head">
+    <p class="shop-eyebrow">Build your pack</p>
+    <h1 class="shop-title">{{ heading | default: 'Choose your pack' | escape }}</h1>
+    <p class="pol-lead">Pick your favourite designs. Any 3 for {{ p3 | times: 100 | money_without_trailing_zeros }}, any 4 for {{ p4 | times: 100 | money_without_trailing_zeros }}.</p>
+  </header>
+
+  <div class="pb__tabs" role="group" aria-label="Pack size">
+    <button type="button" class="pb__tab is-active" data-pack-size="3" aria-pressed="true">Pack of 3 <span>{{ p3 | times: 100 | money_without_trailing_zeros }}</span></button>
+    <button type="button" class="pb__tab" data-pack-size="4" aria-pressed="false">Pack of 4 <span>{{ p4 | times: 100 | money_without_trailing_zeros }}</span></button>
+  </div>
+
+  <section class="pb__step" aria-labelledby="pb-designs">
+    <h2 id="pb-designs" class="pb__h">Available designs</h2>
+    <div class="pb__picked" data-picked></div>
+    <div class="pb__designs" role="radiogroup" aria-label="Designs" data-designs></div>
+    <div class="pb__opts" data-options></div>
+    <div class="pb__row">
+      <div class="pb__qty" role="group" aria-label="Quantity">
+        <button type="button" data-qty-minus aria-label="Decrease quantity">&minus;</button>
+        <span data-qty aria-live="polite">1</span>
+        <button type="button" data-qty-plus aria-label="Increase quantity">+</button>
+      </div>
+      <button type="button" class="pb__add" data-add-to-pack disabled>Add to pack</button>
+    </div>
+    <p class="pb__msg" role="status" aria-live="polite" data-msg></p>
+  </section>
+
+  <section class="pb__step pb__step--slots" aria-labelledby="pb-selected">
+    <h2 id="pb-selected" class="pb__h">Selected products <span data-count>0 / 3</span></h2>
+    <ul class="pb__slots" data-slots role="list"></ul>
+  </section>
+
+  <div class="pb__cart">
+    <button type="button" class="pb__buy" data-add-to-cart disabled>Add to cart <span data-total></span></button>
+    <p class="pb__note">The pack price is applied automatically in your bag.</p>
+  </div>
+
+  <script type="application/json" data-pack-data>
+    {
+      "products": [
+        {%- assign first = true -%}
+        {%- for p in src.products limit: 50 -%}
+          {%- unless first -%},{%- endunless -%}{%- assign first = false -%}
+          {
+            "id": {{ p.id }},
+            "title": {{ p.title | json }},
+            "type": {{ p.type | json }},
+            "image": {{ p.featured_image | image_url: width: 400 | json }},
+            "options": [
+              {%- for o in p.options_with_values -%}
+                {"name": {{ o.name | json }}, "values": {{ o.values | json }}}{% unless forloop.last %},{% endunless %}
+              {%- endfor -%}
+            ],
+            "variants": [
+              {%- for v in p.variants -%}
+                {"id": {{ v.id }}, "options": {{ v.options | json }}, "available": {{ v.available | json }}, "price": {{ v.price }},
+                 "max": {% if v.inventory_management == 'shopify' and v.inventory_policy == 'deny' %}{{ v.inventory_quantity | at_least: 0 }}{% else %}99{% endif %}}{% unless forloop.last %},{% endunless %}
+              {%- endfor -%}
+            ]
+          }
+        {%- endfor -%}
+      ]
+    }
+  </script>
+  <script src="{{ 'pack-builder.js' | asset_url }}" defer></script>
+</div>
