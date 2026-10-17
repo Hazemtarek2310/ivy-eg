@@ -1,22 +1,60 @@
-/*
- * ------------------------------------------------------------
- * IMPORTANT: The contents of this file are auto-generated.
- *
- * This file may be updated by the Shopify admin theme editor
- * or related systems. Please exercise caution as any changes
- * made to this file may be overwritten.
- * ------------------------------------------------------------
- */
 {
   "sections": {
     "main": {
-      "type": "main-product-pack",
+      "type": "main-product",
+      "blocks": {
+        "title": {
+          "type": "title",
+          "settings": {
+            "show_vendor": false
+          }
+        },
+        "price": {
+          "type": "price",
+          "settings": {
+            "show_badges": true
+          }
+        },
+        "description": {
+          "type": "description",
+          "settings": {}
+        },
+        "shipping": {
+          "type": "shipping_info",
+          "settings": {}
+        },
+        "pack_builder": {
+          "type": "pack_builder",
+          "settings": {
+            "heading": "How to build your bundle.",
+            "text": "First choose your size. Then select the style you like. Adjust the number of pairs you want, then click “Add to pack” when you’re done.",
+            "pack_size": "auto"
+          }
+        }
+      },
+      "block_order": [
+        "title",
+        "price",
+        "pack_builder",
+        "description",
+        "shipping"
+      ],
       "settings": {
-        "enable_zoom": true
+        "enable_zoom": true,
+        "enable_sticky_atc": false
+      }
+    },
+    "related": {
+      "type": "related-products",
+      "settings": {
+        "heading": "You may also like",
+        "products_to_show": 4,
+        "show_placeholder": false
       }
     }
   },
   "order": [
-    "main"
+    "main",
+    "related"
   ]
 }
