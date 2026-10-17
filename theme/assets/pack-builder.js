@@ -192,13 +192,17 @@
 
   function addToCart() {
     if (state.slots.length !== state.size) return;
-    var grouped = {};
-    state.slots.forEach(function (s) { grouped[s.variant.id] = (grouped[s.variant.id] || 0) + 1; });
+    var variantId = parseInt(root.dataset.packVariant, 10);
+    if (!variantId) { setMsg('This pack is not set up yet.'); return; }
     var label = 'Pack of ' + state.size;
-    var items = Object.keys(grouped).map(function (id) { return { id: parseInt(id, 10), quantity: grouped[id], properties: { _pack: label } }; });
+    var props = { _pack: label };
+    state.slots.forEach(function (s, i) {
+      var opts = s.variant.options.filter(function (o) { return o !== 'Default Title'; }).join(' / ');
+      props['Item ' + (i + 1)] = s.product.title + (opts ? ' (' + opts + ')' : '');
+    });
     els.buy.disabled = true; els.buy.setAttribute('aria-busy', 'true');
     var rootPath = (window.Shopify && window.Shopify.routes && window.Shopify.routes.root) || '/';
-    fetch(rootPath + 'cart/add.js', { method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json' }, body: JSON.stringify({ items: items }) })
+    fetch(rootPath + 'cart/add.js', { method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json' }, body: JSON.stringify({ items: [{ id: variantId, quantity: 1, properties: props }] }) })
       .then(function (r) { return r.json().then(function (j) { if (!r.ok) throw j; return j; }); })
       .then(function () { state.slots = []; refresh(); setMsg('Added to your bag'); document.dispatchEvent(new CustomEvent('cart:open')); })
       .catch(function (err) { setMsg((err && (err.description || err.message)) || 'Could not add this pack. Please try again.'); els.buy.disabled = state.slots.length !== state.size; })

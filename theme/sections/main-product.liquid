@@ -98,7 +98,7 @@
               <div class="pdp-pack-block" {{ block.shopify_attributes }}>
                 <h2 class="pdp-pack__how">{{ block.settings.heading | escape }}</h2>
                 {%- if block.settings.text != blank -%}<p class="pdp-pack__howto">{{ block.settings.text | escape }}</p>{%- endif -%}
-                {% render 'ivy-pack-builder', embedded: true, pack_size: pack_size, price_cents: current_variant.price, coll: block.settings.collection %}
+                {% render 'ivy-pack-builder', embedded: true, pack_size: pack_size, price_cents: current_variant.price, pack_variant_id: current_variant.id, coll: block.settings.collection %}
               </div>
         {%- endif -%}{%- endfor -%}
         {%- for block in section.blocks -%}{%- if block.type == 'inventory' -%}

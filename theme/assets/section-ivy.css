@@ -669,3 +669,7 @@ input:focus-visible,select:focus-visible,textarea:focus-visible{outline:2px soli
 .pdp-pack-block .pb--embedded .pb__slot{height:76px}
 .pdp-pack-block .pb__row{gap:10px}
 .pdp-pack-block .pb__qty button{width:40px}
+
+.cart-drawer__item-props{list-style:none;margin:2px 0 4px;padding:0;font-size:12px;line-height:1.5;color:rgba(var(--rgb-fg,10,10,10),.7)}
+.cart-drawer__item-props:empty{display:none}
+.cart-drawer__item-props li{margin:0 0 2px}

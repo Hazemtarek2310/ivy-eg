@@ -63,6 +63,18 @@ function updateCartCount(count) {
   });
 }
 
+function esc(t) {
+  const d = document.createElement('div');
+  d.textContent = t == null ? '' : String(t);
+  return d.innerHTML;
+}
+
+function propsHtml(item) {
+  const entries = Object.entries(item.properties || {}).filter(([k, v]) => k && !k.startsWith('_') && v !== '' && v != null);
+  if (!entries.length) return '';
+  return `<ul class="cart-drawer__item-props">${entries.map(([k, v]) => `<li>${esc(k)}: ${esc(v)}</li>`).join('')}</ul>`;
+}
+
 function renderCartDrawer(cart) {
   const container = document.querySelector('[data-cart-drawer-items]');
   const empty = document.querySelector('[data-cart-drawer-empty]');
@@ -102,6 +114,7 @@ function renderCartDrawer(cart) {
       <div class="cart-drawer__item-details">
         <a href="${item.url}" class="cart-drawer__item-title">${item.product_title}</a>
         ${item.variant_title && item.variant_title !== 'Default Title' ? `<p class="cart-drawer__item-variant">${item.variant_title}</p>` : ''}
+        ${propsHtml(item)}
         <p class="cart-drawer__item-price">${formatMoney(item.final_line_price)}</p>
         <div class="cart-drawer__item-actions">
           <div class="quantity" data-quantity>

@@ -24,6 +24,14 @@
       {%- unless item.variant.title == 'Default Title' -%}
         <p class="cart-drawer__item-variant">{{ item.variant.title | escape }}</p>
       {%- endunless -%}
+      <ul class="cart-drawer__item-props">
+        {%- for property in item.properties -%}
+          {%- assign first_char = property.first | slice: 0 -%}
+          {%- unless first_char == '_' or property.last == blank -%}
+            <li>{{ property.first | escape }}: {{ property.last | escape }}</li>
+          {%- endunless -%}
+        {%- endfor -%}
+      </ul>
       <p class="cart-drawer__item-price">{{ item.final_line_price | money }}</p>
       <div class="cart-drawer__item-actions">
         <div class="quantity" data-quantity>

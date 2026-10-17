@@ -7,7 +7,7 @@
   assign p3 = price_3 | default: 800
   assign p4 = price_4 | default: 1000
 -%}
-<div class="pb{% if embedded %} pb--embedded{% endif %}" data-pack-builder data-price-3="{{ p3 }}" data-price-4="{{ p4 }}"{% if embedded %} data-fixed-size="{{ pack_size | default: 3 }}" data-price-cents="{{ price_cents }}"{% endif %}>
+<div class="pb{% if embedded %} pb--embedded{% endif %}" data-pack-builder data-price-3="{{ p3 }}" data-price-4="{{ p4 }}"{% if embedded %} data-fixed-size="{{ pack_size | default: 3 }}" data-price-cents="{{ price_cents }}" data-pack-variant="{{ pack_variant_id }}"{% endif %}>
   {%- unless embedded -%}
   <header class="pol-head">
     <p class="shop-eyebrow">Build your pack</p>
@@ -49,7 +49,7 @@
 
   <div class="pb__cart">
     <button type="button" class="pb__buy" data-add-to-cart disabled>Add to cart <span data-total></span></button>
-    <p class="pb__note">The pack price is applied automatically in your bag.</p>
+    <p class="pb__note">Your pack is added to your bag as one item, with your chosen designs listed under it.</p>
   </div>
 
   <script type="application/json" data-pack-data>
