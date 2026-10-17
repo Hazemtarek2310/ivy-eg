@@ -1,0 +1,21 @@
+{%- liquid
+  assign size = block.settings.size | default: 'small'
+  assign span = 1
+  assign rows = 1
+  if size == 'wide' or size == 'large'
+    assign span = 2
+  endif
+  if size == 'tall' or size == 'large'
+    assign rows = 2
+  endif
+-%}
+<li class="ivy-latest__tile ivy-latest__tile--{{ block.settings.align | default: 'auto' }}" style="--span: {{ span }}; --rows: {{ rows }};" {{ block.shopify_attributes }}>
+  {%- if block.settings.link != blank -%}<a class="ivy-latest__tile-link" href="{{ block.settings.link }}"{% if block.settings.text != blank %} aria-label="{{ block.settings.text | escape }}"{% endif %}>{%- endif -%}
+    {%- if block.settings.image != blank -%}
+      {{ block.settings.image | image_url: width: 1400 | image_tag: class: 'ivy-latest__tile-img', loading: 'lazy', widths: '400, 700, 1000, 1400', sizes: '(min-width: 900px) 50vw, 100vw', alt: block.settings.text | default: '' }}
+    {%- else -%}
+      {{ 'image' | placeholder_svg_tag: 'ivy-latest__tile-img' }}
+    {%- endif -%}
+    {%- if block.settings.text != blank -%}<span class="ivy-latest__tile-text">{{ block.settings.text | escape }}</span>{%- endif -%}
+  {%- if block.settings.link != blank -%}</a>{%- endif -%}
+</li>

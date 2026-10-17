@@ -18,9 +18,17 @@
     </header>
 
     {%- if collection != blank and collection.products_count > 0 -%}
+      {%- assign shown = collection.products.size | at_most: products_to_show -%}
       <ul class="ivy-latest__grid ivy-latest__grid--{{ columns }} list-unstyled" role="list">
         {%- for product in collection.products limit: products_to_show -%}
+          {%- assign idx = forloop.index0 -%}
+          {%- for block in section.blocks -%}
+            {%- if block.type == 'image' and block.settings.position == idx -%}{% render 'latest-tile', block: block %}{%- endif -%}
+          {%- endfor -%}
           <li>{% render 'product-card', product: product, lazy_load: true %}</li>
+        {%- endfor -%}
+        {%- for block in section.blocks -%}
+          {%- if block.type == 'image' and block.settings.position >= shown -%}{% render 'latest-tile', block: block %}{%- endif -%}
         {%- endfor -%}
       </ul>
     {%- else -%}
@@ -77,6 +85,30 @@
       "default": true
     }
   ],
+  "blocks": [
+    {
+      "type": "image",
+      "name": "Image",
+      "settings": [
+        { "type": "image_picker", "id": "image", "label": "Image" },
+        { "type": "range", "id": "position", "label": "Show before product number", "min": 0, "max": 12, "step": 1, "default": 2, "info": "0 puts it first. A big number puts it last." },
+        { "type": "select", "id": "size", "label": "Size", "default": "small", "options": [
+          { "value": "small", "label": "Small (1 column)" },
+          { "value": "wide", "label": "Wide (2 columns)" },
+          { "value": "tall", "label": "Tall (1 column, 2 rows)" },
+          { "value": "large", "label": "Large (2 columns, 2 rows)" }
+        ] },
+        { "type": "select", "id": "align", "label": "Side", "default": "auto", "options": [
+          { "value": "auto", "label": "Automatic" },
+          { "value": "left", "label": "Left" },
+          { "value": "right", "label": "Right" }
+        ] },
+        { "type": "text", "id": "text", "label": "Text on the image" },
+        { "type": "url", "id": "link", "label": "Link" }
+      ]
+    }
+  ],
+  "max_blocks": 8,
   "presets": [
     {
       "name": "t:sections.featured_collection.presets.name",
