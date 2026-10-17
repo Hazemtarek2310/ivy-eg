@@ -127,7 +127,7 @@
           (s.product.image ? '<img src="' + esc(s.product.image) + '" alt="" width="100" height="100">' : '') +
           '<span class="pb__slot-x" aria-hidden="true">&times;</span></button><p class="pb__slot-cap">' + esc(s.variant.options.filter(function (o) { return o !== 'Default Title'; }).join(' / ')) + '</p></li>';
       } else {
-        html += '<li><span class="pb__slot" aria-hidden="true"></span></li>';
+        html += '<li><span class="pb__slot" aria-hidden="true"></span><p class="pb__slot-cap">&nbsp;</p></li>';
       }
     }
     els.slots.innerHTML = html;
@@ -155,7 +155,7 @@
     var packOut = root.dataset.packAvailable === 'false';
     els.buy.disabled = packOut || state.slots.length !== state.size;
     var outEl = root.querySelector('[data-pack-out]'); if (outEl) outEl.hidden = !packOut;
-    els.total.textContent = '- ' + money(packCents());
+    els.total.textContent = money(packCents());
     renderSizes(); renderSlots(); renderOptions(); renderDesigns();
   }
 
