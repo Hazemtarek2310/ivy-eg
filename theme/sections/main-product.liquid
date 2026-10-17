@@ -22,6 +22,17 @@
       endif
     endif
   endfor
+  if has_pack
+    assign title_low = product.title | downcase
+    for n in (2..8)
+      assign pat_a = n | append: ' pack'
+      assign pat_b = n | append: '-pack'
+      assign pat_c = 'pack of ' | append: n
+      if title_low contains pat_a or title_low contains pat_b or title_low contains pat_c
+        assign pack_size = n
+      endif
+    endfor
+  endif
   for t in product.tags
     if t contains 'group:'
       assign has_group = true
