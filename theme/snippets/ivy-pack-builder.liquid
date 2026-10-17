@@ -50,6 +50,8 @@
       "products": [
         {%- assign first = true -%}
         {%- for p in src.products limit: 50 -%}
+          {%- assign t_low = p.title | downcase -%}
+          {%- if t_low contains 'pack' or p.tags contains 'pack' -%}{%- continue -%}{%- endif -%}
           {%- unless first -%},{%- endunless -%}{%- assign first = false -%}
           {
             "id": {{ p.id }},
