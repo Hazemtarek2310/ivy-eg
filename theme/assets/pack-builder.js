@@ -154,7 +154,7 @@
     else if (!els.msg.dataset.keep) setMsg('');
     var packOut = root.dataset.packAvailable === 'false';
     els.buy.disabled = packOut || state.slots.length !== state.size;
-    if (packOut) setMsg('This pack is currently sold out');
+    var outEl = root.querySelector('[data-pack-out]'); if (outEl) outEl.hidden = !packOut;
     els.total.textContent = '- ' + money(packCents());
     renderSizes(); renderSlots(); renderOptions(); renderDesigns();
   }
