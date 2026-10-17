@@ -66,6 +66,8 @@
             "title": {{ p.title | json }},
             "type": {{ p.type | json }},
             "image": {{ p.featured_image | image_url: width: 400 | json }},
+            "imageLarge": {{ p.featured_image | image_url: width: 1200 | json }},
+            "ratio": {{ p.featured_image.aspect_ratio | default: 0.8 | json }},
             "options": [
               {%- for o in p.options_with_values -%}
                 {"name": {{ o.name | json }}, "values": {{ o.values | json }}}{% unless forloop.last %},{% endunless %}

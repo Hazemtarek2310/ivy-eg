@@ -61,6 +61,29 @@
   }
   function anyAvailable(p) { return p.variants.some(function (v) { return v.available; }); }
 
+  // Show the chosen design in the product gallery (first photo of the page)
+  function showPreview(p) {
+    var viewer = document.querySelector('[data-media-gallery] .product-media-gallery__viewer');
+    if (!viewer || !p || !p.imageLarge) return;
+    var slide = viewer.querySelector('[data-pack-preview]');
+    if (!slide) {
+      slide = document.createElement('div');
+      slide.className = 'product-media-gallery__slide';
+      slide.setAttribute('data-media-slide', '');
+      slide.setAttribute('data-pack-preview', '');
+      viewer.insertBefore(slide, viewer.firstChild);
+    }
+    slide.style.setProperty('--slide-ratio', p.ratio || 0.8);
+    slide.innerHTML = '<img class="product-media-gallery__image" src="' + esc(p.imageLarge) + '" alt="' + esc(p.title) + '" width="1200">';
+    if (window.matchMedia('(max-width: 1099px)').matches) {
+      viewer.scrollTo({ left: 0, behavior: 'smooth' });
+      slide.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'start' });
+    } else {
+      var reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      slide.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'start' });
+    }
+  }
+
   function selectProduct(p) {
     state.product = p;
     var i = sizeIdx(p);
@@ -174,7 +197,7 @@
     }
     if ((t = e.target.closest('[data-design]'))) {
       var p = products.filter(function (x) { return String(x.id) === t.dataset.design; })[0];
-      if (p) { selectProduct(p); refresh(); }
+      if (p) { selectProduct(p); refresh(); showPreview(p); }
       return;
     }
     if ((t = e.target.closest('[data-opt]'))) { state.sel[parseInt(t.dataset.opt, 10)] = t.dataset.val; state.qty = 1; refresh(); return; }
