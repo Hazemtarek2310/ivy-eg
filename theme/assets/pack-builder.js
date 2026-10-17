@@ -201,6 +201,7 @@
     state.slots.forEach(function (s, i) {
       var opts = s.variant.options.filter(function (o) { return o !== 'Default Title'; }).join(' / ');
       props['Item ' + (i + 1)] = s.product.title + (opts ? ' (' + opts + ')' : '');
+      if (s.product.image) props['_Img ' + (i + 1)] = s.product.image;
     });
     els.buy.disabled = true; els.buy.setAttribute('aria-busy', 'true');
     var rootPath = (window.Shopify && window.Shopify.routes && window.Shopify.routes.root) || '/';

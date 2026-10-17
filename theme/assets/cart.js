@@ -75,6 +75,69 @@ function propsHtml(item) {
   return `<ul class="cart-drawer__item-props">${entries.map(([k, v]) => `<li>${esc(k)}: ${esc(v)}</li>`).join('')}</ul>`;
 }
 
+function packItems(item) {
+  const props = item.properties || {};
+  const rows = Object.keys(props)
+    .map((k) => ({ k, m: /^Item (\d+)$/.exec(k) }))
+    .filter((r) => r.m)
+    .sort((a, b) => parseInt(a.m[1], 10) - parseInt(b.m[1], 10))
+    .map((r) => {
+      const raw = String(props[r.k] || '');
+      const mm = /^(.*) \((.*)\)$/.exec(raw);
+      return { title: mm ? mm[1] : raw, variant: mm ? mm[2] : '', image: props[`_Img ${r.m[1]}`] || '' };
+    });
+  // merge identical entries: "2 × Black Essential Basics"
+  const merged = [];
+  rows.forEach((r) => {
+    const found = merged.find((x) => x.title === r.title && x.variant === r.variant);
+    if (found) found.qty += 1;
+    else merged.push({ ...r, qty: 1 });
+  });
+  return { count: rows.length, merged };
+}
+
+function packLineHtml(item) {
+  const { count, merged } = packItems(item);
+  const qtyLabel = document.querySelector('[data-cart-quantity-label]')?.textContent || '';
+  const removeLabel = document.querySelector('[data-cart-remove-label]')?.textContent || '';
+  const compare = item.original_line_price > item.final_line_price ? `<s class="cart-drawer__item-was">${formatMoney(item.original_line_price)}</s>` : '';
+  return `
+    <div class="cart-drawer__item cart-drawer__item--pack" data-cart-item data-key="${item.key}">
+      <div class="cart-drawer__item-media">
+        ${item.image ? `<img src="${item.image}&width=160" alt="" class="cart-drawer__item-image" loading="lazy" width="80" height="100">` : ''}
+      </div>
+      <div class="cart-drawer__item-details">
+        <div class="cart-drawer__pack-top">
+          <a href="${item.url}" class="cart-drawer__item-title">${esc(item.product_title)}</a>
+          <p class="cart-drawer__item-price">${compare}${formatMoney(item.final_line_price)}</p>
+        </div>
+        ${item.product_type ? `<p class="cart-drawer__item-variant">${esc(item.product_type)}</p>` : ''}
+        <details class="cart-drawer__pack-items">
+          <summary><span>Show ${count} items</span><span class="cart-drawer__pack-chev" aria-hidden="true"></span></summary>
+          <ul>
+            ${merged
+              .map(
+                (m) => `<li>
+                  ${m.image ? `<img src="${esc(m.image)}" alt="" width="40" height="52" loading="lazy">` : '<span class="cart-drawer__pack-ph"></span>'}
+                  <span><span class="cart-drawer__pack-name">${m.qty} × ${esc(m.title)}</span>${m.variant ? `<span class="cart-drawer__pack-var">${esc(m.variant)}</span>` : ''}</span>
+                </li>`
+              )
+              .join('')}
+          </ul>
+        </details>
+        <div class="cart-drawer__item-actions">
+          <div class="quantity" data-quantity>
+            <button type="button" class="quantity__button" data-quantity-minus aria-label="−"><span aria-hidden="true">−</span></button>
+            <input type="number" class="quantity__input" value="${item.quantity}" min="0" data-quantity-input data-line-key="${item.key}" aria-label="${esc(qtyLabel)}">
+            <button type="button" class="quantity__button" data-quantity-plus aria-label="+"${maxByKey.has(item.key) && item.quantity >= maxByKey.get(item.key) ? ' disabled aria-disabled="true"' : ''}><span aria-hidden="true">+</span></button>
+          </div>
+          <button type="button" class="cart-drawer__remove" data-remove-line="${item.key}">${esc(removeLabel)}</button>
+        </div>
+        ${msgByKey.has(item.key) ? `<p class="cart-drawer__item-msg" role="alert">${msgByKey.get(item.key)}</p>` : ''}
+      </div>
+    </div>`;
+}
+
 function renderCartDrawer(cart) {
   const container = document.querySelector('[data-cart-drawer-items]');
   const empty = document.querySelector('[data-cart-drawer-empty]');
@@ -102,7 +165,7 @@ function renderCartDrawer(cart) {
 
   container.innerHTML = cart.items
     .map(
-      (item) => `
+      (item) => (item.properties && item.properties._pack ? packLineHtml(item) : `
     <div class="cart-drawer__item" data-cart-item data-key="${item.key}">
       <div class="cart-drawer__item-media">
         ${
@@ -126,7 +189,7 @@ function renderCartDrawer(cart) {
         </div>
         ${msgByKey.has(item.key) ? `<p class="cart-drawer__item-msg" role="alert">${msgByKey.get(item.key)}</p>` : ''}
       </div>
-    </div>`
+    </div>`)
     )
     .join('');
 }
