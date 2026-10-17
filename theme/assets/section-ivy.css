@@ -280,7 +280,7 @@ input:focus-visible,select:focus-visible,textarea:focus-visible{outline:2px soli
   .ivy-hero__bar{flex-direction:column;align-items:flex-start;gap:14px;padding-bottom:24px}
   .ivy-hero__actions{width:100%}
   .ivy-hero__btn{flex:1;justify-content:center;padding:0 12px}
-  .ivy-latest{padding-block:40px}
+  .ivy-latest{padding-top:calc(var(--latest-pt,56px) * .7);padding-bottom:calc(var(--latest-pb,56px) * .7)}
   .ivy-insta{padding-bottom:40px}
   .ivy-footer{padding-top:48px}
   .ivy-footer__legal{margin-top:48px}
@@ -734,11 +734,33 @@ input:focus-visible,select:focus-visible,textarea:focus-visible{outline:2px soli
 .cart-drawer__item--pack .cart-drawer__item-media{align-self:start;width:80px;height:100px;overflow:hidden;background:#f2f2f2}
 .cart-drawer__item--pack .cart-drawer__item-image{width:100%;height:100%;object-fit:cover}
 
-/* ---------- Latest drop: image tiles between products ---------- */
-.ivy-latest__grid{grid-auto-flow:dense;align-items:stretch}
-.ivy-latest__tile{position:relative;overflow:hidden;background:#f2f2f2;min-height:200px;grid-column:span var(--span,1);grid-row:span var(--rows,1)}
+/* ---------- Latest drop: tiles between products ---------- */
+.ivy-latest{padding:var(--latest-pt,56px) var(--header-pad,24px) var(--latest-pb,56px)}
+.ivy-latest__grid{gap:var(--latest-gap,16px);grid-auto-flow:dense;align-items:stretch}
+.ivy-latest--center .ivy-latest__head{flex-direction:column;align-items:center;gap:8px;text-align:center}
+.ivy-latest__tile{position:relative;overflow:hidden;background:var(--tile-bg,#f2f2f2);color:var(--tile-fg,#fff);min-height:max(200px,var(--min-h,0px));grid-column:span var(--span,1);grid-row:span var(--rows,1)}
 .ivy-latest__tile--left{grid-column:1 / span var(--span,1)}
 .ivy-latest__tile--right{grid-column:span var(--span,1) / -1}
-.ivy-latest__tile-link{position:absolute;inset:0;display:block;color:#fff;text-decoration:none}
-.ivy-latest__tile-img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block}
-.ivy-latest__tile-text{position:absolute;left:16px;right:16px;bottom:16px;font-size:14px;font-weight:500;color:#fff;text-shadow:0 1px 8px rgba(0,0,0,.35)}
+.ivy-latest__tile--cols-full,.ivy-latest__tile--cols-full.ivy-latest__tile--left,.ivy-latest__tile--cols-full.ivy-latest__tile--right{grid-column:1 / -1}
+.ivy-latest__tile--round{border-radius:var(--radius-lg,16px)}
+.ivy-latest__tile-link{position:absolute;inset:0;display:block;color:inherit;text-decoration:none}
+.ivy-latest__tile-img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:var(--focus,center);display:block}
+.ivy-latest__tile::after{content:"";position:absolute;inset:0;background:rgba(0,0,0,var(--overlay,0));pointer-events:none}
+.ivy-latest__tile-body{position:absolute;inset:0;z-index:1;display:flex;flex-direction:column;justify-content:var(--jv,flex-end);align-items:var(--ah,flex-start);text-align:var(--ta,left);padding:24px;gap:6px;pointer-events:none}
+.ivy-latest__tile-heading{font-size:22px;font-weight:500;line-height:1.15;letter-spacing:-.01em}
+.ivy-latest__tile-sub{font-size:14px;line-height:1.4;max-width:34ch}
+.ivy-latest__tile-body--small .ivy-latest__tile-heading{font-size:16px}
+.ivy-latest__tile-body--large .ivy-latest__tile-heading{font-size:clamp(30px,4.2vw,60px)}
+.ivy-latest__tile-body--large .ivy-latest__tile-sub{font-size:16px}
+.ivy-latest__tile-btn{margin-top:10px;padding:10px 20px;border:1px solid currentColor;border-radius:var(--radius-md,12px);font-size:13px;font-weight:500}
+.ivy-latest__tile-link:focus-visible{outline:2px solid #fff;outline-offset:-4px}
+@media(hover:hover) and (prefers-reduced-motion:no-preference){
+  .ivy-latest__tile--zoom .ivy-latest__tile-img{transition:transform .9s cubic-bezier(.22,1,.36,1)}
+  .ivy-latest__tile--zoom:hover .ivy-latest__tile-img{transform:scale(1.04)}
+}
+@media(max-width:899px){
+  .ivy-latest__tile,.ivy-latest__tile--left,.ivy-latest__tile--right{grid-column:span var(--mspan,1)}
+  .ivy-latest__tile--cols-full,.ivy-latest__tile--cols-full.ivy-latest__tile--left,.ivy-latest__tile--cols-full.ivy-latest__tile--right{grid-column:1 / -1}
+  .ivy-latest__tile--hide-mobile{display:none}
+  .ivy-latest__tile-body{padding:16px}
+}

@@ -1,21 +1,63 @@
 {%- liquid
-  assign size = block.settings.size | default: 'small'
-  assign span = 1
-  assign rows = 1
-  if size == 'wide' or size == 'large'
-    assign span = 2
+  assign cols = block.settings.columns | default: '1'
+  assign rows = block.settings.rows | default: '1'
+  assign align = block.settings.align | default: 'auto'
+  assign pos = block.settings.text_position | default: 'bottom-left'
+  assign pos_v = pos | split: '-' | first
+  assign pos_h = pos | split: '-' | last
+  assign v = 'flex-end'
+  if pos_v == 'top'
+    assign v = 'flex-start'
+  elsif pos_v == 'center'
+    assign v = 'center'
   endif
-  if size == 'tall' or size == 'large'
-    assign rows = 2
+  assign h = 'flex-start'
+  assign ta = 'left'
+  if pos_h == 'center' or pos == 'center'
+    assign h = 'center'
+    assign ta = 'center'
+  elsif pos_h == 'right'
+    assign h = 'flex-end'
+    assign ta = 'right'
+  endif
+  assign span = cols
+  if cols == 'full'
+    assign span = 1
+  endif
+  assign mspan = 2
+  if cols == '1'
+    assign mspan = 1
+  endif
+  assign overlay = block.settings.overlay | default: 0 | divided_by: 100.0
+  assign has_media = false
+  if block.settings.video != blank or block.settings.image != blank
+    assign has_media = true
+  endif
+  assign tsize = block.settings.text_size | default: 'medium'
+  assign tag = 'div'
+  if block.settings.link != blank
+    assign tag = 'a'
   endif
 -%}
-<li class="ivy-latest__tile ivy-latest__tile--{{ block.settings.align | default: 'auto' }}" style="--span: {{ span }}; --rows: {{ rows }};" {{ block.shopify_attributes }}>
-  {%- if block.settings.link != blank -%}<a class="ivy-latest__tile-link" href="{{ block.settings.link }}"{% if block.settings.text != blank %} aria-label="{{ block.settings.text | escape }}"{% endif %}>{%- endif -%}
-    {%- if block.settings.image != blank -%}
-      {{ block.settings.image | image_url: width: 1400 | image_tag: class: 'ivy-latest__tile-img', loading: 'lazy', widths: '400, 700, 1000, 1400', sizes: '(min-width: 900px) 50vw, 100vw', alt: block.settings.text | default: '' }}
-    {%- else -%}
+<li
+  class="ivy-latest__tile ivy-latest__tile--{{ align }} ivy-latest__tile--cols-{{ cols }}{% if block.settings.rounded %} ivy-latest__tile--round{% endif %}{% if block.settings.hover_zoom %} ivy-latest__tile--zoom{% endif %}{% if block.settings.hide_on_mobile %} ivy-latest__tile--hide-mobile{% endif %}{% unless has_media %} ivy-latest__tile--solid{% endunless %}"
+  style="--span: {{ span }}; --mspan: {{ mspan }}; --rows: {{ rows }}; --min-h: {{ block.settings.min_height | default: 0 }}px; --overlay: {{ overlay }}; --tile-bg: {{ block.settings.background | default: '#f2f2f2' }}; --tile-fg: {{ block.settings.text_color | default: '#ffffff' }}; --jv: {{ v }}; --ah: {{ h }}; --ta: {{ ta }}; --focus: {{ block.settings.focus | default: 'center' }};"
+  {{ block.shopify_attributes }}
+>
+  <{{ tag }} class="ivy-latest__tile-link"{% if block.settings.link != blank %} href="{{ block.settings.link }}"{% endif %}>
+    {%- if block.settings.video != blank -%}
+      {{ block.settings.video | video_tag: class: 'ivy-latest__tile-img', autoplay: true, loop: true, muted: true, controls: false, playsinline: true, image_size: '1400x', preload: 'metadata' }}
+    {%- elsif block.settings.image != blank -%}
+      {{ block.settings.image | image_url: width: 1800 | image_tag: class: 'ivy-latest__tile-img', loading: 'lazy', widths: '400, 700, 1000, 1400, 1800', sizes: '(min-width: 900px) 50vw, 100vw', alt: block.settings.heading | default: '' }}
+    {%- elsif block.settings.heading == blank and block.settings.text == blank -%}
       {{ 'image' | placeholder_svg_tag: 'ivy-latest__tile-img' }}
     {%- endif -%}
-    {%- if block.settings.text != blank -%}<span class="ivy-latest__tile-text">{{ block.settings.text | escape }}</span>{%- endif -%}
-  {%- if block.settings.link != blank -%}</a>{%- endif -%}
+    {%- if block.settings.heading != blank or block.settings.text != blank or block.settings.button_label != blank -%}
+      <span class="ivy-latest__tile-body ivy-latest__tile-body--{{ tsize }}">
+        {%- if block.settings.heading != blank -%}<span class="ivy-latest__tile-heading">{{ block.settings.heading | escape }}</span>{%- endif -%}
+        {%- if block.settings.text != blank -%}<span class="ivy-latest__tile-sub">{{ block.settings.text | escape }}</span>{%- endif -%}
+        {%- if block.settings.button_label != blank -%}<span class="ivy-latest__tile-btn">{{ block.settings.button_label | escape }}</span>{%- endif -%}
+      </span>
+    {%- endif -%}
+  </{{ tag }}>
 </li>

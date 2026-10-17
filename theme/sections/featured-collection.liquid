@@ -6,7 +6,7 @@
   assign products_to_show = section.settings.products_to_show
 -%}
 
-<section id="FeaturedCollection-{{ section.id }}" class="ivy-latest">
+<section id="FeaturedCollection-{{ section.id }}" class="ivy-latest ivy-latest--{{ section.settings.heading_align | default: 'left' }}" style="--latest-gap: {{ section.settings.gap | default: 16 }}px; --latest-pt: {{ section.settings.padding_top | default: 56 }}px; --latest-pb: {{ section.settings.padding_bottom | default: 56 }}px;{% if section.settings.background != blank and section.settings.background != 'rgba(0,0,0,0)' %} background: {{ section.settings.background }};{% endif %}">
   <div class="ivy-latest__inner">
     <header class="ivy-latest__head">
       {%- if section.settings.title != blank -%}
@@ -83,32 +83,60 @@
       "id": "show_view_all",
       "label": "t:sections.featured_collection.settings.show_view_all.label",
       "default": true
-    }
+    },
+    {
+      "type": "header",
+      "content": "Layout"
+    },
+    { "type": "range", "id": "gap", "label": "Space between tiles", "min": 0, "max": 40, "step": 2, "unit": "px", "default": 16 },
+    { "type": "range", "id": "padding_top", "label": "Space above", "min": 0, "max": 160, "step": 8, "unit": "px", "default": 56 },
+    { "type": "range", "id": "padding_bottom", "label": "Space below", "min": 0, "max": 160, "step": 8, "unit": "px", "default": 56 },
+    { "type": "select", "id": "heading_align", "label": "Heading alignment", "default": "left", "options": [
+      { "value": "left", "label": "Left" }, { "value": "center", "label": "Center" } ] },
+    { "type": "color", "id": "background", "label": "Section background" }
   ],
   "blocks": [
     {
       "type": "image",
-      "name": "Image",
+      "name": "Image / video / text tile",
       "settings": [
+        { "type": "header", "content": "Media" },
         { "type": "image_picker", "id": "image", "label": "Image" },
+        { "type": "video", "id": "video", "label": "Video (replaces the image)" },
+        { "type": "select", "id": "focus", "label": "Focus of the crop", "default": "center", "options": [
+          { "value": "center", "label": "Center" }, { "value": "top", "label": "Top" }, { "value": "bottom", "label": "Bottom" },
+          { "value": "left", "label": "Left" }, { "value": "right", "label": "Right" } ] },
+        { "type": "range", "id": "overlay", "label": "Dark overlay", "min": 0, "max": 70, "step": 5, "unit": "%", "default": 0 },
+        { "type": "header", "content": "Size and place" },
         { "type": "range", "id": "position", "label": "Show before product number", "min": 0, "max": 12, "step": 1, "default": 2, "info": "0 puts it first. A big number puts it last." },
-        { "type": "select", "id": "size", "label": "Size", "default": "small", "options": [
-          { "value": "small", "label": "Small (1 column)" },
-          { "value": "wide", "label": "Wide (2 columns)" },
-          { "value": "tall", "label": "Tall (1 column, 2 rows)" },
-          { "value": "large", "label": "Large (2 columns, 2 rows)" }
-        ] },
+        { "type": "select", "id": "columns", "label": "Width", "default": "1", "options": [
+          { "value": "1", "label": "1 column" }, { "value": "2", "label": "2 columns" }, { "value": "3", "label": "3 columns" }, { "value": "full", "label": "Full width" } ] },
+        { "type": "select", "id": "rows", "label": "Height", "default": "1", "options": [
+          { "value": "1", "label": "1 row" }, { "value": "2", "label": "2 rows" }, { "value": "3", "label": "3 rows" } ] },
+        { "type": "range", "id": "min_height", "label": "Minimum height", "min": 0, "max": 900, "step": 20, "unit": "px", "default": 0, "info": "Useful for a full-width banner. 0 = automatic." },
         { "type": "select", "id": "align", "label": "Side", "default": "auto", "options": [
-          { "value": "auto", "label": "Automatic" },
-          { "value": "left", "label": "Left" },
-          { "value": "right", "label": "Right" }
-        ] },
-        { "type": "text", "id": "text", "label": "Text on the image" },
-        { "type": "url", "id": "link", "label": "Link" }
+          { "value": "auto", "label": "Automatic" }, { "value": "left", "label": "Left" }, { "value": "right", "label": "Right" } ] },
+        { "type": "header", "content": "Text" },
+        { "type": "text", "id": "heading", "label": "Heading" },
+        { "type": "text", "id": "text", "label": "Small text" },
+        { "type": "text", "id": "button_label", "label": "Button label" },
+        { "type": "url", "id": "link", "label": "Link", "info": "The whole tile becomes a link." },
+        { "type": "select", "id": "text_position", "label": "Text position", "default": "bottom-left", "options": [
+          { "value": "top-left", "label": "Top left" }, { "value": "top-center", "label": "Top center" }, { "value": "top-right", "label": "Top right" },
+          { "value": "center-left", "label": "Middle left" }, { "value": "center", "label": "Center" }, { "value": "center-right", "label": "Middle right" },
+          { "value": "bottom-left", "label": "Bottom left" }, { "value": "bottom-center", "label": "Bottom center" }, { "value": "bottom-right", "label": "Bottom right" } ] },
+        { "type": "select", "id": "text_size", "label": "Text size", "default": "medium", "options": [
+          { "value": "small", "label": "Small" }, { "value": "medium", "label": "Medium" }, { "value": "large", "label": "Large" } ] },
+        { "type": "color", "id": "text_color", "label": "Text color", "default": "#ffffff" },
+        { "type": "color", "id": "background", "label": "Background color", "default": "#f2f2f2", "info": "Shown when there is no image or video." },
+        { "type": "header", "content": "Style" },
+        { "type": "checkbox", "id": "rounded", "label": "Rounded corners", "default": false },
+        { "type": "checkbox", "id": "hover_zoom", "label": "Slow zoom on hover", "default": false },
+        { "type": "checkbox", "id": "hide_on_mobile", "label": "Hide on phones", "default": false }
       ]
     }
   ],
-  "max_blocks": 8,
+  "max_blocks": 12,
   "presets": [
     {
       "name": "t:sections.featured_collection.presets.name",
