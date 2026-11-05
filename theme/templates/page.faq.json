@@ -30,7 +30,7 @@
           "type": "question",
           "settings": {
             "question": "How much is [b]delivery[/b]?",
-            "answer": "<p>The fee depends on your governorate. Pick yours at checkout and it is added to your total before you confirm.</p>"
+            "answer": "<p>Cairo and Giza: 75 EGP, delivered in 1 to 3 days, and you can open the package. Alexandria and Damietta: 120 EGP, delivered in 5 days, and the package cannot be opened. Other governorates are not available at the moment.</p>"
           }
         },
         "q4": {

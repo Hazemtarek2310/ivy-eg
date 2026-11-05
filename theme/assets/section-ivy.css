@@ -803,3 +803,5 @@ input:focus-visible,select:focus-visible,textarea:focus-visible{outline:2px soli
 .menu-drawer__index{min-inline-size:28px;font-size:12px;padding-inline-start:0}
 .menu-drawer__localization,.menu-drawer__footer{padding:16px 24px 24px}
 .menu-drawer__account{border-radius:var(--radius-md,12px)}
+
+.pol-table--ship{max-width:760px}.pol-table--ship td,.pol-table--ship thead th:last-child{text-align:left}.pol-table--ship td:last-child{text-align:right;font-variant-numeric:tabular-nums}.pol-table--ship thead th:last-child{text-align:right}.pol-table--ship td[colspan]{text-align:left;color:rgba(var(--rgb-fg,10,10,10),.6)}@media(max-width:640px){.pol-table--ship{font-size:13px}.pol-table--ship th,.pol-table--ship td{padding:12px 4px}}

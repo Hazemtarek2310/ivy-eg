@@ -72,7 +72,7 @@
   {%- endfor -%}
   <details class="pdp-acc">
     <summary><span>Shipping</span><span class="pdp-acc__icon" aria-hidden="true"></span></summary>
-    <div class="pdp-acc__body rte"><p>Cash on delivery is available. The delivery fee depends on your governorate and is shown at checkout.{% if shop.shipping_policy != blank %} <a href="{{ shop.shipping_policy.url }}">Shipping policy</a>{% endif %}</p></div>
+    <div class="pdp-acc__body rte"><p>Cash on delivery is available. Cairo and Giza: 75 EGP, 1 to 3 days, opening the package allowed. Alexandria and Damietta: 120 EGP, 5 days, opening the package not allowed. Other governorates are not available at the moment.{% if shop.shipping_policy != blank %} <a href="{{ shop.shipping_policy.url }}">Shipping policy</a>{% endif %}</p></div>
   </details>
   <details class="pdp-acc">
     <summary><span>Size guide</span><span class="pdp-acc__icon" aria-hidden="true"></span></summary>
@@ -133,7 +133,8 @@
         {%- for block in section.blocks -%}{%- if block.type == 'shipping_info' -%}
               <ul class="pdp-perks" {{ block.shopify_attributes }}>
                 <li>Cash on delivery available</li>
-                <li>Delivery fee calculated by governorate at checkout</li>
+                <li>Cairo &amp; Giza: 75 EGP, 1 to 3 days</li>
+                <li>Alexandria &amp; Damietta: 120 EGP, 5 days</li>
                 <li>Underwear can't be returned or exchanged, except for defects or a wrong size/color sent.{% if shop.refund_policy != blank %} <a href="{{ shop.refund_policy.url }}">Policy</a>{% endif %}</li>
               </ul>
         {%- endif -%}{%- endfor -%}
