@@ -1,0 +1,19 @@
+{
+  "name": "ivy-pack-stock",
+  "private": true,
+  "type": "module",
+  "description": "Takes Build Your Own pack boxers off Shopify stock automatically (Cloudflare Worker).",
+  "scripts": {
+    "test": "node --test test/*.test.js",
+    "test:runtime": "node test/e2e/runtime.mjs",
+    "test:screen": "node test/e2e/screen.mjs",
+    "test:all": "npm test && npm run test:runtime && npm run test:screen",
+    "check": "wrangler deploy --dry-run --outdir .wrangler-check",
+    "deploy": "wrangler deploy",
+    "logs": "wrangler tail"
+  },
+  "devDependencies": {
+    "wrangler": "4.151.2",
+    "puppeteer-core": "25.16.0"
+  }
+}

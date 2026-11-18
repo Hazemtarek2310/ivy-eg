@@ -1,0 +1,26 @@
+name = "ivy-pack-stock"
+main = "src/index.js"
+compatibility_date = "2025-09-01"
+
+# Secrets are NOT written here. Set them with:
+#   npx wrangler secret put SHOPIFY_CLIENT_ID
+#   npx wrangler secret put SHOPIFY_CLIENT_SECRET
+#   npx wrangler secret put ADMIN_KEY        (any long random text, at least 16 characters)
+
+[vars]
+SHOP = "umu19j-vj.myshopify.com"              # e.g. "ivy-wear.myshopify.com" (the .myshopify.com address, not ivy-wear.com)
+LOCATION_ID = "gid://shopify/Location/117509783586"     # e.g. "gid://shopify/Location/123" (POST /setup lists them)
+START_AT = "2026-11-08T15:00:00+02:00"          # switch-on time, e.g. "2026-11-10T00:00:00+02:00". Empty = off. Older orders are never touched.
+DRY_RUN = "false"       # "true" = only show what it would do (GET /status). "false" = really change stock.
+REFUND_RESTOCK = "flag" # "flag" = refunds put boxers back only when Shopify marks them restocked. "always" = every refund does.
+
+[[durable_objects.bindings]]
+name = "PACK"
+class_name = "PackStock"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["PackStock"]
+
+[triggers]
+crons = ["17 * * * *"] # every hour, at minute 17

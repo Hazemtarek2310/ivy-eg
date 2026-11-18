@@ -1,0 +1,5 @@
+node_modules
+.wrangler
+.wrangler-check
+.dev.vars
+test/e2e/shots
