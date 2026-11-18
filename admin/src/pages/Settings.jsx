@@ -1,0 +1,1125 @@
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { api, useApi, get, post, put, patch, money, num, toEgp, fmtTime, fmtDate, PNL_TYPE_LABEL, usePref, qs, notifyChanged, navigate } from '../lib.js';
+import { Card, Btn, Badge, Banner, Loading, ErrorBox, Field, Input, Select, MoneyInput, Seg, Tabs, RangePicker, resolveRange, Modal, Table, PageActions, Icon, useToast, useConfirm, useSession } from '../ui.jsx';
+
+const TABS = [
+  ['security', 'Security', null],
+  ['general', 'General', 'settings:manage'],
+  ['categories', 'Categories', 'settings:manage'],
+  ['users', 'Users', 'users:manage'],
+  ['integrations', 'Integrations', 'integrations:manage'],
+  ['backup', 'Backup', 'backup:manage'],
+  ['activity', 'Activity', 'audit:read'],
+];
+
+const ROLE_OPTIONS = [
+  ['owner', 'Owner', 'Everything, including managing users.'],
+  ['partner', 'Partner', 'Everything except managing users.'],
+  ['staff', 'Staff', 'View orders and marketing. Manage stock and expenses, plus planning tasks. No partner money.'],
+  ['viewer', 'Viewer', 'Read only. Can view orders, products, money, reports, marketing and planning, but cannot change anything.'],
+];
+const ROLE_LABEL = Object.fromEntries(ROLE_OPTIONS.map(([v, l]) => [v, l]));
+const ROLE_HINT = Object.fromEntries(ROLE_OPTIONS.map(([v, , h]) => [v, h]));
+const PNL_HINT = {
+  opex: 'A running cost. Reduces profit in the month it is paid.',
+  inventory: 'Stock purchases. Not a cost on their own: the product cost reaches profit when the items sell.',
+  cogs: 'A direct cost of each sale, like packaging or delivery. Reduces profit when paid.',
+  excluded: 'Cash only. Never counted in profit, for example owner money.',
+};
+
+const setField = (setF) => (k) => (e) => { const v = e.target.value; setF((s) => ({ ...s, [k]: v })); };
+const statText = (s) => (s ? Object.entries(s).map(([k, v]) => `${k.replace(/_/g, ' ')}: ${typeof v === 'object' ? JSON.stringify(v) : v}`).join(' · ') : '');
+const preview = (d) => {
+  if (d == null) return '';
+  const s = typeof d === 'string' ? d : JSON.stringify(d);
+  return s.length > 120 ? `${s.slice(0, 120)}…` : s;
+};
+
+export default function Settings({ sub }) {
+  const { can } = useSession();
+  const tabs = TABS.filter(([, , perm]) => !perm || can(perm));
+  const tab = tabs.some(([k]) => k === sub) ? sub : 'security';
+  return (
+    <>
+      <Tabs value={tab} onChange={(v) => navigate('settings', v)} tabs={tabs.map(([value, label]) => ({ value, label }))} />
+      <div style={{ marginTop: 16 }}>
+        {tab === 'security' && <SecurityTab />}
+        {tab === 'general' && <GeneralTab />}
+        {tab === 'categories' && <CategoriesTab />}
+        {tab === 'users' && <UsersTab />}
+        {tab === 'integrations' && <IntegrationsTab />}
+        {tab === 'backup' && <BackupTab />}
+        {tab === 'activity' && <ActivityTab />}
+      </div>
+    </>
+  );
+}
+
+// ---------------- Security (everyone) ----------------
+function SecurityTab() {
+  const { user } = useSession();
+  return (
+    <div className="grid g2">
+      <PasswordCard />
+      <TwoFactorCard enabled={!!user.two_factor} />
+    </div>
+  );
+}
+
+function PasswordCard() {
+  const { refresh } = useSession();
+  const toast = useToast();
+  const [f, setF] = useState({ current: '', next: '', confirm: '' });
+  const [saving, setSaving] = useState(false);
+  const set = setField(setF);
+  const mismatch = f.confirm.length > 0 && f.confirm !== f.next;
+  const valid = !!f.current && f.next.length >= 10 && f.next === f.confirm;
+
+  async function submit(e) {
+    e.preventDefault();
+    if (!valid) return;
+    setSaving(true);
+    try {
+      await post('/auth/password', { current: f.current, next: f.next });
+      toast('Password changed');
+      setF({ current: '', next: '', confirm: '' });
+      refresh();
+    } catch (err) {
+      toast(err.message, 'bad');
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return (
+    <Card title="Change password">
+      <form className="form" onSubmit={submit}>
+        <Field label="Current password">
+          <Input type="password" autoComplete="current-password" required value={f.current} onChange={set('current')} />
+        </Field>
+        <Field label="New password" hint="At least 10 characters.">
+          <Input type="password" autoComplete="new-password" required minLength={10} value={f.next} onChange={set('next')} />
+        </Field>
+        <Field label="Confirm new password">
+          <Input type="password" autoComplete="new-password" required value={f.confirm} onChange={set('confirm')} />
+        </Field>
+        {mismatch && <p className="error-text" style={{ margin: 0 }}>The new passwords do not match.</p>}
+        <div className="row end">
+          <Btn kind="primary" type="submit" disabled={!valid || saving}>{saving ? 'Saving…' : 'Change password'}</Btn>
+        </div>
+      </form>
+    </Card>
+  );
+}
+
+function TwoFactorCard({ enabled }) {
+  const { refresh } = useSession();
+  const toast = useToast();
+  const [setup, setSetup] = useState(null); // { secret, otpauth }
+  const [code, setCode] = useState('');
+  const [pw, setPw] = useState('');
+  const [busy, setBusy] = useState(false);
+
+  async function start() {
+    setBusy(true);
+    try {
+      setSetup(await post('/auth/2fa/setup'));
+      setCode('');
+    } catch (e) {
+      toast(e.message, 'bad');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function enable(e) {
+    e.preventDefault();
+    setBusy(true);
+    try {
+      // Send the raw secret; the grouped display is only for typing it in.
+      await post('/auth/2fa/enable', { secret: setup.secret, code });
+      toast('Two-factor sign-in is on');
+      setSetup(null);
+      refresh();
+    } catch (err) {
+      toast(err.message, 'bad');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function disable(e) {
+    e.preventDefault();
+    setBusy(true);
+    try {
+      await post('/auth/2fa/disable', { password: pw });
+      toast('Two-factor sign-in is off');
+      setPw('');
+      refresh();
+    } catch (err) {
+      toast(err.message, 'bad');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <Card title="Two-factor sign-in">
+      {enabled ? (
+        <div className="form">
+          <p style={{ margin: 0 }}><Badge tone="good">On</Badge> You enter a code from your phone each time you sign in.</p>
+          <form className="form" onSubmit={disable}>
+            <Field label="Your password" hint="Enter your password to turn two-factor sign-in off.">
+              <Input type="password" autoComplete="current-password" required value={pw} onChange={(e) => setPw(e.target.value)} />
+            </Field>
+            <div className="row end">
+              <Btn kind="danger" type="submit" disabled={busy || !pw}>Turn off</Btn>
+            </div>
+          </form>
+        </div>
+      ) : setup ? (
+        <div className="form">
+          <p style={{ margin: 0 }}>Add it in Google Authenticator, 1Password or Authy (choose “enter a setup key”), then type the 6-digit code it shows.</p>
+          <div className="mono" style={{ fontSize: 20, letterSpacing: '.06em', padding: 14, background: 'var(--surface-2)', borderRadius: 'var(--radius-sm)', textAlign: 'center', userSelect: 'all', wordBreak: 'break-all' }}>
+            {setup.secret.match(/.{1,4}/g).join(' ')}
+          </div>
+          <p className="faint" style={{ fontSize: 12.5, margin: 0 }}>On a phone you can also <a href={setup.otpauth}>open the setup link</a>.</p>
+          <form className="form" onSubmit={enable}>
+            <Field label="6-digit code">
+              <Input inputMode="numeric" autoComplete="one-time-code" maxLength={6} pattern="[0-9]{6}" required value={code} onChange={(e) => setCode(e.target.value)} />
+            </Field>
+            <div className="row end" style={{ gap: 8 }}>
+              <Btn onClick={() => setSetup(null)}>Cancel</Btn>
+              <Btn kind="primary" type="submit" disabled={busy || code.length !== 6}>Turn on</Btn>
+            </div>
+          </form>
+        </div>
+      ) : (
+        <div className="form">
+          <p style={{ margin: 0 }}>Ask for a code from an authenticator app each time you sign in.</p>
+          <div className="row end">
+            <Btn kind="primary" onClick={start} disabled={busy}>Turn on</Btn>
+          </div>
+        </div>
+      )}
+    </Card>
+  );
+}
+
+// ---------------- General ----------------
+function GeneralTab() {
+  const { data, error, loading, reload } = useApi('/settings');
+  return (
+    <Card title="Business settings">
+      <ErrorBox error={error} onRetry={reload} />
+      {loading && !data && <Loading rows={3} />}
+      {data && <GeneralForm settings={data.settings} onSaved={reload} />}
+    </Card>
+  );
+}
+
+function GeneralForm({ settings, onSaved }) {
+  const toast = useToast();
+  const [f, setF] = useState(() => ({
+    business_name: settings.business_name ?? '',
+    approval_threshold: toEgp(settings.approval_threshold),
+    low_stock_threshold: String(settings.low_stock_threshold ?? 5),
+    restock_lead_days: String(settings.restock_lead_days ?? 21),
+    restock_cover_days: String(settings.restock_cover_days ?? 30),
+  }));
+  const [saving, setSaving] = useState(false);
+  const set = setField(setF);
+
+  async function submit(e) {
+    e.preventDefault();
+    setSaving(true);
+    try {
+      await put('/settings', f);
+      toast('Settings saved');
+      notifyChanged();
+      onSaved();
+    } catch (err) {
+      toast(err.message, 'bad');
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return (
+    <form className="form cols2" onSubmit={submit}>
+      <Field label="Business name" full><Input required maxLength={80} value={f.business_name} onChange={set('business_name')} /></Field>
+      <Field label="Approval threshold (EGP)" hint="Expenses at or above this need a second owner to approve. Staff expenses always need approval. Leave empty to turn this off.">
+        <MoneyInput value={f.approval_threshold} onChange={set('approval_threshold')} />
+      </Field>
+      <Field label="Low stock alert at (units)" hint="Products with this many units or fewer are flagged on the Overview.">
+        <Input type="number" min="0" max="1000" inputMode="numeric" value={f.low_stock_threshold} onChange={set('low_stock_threshold')} />
+      </Field>
+      <Field label="Restock lead time (days)" hint="Days from ordering a batch to having it in stock">
+        <Input type="number" min="0" max="365" inputMode="numeric" required value={f.restock_lead_days} onChange={set('restock_lead_days')} />
+      </Field>
+      <Field label="Restock cover (days)" hint="How many days of sales a new batch should cover">
+        <Input type="number" min="1" max="365" inputMode="numeric" required value={f.restock_cover_days} onChange={set('restock_cover_days')} />
+      </Field>
+      <div className="full row end">
+        <Btn kind="primary" type="submit" disabled={saving}>{saving ? 'Saving…' : 'Save'}</Btn>
+      </div>
+    </form>
+  );
+}
+
+// ---------------- Categories ----------------
+function CategoriesTab() {
+  const { data, error, loading, reload } = useApi('/categories');
+  const [editing, setEditing] = useState(null); // null | 'new' | category
+  const close = useCallback(() => setEditing(null), []);
+  const saved = useCallback(() => { setEditing(null); reload(); notifyChanged(); }, [reload]);
+  return (
+    <Card title="Expense categories" sub="How each one counts in profit" actions={<Btn kind="primary" icon="plus" onClick={() => setEditing('new')}>Add category</Btn>}>
+      <ErrorBox error={error} onRetry={reload} />
+      {loading && !data && <Loading rows={4} />}
+      {data && (
+        <Table
+          rows={data.categories}
+          empty="No categories yet"
+          onRowClick={(c) => setEditing(c)}
+          columns={[
+            { key: 'name', label: 'Category', render: (c) => (
+              <span className="row" style={{ gap: 8 }}><span className="dot" style={{ background: c.color || '#6b7280' }} />{c.name}</span>
+            ) },
+            { key: 'pnl_type', label: 'P&L treatment', render: (c) => PNL_TYPE_LABEL[c.pnl_type] || c.pnl_type },
+            { key: 'monthly_budget', label: 'Monthly budget', align: 'r', render: (c) => (c.monthly_budget == null ? '—' : money(c.monthly_budget)) },
+            { key: 'active', label: 'Status', render: (c) => <Badge tone={c.active ? 'good' : ''}>{c.active ? 'Active' : 'Off'}</Badge> },
+          ]}
+        />
+      )}
+      {editing && <CategoryModal category={editing === 'new' ? null : editing} onClose={close} onSaved={saved} />}
+    </Card>
+  );
+}
+
+function CategoryModal({ category, onClose, onSaved }) {
+  const toast = useToast();
+  const [f, setF] = useState(() => ({
+    name: category?.name || '',
+    color: category?.color || '#6b7280',
+    pnl_type: category?.pnl_type || 'opex',
+    monthly_budget: toEgp(category?.monthly_budget),
+  }));
+  const [saving, setSaving] = useState(false);
+  const set = setField(setF);
+
+  async function submit(e) {
+    e.preventDefault();
+    setSaving(true);
+    const body = { name: f.name, color: f.color, pnl_type: f.pnl_type, monthly_budget: f.monthly_budget };
+    try {
+      if (category) await patch(`/categories/${category.id}`, body);
+      else await post('/categories', body);
+      toast('Category saved');
+      onSaved();
+    } catch (err) {
+      toast(err.message, 'bad');
+      setSaving(false);
+    }
+  }
+
+  return (
+    <Modal title={category ? 'Edit category' : 'New category'} onClose={onClose} footer={<>
+      <Btn onClick={onClose}>Cancel</Btn>
+      <Btn kind="primary" type="submit" form="categoryForm" disabled={saving}>{saving ? 'Saving…' : 'Save'}</Btn>
+    </>}>
+      <form id="categoryForm" className="form cols2" onSubmit={submit}>
+        <Field label="Name" full><Input required maxLength={60} value={f.name} onChange={set('name')} /></Field>
+        <Field label="P&L treatment" full hint={PNL_HINT[f.pnl_type]}>
+          <Select value={f.pnl_type} onChange={set('pnl_type')} options={Object.entries(PNL_TYPE_LABEL).map(([value, label]) => ({ value, label }))} />
+        </Field>
+        <Field label="Monthly budget (EGP)" full hint="Optional. The Overview warns you when spending in a month goes over it.">
+          <MoneyInput value={f.monthly_budget} onChange={set('monthly_budget')} />
+        </Field>
+      </form>
+    </Modal>
+  );
+}
+
+// ---------------- Users ----------------
+function UsersTab() {
+  const toast = useToast();
+  const confirm = useConfirm();
+  const users = useApi('/users');
+  const partners = useApi('/partners');
+  const [editing, setEditing] = useState(null);
+  const [inviting, setInviting] = useState(false);
+  const [temp, setTemp] = useState(null); // { name, password }
+  const closeEdit = useCallback(() => setEditing(null), []);
+  const closeInvite = useCallback(() => setInviting(false), []);
+  const closeTemp = useCallback(() => setTemp(null), []);
+  const changed = useCallback(() => { setEditing(null); users.reload(); }, [users.reload]); // eslint-disable-line react-hooks/exhaustive-deps
+  const created = useCallback((name, password) => { setInviting(false); setTemp({ name, password }); users.reload(); }, [users.reload]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  async function resetPassword(u) {
+    if (!(await confirm(`Reset the password for ${u.name}? They will be signed out and must set a new one.`, { confirmLabel: 'Reset password' }))) return;
+    try {
+      const r = await post(`/users/${u.id}/reset-password`);
+      setTemp({ name: u.name, password: r.temporary_password });
+    } catch (e) {
+      toast(e.message, 'bad');
+    }
+  }
+
+  const partnerList = partners.data?.partners || [];
+
+  return (
+    <>
+      <PageActions>
+        <Btn kind="primary" icon="plus" onClick={() => setInviting(true)}>Invite user</Btn>
+      </PageActions>
+      <Card title="Team" sub="People who sign in to this dashboard">
+        <ErrorBox error={users.error} onRetry={users.reload} />
+        {users.loading && !users.data && <Loading rows={4} />}
+        {users.data && (
+          <Table
+            rows={users.data.users}
+            empty="No users yet"
+            onRowClick={(u) => setEditing(u)}
+            columns={[
+              { key: 'name', label: 'Name', render: (u) => (
+                <><strong>{u.name}</strong><div className="faint" style={{ fontSize: 12.5 }}>{u.email}</div></>
+              ) },
+              { key: 'role', label: 'Role', render: (u) => <Badge>{ROLE_LABEL[u.role] || u.role}</Badge> },
+              { key: 'partner_name', label: 'Partner', render: (u) => u.partner_name || '—' },
+              { key: 'active', label: 'Access', render: (u) => <Badge tone={u.active ? 'good' : 'bad'}>{u.active ? 'Active' : 'Disabled'}</Badge> },
+              { key: 'two_factor', label: '2FA', render: (u) => (u.two_factor ? 'On' : 'Off') },
+              { key: 'last_login_at', label: 'Last sign-in', render: (u) => (u.last_login_at ? fmtTime(u.last_login_at) : 'Never') },
+              { key: 'reset', label: 'Password', nosort: true, render: (u) => (
+                <Btn size="sm" onClick={(e) => { e.stopPropagation(); resetPassword(u); }}>Reset password</Btn>
+              ) },
+            ]}
+          />
+        )}
+      </Card>
+
+      {inviting && <InviteModal partners={partnerList} onClose={closeInvite} onCreated={created} />}
+      {editing && <EditUserModal user={editing} partners={partnerList} onClose={closeEdit} onSaved={changed} />}
+      {temp && <TempPasswordModal name={temp.name} password={temp.password} onClose={closeTemp} />}
+    </>
+  );
+}
+
+function InviteModal({ partners, onClose, onCreated }) {
+  const toast = useToast();
+  const [f, setF] = useState({ name: '', email: '', role: 'staff', partner_id: '' });
+  const [saving, setSaving] = useState(false);
+  const set = setField(setF);
+
+  async function submit(e) {
+    e.preventDefault();
+    setSaving(true);
+    try {
+      const r = await post('/users', f);
+      onCreated(f.name, r.temporary_password);
+    } catch (err) {
+      toast(err.message, 'bad');
+      setSaving(false);
+    }
+  }
+
+  return (
+    <Modal title="Invite user" onClose={onClose} footer={<>
+      <Btn onClick={onClose}>Cancel</Btn>
+      <Btn kind="primary" type="submit" form="inviteForm" disabled={saving}>{saving ? 'Creating…' : 'Create user'}</Btn>
+    </>}>
+      <form id="inviteForm" className="form cols2" onSubmit={submit}>
+        <Field label="Name"><Input required maxLength={100} value={f.name} onChange={set('name')} /></Field>
+        <Field label="Email"><Input type="email" required autoComplete="off" value={f.email} onChange={set('email')} /></Field>
+        <Field label="Role" full hint={ROLE_HINT[f.role]}>
+          <Select value={f.role} onChange={set('role')} options={ROLE_OPTIONS.map(([value, label]) => ({ value, label }))} />
+        </Field>
+        <Field label="Linked partner" full hint="Optional. Connects this login to a partner in the Partners list.">
+          <Select value={f.partner_id} onChange={set('partner_id')} placeholder="Not linked" options={partners.map((p) => ({ value: String(p.id), label: p.name }))} />
+        </Field>
+      </form>
+    </Modal>
+  );
+}
+
+function EditUserModal({ user, partners, onClose, onSaved }) {
+  const toast = useToast();
+  const [f, setF] = useState(() => ({
+    name: user.name,
+    role: user.role,
+    partner_id: user.partner_id ? String(user.partner_id) : '',
+    active: !!user.active,
+  }));
+  const [saving, setSaving] = useState(false);
+  const set = setField(setF);
+
+  async function submit(e) {
+    e.preventDefault();
+    setSaving(true);
+    try {
+      await patch(`/users/${user.id}`, { name: f.name, role: f.role, partner_id: f.partner_id, active: f.active });
+      toast('User saved');
+      onSaved();
+    } catch (err) {
+      toast(err.message, 'bad');
+      setSaving(false);
+    }
+  }
+
+  return (
+    <Modal title={`Edit ${user.name}`} onClose={onClose} footer={<>
+      <Btn onClick={onClose}>Cancel</Btn>
+      <Btn kind="primary" type="submit" form="editUserForm" disabled={saving}>{saving ? 'Saving…' : 'Save'}</Btn>
+    </>}>
+      <form id="editUserForm" className="form cols2" onSubmit={submit}>
+        <Field label="Name" full><Input required maxLength={100} value={f.name} onChange={set('name')} /></Field>
+        <Field label="Role" full hint={ROLE_HINT[f.role]}>
+          <Select value={f.role} onChange={set('role')} options={ROLE_OPTIONS.map(([value, label]) => ({ value, label }))} />
+        </Field>
+        <Field label="Linked partner" full>
+          <Select value={f.partner_id} onChange={set('partner_id')} placeholder="Not linked" options={partners.map((p) => ({ value: String(p.id), label: p.name }))} />
+        </Field>
+        <Field label="Access" full hint="Disabling someone ends their sessions straight away.">
+          <Select
+            value={f.active ? 'on' : 'off'}
+            onChange={(e) => setF((s) => ({ ...s, active: e.target.value === 'on' }))}
+            options={[{ value: 'on', label: 'Active: can sign in' }, { value: 'off', label: 'Disabled: cannot sign in' }]}
+          />
+        </Field>
+      </form>
+    </Modal>
+  );
+}
+
+function TempPasswordModal({ name, password, onClose }) {
+  const toast = useToast();
+  async function copy() {
+    try {
+      await navigator.clipboard.writeText(password);
+      toast('Copied');
+    } catch {
+      toast('Could not copy. Select the password and copy it.', 'bad');
+    }
+  }
+  return (
+    <Modal title={`Temporary password for ${name}`} onClose={onClose} footer={<>
+      <Btn onClick={copy}>Copy</Btn>
+      <Btn kind="primary" onClick={onClose}>Done</Btn>
+    </>}>
+      <p style={{ marginTop: 0 }}>Send this to them privately. They will be asked to change it.</p>
+      <div className="mono" style={{ fontSize: 18, padding: 14, background: 'var(--surface-2)', borderRadius: 'var(--radius-sm)', textAlign: 'center', userSelect: 'all', wordBreak: 'break-all' }}>
+        {password}
+      </div>
+    </Modal>
+  );
+}
+
+// ---------------- Integrations ----------------
+function IntegrationsTab() {
+  const { can } = useSession();
+  const { data, error, loading, reload } = useApi('/integrations');
+  return (
+    <>
+      <ErrorBox error={error} onRetry={reload} />
+      {loading && !data && <Loading rows={6} />}
+      {data && (
+        <>
+          <div className="grid g2">
+            <ShopifyCard s={data.shopify} onChanged={reload} />
+            <MetaCard m={data.meta} onChanged={reload} />
+          </div>
+          {can('integrations:manage') && (
+            <>
+              <div style={{ marginTop: 16 }}>
+                <ConnectionCheck key={`${data.shopify.connected}:${data.shopify.last_run?.started_at || ''}`} />
+              </div>
+              <div style={{ marginTop: 16 }}>
+                <ShopifyActionsCard />
+              </div>
+            </>
+          )}
+          <div className="grid g2" style={{ marginTop: 16 }}>
+            <SampleCard loaded={data.sample_loaded} onChanged={reload} />
+            <Card title="Coming next">
+              <ul style={{ margin: 0, paddingLeft: 20, color: 'var(--text-2)' }}>
+                <li>TikTok Ads</li>
+                <li>Instagram insights</li>
+                <li>Google Analytics 4</li>
+                <li>WhatsApp daily summary</li>
+              </ul>
+            </Card>
+          </div>
+        </>
+      )}
+    </>
+  );
+}
+
+function LastSync({ run }) {
+  if (!run) return <p className="faint" style={{ margin: 0 }}>Not synced yet.</p>;
+  return (
+    <>
+      <p style={{ margin: 0 }}>
+        Last sync {fmtTime(run.finished_at || run.started_at)}: {run.ok ? <Badge tone="good">OK</Badge> : <Badge tone="bad">Failed</Badge>}
+      </p>
+      {!run.ok && run.error && <Banner tone="bad">{run.error}</Banner>}
+      {run.ok && statText(run.stats) && <p className="faint" style={{ fontSize: 12.5, margin: '6px 0 0' }}>{statText(run.stats)}</p>}
+      {run.stats?.extras && <ExtrasList extras={run.stats.extras} />}
+    </>
+  );
+}
+
+// What the last sync could and couldn't read beyond orders and products (each part is optional).
+const LEVEL_TEXT = { full: 'everything, including campaign (UTM) details', 'no-utm': 'everything except campaign (UTM) details', 'no-journey': 'delivery and risk, but not where buyers came from', basic: 'delivery only' };
+function ExtrasList({ extras }) {
+  const row = (label, part, ok) => (
+    <li key={label}>{label}: {part?.skipped ? <><Badge tone="warn">Skipped</Badge> <span className="faint">{part.skipped}</span></> : ok}</li>
+  );
+  return (
+    <ul style={{ margin: '8px 0 0', paddingLeft: 18, fontSize: 13 }}>
+      {row('Order details', extras.details, extras.details ? `read ${LEVEL_TEXT[extras.details.level] || extras.details.level} (${extras.details.orders} orders)` : 'not tried')}
+      {row('Cost per item', extras.costs, extras.costs ? `${extras.costs.variants} sizes read` : 'not tried')}
+      {row('Abandoned checkouts', extras.abandoned, extras.abandoned ? `${extras.abandoned.checkouts} read` : 'not tried')}
+      {row('Stock items', extras.items, extras.items ? `${extras.items.variants} sizes read` : 'not tried')}
+      {row('Refund restocks', extras.refunds, extras.refunds ? `${extras.refunds.orders} orders read` : 'not tried')}
+    </ul>
+  );
+}
+
+function ShopifyCard({ s, onChanged }) {
+  const { can } = useSession();
+  const toast = useToast();
+  const confirm = useConfirm();
+  const [mode, setMode] = useState('token');
+  const [busy, setBusy] = useState('');
+  const [f, setF] = useState({ shop: 'umu19j-vj.myshopify.com', access_token: '', client_id: '', client_secret: '' });
+  const set = setField(setF);
+
+  async function run(key, fn, msg) {
+    setBusy(key);
+    try {
+      const res = await fn();
+      toast(msg(res));
+      onChanged();
+    } catch (e) {
+      toast(e.message, 'bad');
+    } finally {
+      setBusy('');
+    }
+  }
+
+  const sync = (full) => run(full ? 'full' : 'sync', () => post('/integrations/shopify/sync', full ? { full: true } : {}),
+    (r) => `Shopify synced${statText(r.stats) ? `: ${statText(r.stats)}` : ''}`);
+
+  async function connect(e) {
+    e.preventDefault();
+    const body = mode === 'token'
+      ? { shop: f.shop, access_token: f.access_token }
+      : { shop: f.shop, client_id: f.client_id, client_secret: f.client_secret };
+    setBusy('connect');
+    try {
+      await put('/integrations/shopify', body);
+      toast('Shopify connected');
+      setF((x) => ({ ...x, access_token: '', client_id: '', client_secret: '' }));
+      onChanged();
+    } catch (err) {
+      toast(err.message, 'bad');
+    } finally {
+      setBusy('');
+    }
+  }
+
+  async function disconnect() {
+    if (!(await confirm('Disconnect Shopify? Orders already imported stay. New orders stop syncing until you connect again.', { confirmLabel: 'Disconnect' }))) return;
+    run('disconnect', () => put('/integrations/shopify', { disconnect: true }), () => 'Shopify disconnected');
+  }
+
+  const manage = can('integrations:manage');
+
+  return (
+    <Card title="Shopify" actions={<Badge tone={s.connected ? 'good' : ''}>{s.connected ? 'Connected' : 'Not connected'}</Badge>}>
+      {s.connected && <p className="faint" style={{ margin: '0 0 8px' }}>{s.shop}</p>}
+      <LastSync run={s.last_run} />
+      {s.connected && manage && (
+        <div className="row" style={{ gap: 8, flexWrap: 'wrap', marginTop: 12 }}>
+          <Btn kind="primary" disabled={!!busy} onClick={() => sync(false)}>{busy === 'sync' ? 'Syncing…' : 'Sync now'}</Btn>
+          <Btn disabled={!!busy} onClick={() => sync(true)}>{busy === 'full' ? 'Re-syncing…' : 'Full re-sync'}</Btn>
+          <Btn kind="danger" disabled={!!busy} onClick={disconnect}>Disconnect</Btn>
+        </div>
+      )}
+
+      {manage && (
+        <div style={{ borderTop: '1px solid var(--border)', marginTop: 16, paddingTop: 16 }}>
+          <h3 style={{ margin: '0 0 10px', fontSize: 14 }}>{s.connected ? 'Replace connection' : 'Connect'}</h3>
+          <details style={{ marginBottom: 14 }} open={!s.connected}>
+            <summary className="faint" style={{ cursor: 'pointer' }}>How to get the access token</summary>
+            <ol style={{ paddingLeft: 20, color: 'var(--text-2)', fontSize: 13.5, marginBottom: 6 }}>
+              <li>Open the <strong>Shopify Dev Dashboard</strong> (dev.shopify.com) with a store owner or app developer account. Since 2026, new custom apps are made there; an app made earlier under <strong>Settings → Apps → Develop apps</strong> still works.</li>
+              <li>Create a custom app named <strong>IVY Admin</strong> for your store.</li>
+              <li>Give it these Admin API scopes: <code>read_orders</code>, <code>read_all_orders</code>, <code>read_products</code>, <code>read_inventory</code>, <code>read_customers</code>. Optional, only if you will use them: <code>write_orders</code> (mark COD orders paid), <code>read_discounts</code> (list every discount code), <code>write_discounts</code> (influencer codes; it also covers listing) and <code>write_inventory</code> (take pack pieces off stock).</li>
+              <li>Install it on your store.</li>
+              <li>Paste the client ID and secret here (or an Admin API access token from an older app).</li>
+            </ol>
+            <p className="faint" style={{ fontSize: 12.5, margin: 0 }}>Reading is safe. The dashboard changes your store only when you confirm a change, such as marking cash-on-delivery orders paid.</p>
+          </details>
+          <form className="form" onSubmit={connect}>
+            <Field label="Store address" hint="Your .myshopify.com address.">
+              <Input required value={f.shop} onChange={set('shop')} />
+            </Field>
+            <div>
+              <Seg
+                label="Connection type"
+                value={mode}
+                onChange={setMode}
+                options={[{ value: 'token', label: 'Access token' }, { value: 'client', label: 'Client ID + secret' }]}
+              />
+            </div>
+            {mode === 'token' ? (
+              <Field label="Admin API access token">
+                <Input type="password" autoComplete="new-password" required value={f.access_token} onChange={set('access_token')} />
+              </Field>
+            ) : (
+              <>
+                <Field label="Client ID"><Input autoComplete="off" required value={f.client_id} onChange={set('client_id')} /></Field>
+                <Field label="Client secret"><Input type="password" autoComplete="new-password" required value={f.client_secret} onChange={set('client_secret')} /></Field>
+              </>
+            )}
+            <div className="row end">
+              <Btn kind="primary" type="submit" disabled={!!busy}>{busy === 'connect' ? 'Connecting…' : 'Connect'}</Btn>
+            </div>
+          </form>
+        </div>
+      )}
+    </Card>
+  );
+}
+
+const SUB_H = { margin: '0 0 8px', fontSize: 14 };
+const FEATURE_LABEL = {
+  orders: 'Orders',
+  all_orders: 'Orders older than 60 days',
+  products: 'Products',
+  inventory: 'Stock',
+  customers: 'Customer names and phones',
+  abandoned: 'Abandoned checkouts',
+  costs: 'Cost per item',
+  mark_paid: 'Mark COD orders paid (writes to Shopify)',
+  discount_codes: 'Create discount codes (writes to Shopify)',
+  pack_stock: 'Take pack pieces off stock (writes to Shopify)',
+};
+const ACTION_LABEL = { mark_paid: 'Mark COD orders paid', discount: 'Create discount code' };
+const countList = (rows, key) => (rows || []).map((r) => `${r[key]} (${num(r.n)})`).join(', ');
+const featureStatus = (f) => {
+  if (f.ok === true) return <Badge tone="good">Allowed</Badge>;
+  if (f.ok === false) return <Badge tone="warn">Needs permission: {(f.scopes || []).join(', ')}</Badge>;
+  return <Badge>Not checked</Badge>;
+};
+const actionError = (r) => (typeof r === 'string' ? r : r?.error || r?.message || r?.reason || preview(r) || 'No reason given');
+
+function ConnectionCheck() {
+  const toast = useToast();
+  const { data, error, loading, reload } = useApi('/integrations/shopify/inspect');
+  const [fresh, setFresh] = useState(null);
+  const [checking, setChecking] = useState(false);
+  const d = fresh || data;
+  const o = d?.local?.orders;
+  const unmatched = d?.unmatched_pieces?.length || 0;
+
+  async function checkAgain() {
+    setChecking(true);
+    try {
+      setFresh(await get('/integrations/shopify/inspect?refresh=1'));
+    } catch (e) {
+      toast(e.message, 'bad');
+    } finally {
+      setChecking(false);
+    }
+  }
+
+  return (
+    <Card
+      title="Connection check"
+      sub="What your store sends to this dashboard"
+      actions={<Btn icon="refresh" disabled={checking || loading} onClick={checkAgain}>{checking ? 'Checking…' : 'Check again'}</Btn>}
+    >
+      <ErrorBox error={error} onRetry={reload} />
+      {loading && !d && <Loading rows={5} />}
+      {d && (
+        <div className="form">
+          {d.connected && d.live && (
+            <dl className="kv" style={{ margin: 0 }}>
+              <dt>Store</dt><dd>{d.live.shop?.name || '—'}</dd>
+              <dt>Address</dt><dd className="mono">{d.live.shop?.myshopifyDomain || '—'}</dd>
+              <dt>Currency</dt><dd>{d.live.shop?.currencyCode || '—'}</dd>
+              <dt>Timezone</dt><dd>{d.live.shop?.ianaTimezone || '—'}</dd>
+              <dt>Plan</dt><dd>{d.live.shop?.plan?.publicDisplayName || '—'}</dd>
+              <dt>Checked</dt><dd>{fmtTime(d.live.checked_at)}</dd>
+            </dl>
+          )}
+          {d.connected && d.live_error && <Banner tone="bad">{d.live_error}</Banner>}
+          {d.connected && d.live?.locations && (
+            <div>
+              <h3 style={SUB_H}>Locations</h3>
+              <Table
+                rows={d.live.locations}
+                empty="No locations"
+                columns={[
+                  { key: 'name', label: 'Location' },
+                  { key: 'isActive', label: 'Status', render: (l) => <Badge tone={l.isActive ? 'good' : ''}>{l.isActive ? 'Active' : 'Inactive'}</Badge> },
+                  { key: 'fulfillsOnlineOrders', label: 'Ships online orders', render: (l) => (l.fulfillsOnlineOrders ? 'Yes' : 'No') },
+                ]}
+              />
+            </div>
+          )}
+          {d.connected && (
+            <div>
+              <h3 style={SUB_H}>Features</h3>
+              <Table
+                rows={d.features || []}
+                rowKey={(f) => f.feature}
+                columns={[
+                  { key: 'feature', label: 'Feature', render: (f) => FEATURE_LABEL[f.feature] || f.feature },
+                  { key: 'ok', label: 'Status', nosort: true, render: featureStatus },
+                ]}
+              />
+            </div>
+          )}
+          {!d.connected && (
+            <div>
+              <p style={{ margin: '0 0 8px' }}>Connect Shopify above to check what your store sends. Until then this shows what is already here.</p>
+              <p className="faint" style={{ margin: '0 0 8px', fontSize: 13 }}>Permissions to give the custom app:</p>
+              <ol style={{ margin: 0, paddingLeft: 20 }}>
+                <li><code>read_orders</code></li>
+                <li><code>read_all_orders</code> (orders older than 60 days)</li>
+                <li><code>read_products</code></li>
+                <li><code>read_inventory</code></li>
+                <li><code>read_customers</code></li>
+                <li><code>write_orders</code> (optional: mark COD orders paid)</li>
+                <li><code>read_discounts</code> (optional: list every discount code in Marketing → Discount codes)</li>
+                <li><code>write_discounts</code> (optional: create influencer codes)</li>
+              </ol>
+            </div>
+          )}
+
+          <div>
+            <h3 style={SUB_H}>From your local data</h3>
+            <dl className="kv" style={{ margin: 0 }}>
+              <dt>Orders synced</dt>
+              <dd>{o?.n ? `${num(o.n)}, ${fmtDate(o.first)} → ${fmtDate(o.last)}` : 'None yet'}</dd>
+              <dt>With visit data</dt><dd>{num(o?.with_journey)} of {num(o?.n)}</dd>
+              <dt>With delivery data</dt><dd>{num(o?.with_fulfillment)} of {num(o?.n)}</dd>
+              <dt>Payment methods</dt><dd>{countList(d.local?.gateways, 'name') || 'None yet'}</dd>
+              <dt>Line property keys</dt><dd className="mono">{countList(d.local?.line_property_keys, 'key') || 'None yet'}</dd>
+              <dt>Order attribute keys</dt><dd className="mono">{countList(d.local?.order_attribute_keys, 'key') || 'None yet'}</dd>
+              <dt>Top sources</dt><dd>{countList((d.local?.sources || []).slice(0, 5), 'source') || 'None yet'}</dd>
+              <dt>Variants with Shopify cost</dt><dd>{num(d.local?.variants_with_cost)}</dd>
+              <dt>Abandoned checkouts</dt><dd>{num(d.local?.abandoned)}</dd>
+            </dl>
+            <div style={{ marginTop: 10 }}>
+              <LastSync run={d.local?.last_sync} />
+            </div>
+          </div>
+
+          {d.notes?.length > 0 && (
+            <ul className="muted" style={{ margin: 0, paddingLeft: 20 }}>
+              {d.notes.map((n, i) => <li key={i}>{n}</li>)}
+            </ul>
+          )}
+          <p style={{ margin: 0 }}>
+            {unmatched
+              ? <>{num(unmatched)} pack {unmatched === 1 ? 'piece does' : 'pieces do'} not match a size. <a href="#/products/packs">Match them in Packs</a>.</>
+              : 'Every pack piece matches a size.'}
+          </p>
+        </div>
+      )}
+    </Card>
+  );
+}
+
+function ShopifyActionsCard() {
+  const { data, error, loading, reload } = useApi('/shopify/actions');
+  return (
+    <Card title="Changes sent to Shopify" sub="Writes this dashboard made to your store">
+      <ErrorBox error={error} onRetry={reload} />
+      {loading && !data && <Loading rows={3} />}
+      {data && (
+        <Table
+          rows={data.actions || []}
+          empty="No changes sent yet"
+          columns={[
+            { key: 'created_at', label: 'When', render: (a) => fmtTime(a.created_at) },
+            { key: 'action', label: 'Action', render: (a) => ACTION_LABEL[a.action] || a.action },
+            { key: 'key', label: 'Key', nosort: true, render: (a) => (a.key ? <span className="mono">{a.key}</span> : '—') },
+            { key: 'status', label: 'Status', render: (a) => (a.status === 'done' ? <Badge tone="good">Done</Badge> : <Badge tone="bad">Failed</Badge>) },
+            { key: 'error', label: 'Error', nosort: true, render: (a) => (a.status === 'failed' ? actionError(a.response) : '—') },
+            { key: 'user_name', label: 'By', render: (a) => a.user_name || '—' },
+          ]}
+        />
+      )}
+    </Card>
+  );
+}
+
+function MetaCard({ m, onChanged }) {
+  const { can } = useSession();
+  const toast = useToast();
+  const confirm = useConfirm();
+  const [busy, setBusy] = useState('');
+  const [f, setF] = useState({ access_token: '', ad_account_id: '', fx_rate: '' });
+  const set = setField(setF);
+
+  async function run(key, fn, msg) {
+    setBusy(key);
+    try {
+      const res = await fn();
+      toast(msg(res));
+      onChanged();
+    } catch (e) {
+      toast(e.message, 'bad');
+    } finally {
+      setBusy('');
+    }
+  }
+
+  async function connect(e) {
+    e.preventDefault();
+    setBusy('connect');
+    try {
+      await put('/integrations/meta', f);
+      toast('Meta Ads connected');
+      setF((x) => ({ ...x, access_token: '' }));
+      onChanged();
+    } catch (err) {
+      toast(err.message, 'bad');
+    } finally {
+      setBusy('');
+    }
+  }
+
+  async function disconnect() {
+    if (!(await confirm('Disconnect Meta Ads? Spend already synced stays. New spend stops syncing until you connect again.', { confirmLabel: 'Disconnect' }))) return;
+    run('disconnect', () => put('/integrations/meta', { disconnect: true }), () => 'Meta Ads disconnected');
+  }
+
+  const manage = can('integrations:manage');
+
+  return (
+    <Card title="Meta Ads" actions={<Badge tone={m.connected ? 'good' : ''}>{m.connected ? 'Connected' : 'Not connected'}</Badge>}>
+      {m.connected && (
+        <p className="faint" style={{ margin: '0 0 8px', fontSize: 13 }}>
+          Ad account {m.ad_account_id}{m.fx_rate ? ` · 1 unit = ${m.fx_rate} EGP` : ''}
+        </p>
+      )}
+      <LastSync run={m.last_run} />
+      {m.connected && manage && (
+        <div className="row" style={{ gap: 8, flexWrap: 'wrap', marginTop: 12 }}>
+          <Btn kind="primary" disabled={!!busy} onClick={() => run('sync', () => post('/integrations/meta/sync', {}), (r) => `Meta Ads synced${statText(r.stats) ? `: ${statText(r.stats)}` : ''}`)}>
+            {busy === 'sync' ? 'Syncing…' : 'Sync now'}
+          </Btn>
+          <Btn kind="danger" disabled={!!busy} onClick={disconnect}>Disconnect</Btn>
+        </div>
+      )}
+
+      {manage && (
+        <div style={{ borderTop: '1px solid var(--border)', marginTop: 16, paddingTop: 16 }}>
+          <h3 style={{ margin: '0 0 10px', fontSize: 14 }}>{m.connected ? 'Replace connection' : 'Connect'}</h3>
+          <details style={{ marginBottom: 14 }} open={!m.connected}>
+            <summary className="faint" style={{ cursor: 'pointer' }}>How to get the token and ad account id</summary>
+            <ol style={{ paddingLeft: 20, color: 'var(--text-2)', fontSize: 13.5, marginBottom: 6 }}>
+              <li>In Meta Business Suite go to <strong>Business settings → System users</strong> and add a system user.</li>
+              <li>Give it the IVY ad account with <strong>View performance</strong>.</li>
+              <li>Generate a token with <code>ads_read</code> and paste it here.</li>
+              <li>The ad account id is in Ads Manager and starts with <code>act_</code>.</li>
+            </ol>
+          </details>
+          <form className="form" onSubmit={connect}>
+            <Field label="Access token">
+              <Input type="password" autoComplete="new-password" required value={f.access_token} onChange={set('access_token')} />
+            </Field>
+            <Field label="Ad account id" hint="Starts with act_.">
+              <Input required placeholder="act_1234567890" value={f.ad_account_id} onChange={set('ad_account_id')} />
+            </Field>
+            <Field label="Exchange rate (EGP per unit)" hint="Only if the ad account is not in EGP. Leave empty if it is.">
+              <Input inputMode="decimal" value={f.fx_rate} onChange={set('fx_rate')} />
+            </Field>
+            <div className="row end">
+              <Btn kind="primary" type="submit" disabled={!!busy}>{busy === 'connect' ? 'Connecting…' : 'Connect'}</Btn>
+            </div>
+          </form>
+        </div>
+      )}
+    </Card>
+  );
+}
+
+function SampleCard({ loaded, onChanged }) {
+  const { can } = useSession();
+  const toast = useToast();
+  const confirm = useConfirm();
+  const [busy, setBusy] = useState(false);
+
+  async function toggle() {
+    if (loaded && !(await confirm('Remove the sample data? Only the sample records are removed.', { confirmLabel: 'Remove' }))) return;
+    setBusy(true);
+    try {
+      await post('/sample', { action: loaded ? 'clear' : 'load' });
+      toast(loaded ? 'Sample data removed' : 'Sample data loaded');
+      onChanged();
+    } catch (e) {
+      toast(e.message, 'bad');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <Card title="Sample data">
+      <p style={{ marginTop: 0, color: 'var(--text-2)' }}>
+        Adds example orders and products so you can explore the dashboard before Shopify is connected. Remove it before you rely on the numbers.
+      </p>
+      {loaded && <Badge tone="warn">Sample data is loaded</Badge>}
+      {can('settings:manage') ? (
+        <div className="row" style={{ marginTop: 12 }}>
+          <Btn disabled={busy} onClick={toggle}>{loaded ? 'Remove sample data' : 'Load sample data'}</Btn>
+        </div>
+      ) : (
+        <p className="faint" style={{ margin: '12px 0 0' }}>Ask an owner to change this.</p>
+      )}
+    </Card>
+  );
+}
+
+// ---------------- Backup (owners) ----------------
+function BackupTab() {
+  const { data, error, loading, reload } = useApi('/backup/status');
+  const timer = useRef(null);
+  useEffect(() => () => clearTimeout(timer.current), []);
+  // The download starts in the browser; refresh the status shortly after so "last backup" updates.
+  const afterDownload = () => { clearTimeout(timer.current); timer.current = setTimeout(reload, 1500); };
+  const rows = data ? [
+    { key: 'transactions', label: 'Transactions', value: data.counts?.transactions },
+    { key: 'orders', label: 'Orders', value: data.counts?.orders },
+    { key: 'products', label: 'Products', value: data.counts?.products },
+    { key: 'users', label: 'Users', value: data.counts?.users },
+    { key: 'attachments', label: 'Receipts and attachments', value: data.counts?.attachments },
+    { key: 'files', label: 'Stored files', value: data.files },
+  ] : [];
+
+  return (
+    <div className="grid g2">
+      <Card title="Download a backup" sub="Keep a copy outside this dashboard">
+        <ErrorBox error={error} onRetry={reload} />
+        {loading && !data && <Loading rows={4} />}
+        {data && (
+          <div className="form">
+            <p className="muted" style={{ margin: 0 }}>The backup has every record and receipt, except login sessions. It also holds login data (password hashes and two-factor keys), so treat the file like a password and keep it somewhere private. Connected Shopify and Meta keys stay encrypted and only work on this same installation; after restoring somewhere else, reconnect them in Integrations.</p>
+            {data.receipts_in_file === false && (
+              <p className="muted" style={{ margin: 0 }}><strong>Receipt files are not inside this download.</strong> They stay in the dashboard's private file store, and the backup lists their names. For one file that also holds every receipt, make the backup from your computer (see the README, "Backups").</p>
+            )}
+            <p style={{ margin: 0 }}>Last backup: <strong>{data.last_backup_at ? fmtTime(data.last_backup_at) : 'Never'}</strong></p>
+            <Table
+              rows={rows}
+              rowKey={(r) => r.key}
+              empty="Nothing to back up yet"
+              columns={[
+                { key: 'label', label: 'In the database', nosort: true },
+                { key: 'value', label: 'Count', align: 'r', nosort: true, render: (r) => num(r.value) },
+              ]}
+            />
+            <div className="row end">
+              <a className="btn primary" href="/api/backup" download onClick={afterDownload}><Icon name="download" />Download backup</a>
+            </div>
+          </div>
+        )}
+      </Card>
+      <Card title="Restore a backup" sub="Replaces all current data">
+        <RestoreForm hosted={!!data?.hosted} />
+      </Card>
+    </div>
+  );
+}
+
+// The host accepts at most 4.5 MB per request; bigger backups are restored from a computer.
+const HOSTED_RESTORE_MAX = 4 * 1024 * 1024;
+
+function RestoreForm({ hosted = false }) {
+  const toast = useToast();
+  const confirm = useConfirm();
+  const [file, setFile] = useState(null);
+  const [typed, setTyped] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [done, setDone] = useState(null); // restore result
+  const tooBig = hosted && file && file.size > HOSTED_RESTORE_MAX;
+  const ready = !!file && !tooBig && typed === 'RESTORE' && !busy;
+
+  async function restore(e) {
+    e.preventDefault();
+    if (!ready) return;
+    if (!(await confirm('This replaces ALL current data with the backup. Continue?', { confirmLabel: 'Restore backup' }))) return;
+    const fd = new FormData();
+    fd.append('confirm', typed);
+    fd.append('file', file);
+    setBusy(true);
+    try {
+      const r = await api('/backup/restore', { method: 'POST', form: fd });
+      setDone(r);
+      // The session is gone after a restore, so everyone signs in again.
+      setTimeout(() => window.location.reload(), 2000);
+    } catch (err) {
+      toast(err.message, 'bad');
+      setBusy(false);
+    }
+  }
+
+  const records = done ? Object.values(done.tables || {}).reduce((s, n) => s + n, 0) : 0;
+
+  return (
+    <form className="form" onSubmit={restore}>
+      <p className="muted" style={{ margin: 0 }}>Choose a backup file, type RESTORE, then restore. Everyone is signed out afterwards.</p>
+      <Field label="Backup file" hint="A .json file from Download backup.">
+        <Input type="file" accept=".json,application/json" onChange={(e) => setFile(e.target.files?.[0] || null)} />
+      </Field>
+      {tooBig && (
+        <p role="alert" style={{ margin: 0 }}><strong>This file is {(file.size / 1048576).toFixed(1)} MB, too big to restore through the website (4 MB at most).</strong> Restore it from your computer instead (see the README, "Backups").</p>
+      )}
+      <Field label="Type RESTORE to confirm">
+        <Input autoComplete="off" value={typed} onChange={(e) => setTyped(e.target.value)} />
+      </Field>
+      {done && <Banner tone="good" icon="check">{`Restored ${num(records)} records and ${num(done.files)} files. You will be signed out now. The page reloads in a moment; sign in again to continue.`}</Banner>}
+      <div className="row end">
+        <Btn kind="danger" type="submit" disabled={!ready || !!done}>{busy ? 'Restoring…' : 'Restore backup'}</Btn>
+      </div>
+    </form>
+  );
+}
+
+// ---------------- Activity ----------------
+function ActivityTab() {
+  const [range, setRange] = usePref('audit-range', { preset: '7d' });
+  const r = resolveRange(range);
+  const { data, error, loading, reload } = useApi(`/audit${qs(r)}`);
+  const rows = (data?.log || []).map((x, i) => ({ ...x, _k: i }));
+  return (
+    <>
+      <PageActions><RangePicker value={range} onChange={setRange} /></PageActions>
+      <ErrorBox error={error} onRetry={reload} />
+      {loading && !data && <Card><Loading rows={6} /></Card>}
+      {data && (
+        <Card title="Activity" sub="Latest 500 actions">
+          <Table
+            rows={rows}
+            rowKey={(x) => x._k}
+            empty="Nothing recorded in this period"
+            columns={[
+              { key: 'at', label: 'When', render: (x) => fmtTime(x.at) },
+              { key: 'user_name', label: 'Who', render: (x) => x.user_name || 'System' },
+              { key: 'action', label: 'Action' },
+              { key: 'entity', label: 'What', render: (x) => `${x.entity}${x.entity_id ? ` #${x.entity_id}` : ''}` },
+              { key: 'data', label: 'Details', nosort: true, render: (x) => <span className="mono faint">{preview(x.data)}</span> },
+            ]}
+          />
+        </Card>
+      )}
+    </>
+  );
+}

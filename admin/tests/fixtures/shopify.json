@@ -1,0 +1,58 @@
+{
+  "orders": { "data": { "orders": {
+    "pageInfo": { "hasNextPage": false, "endCursor": "eyJsYXN0X2lkIjo2MDAwfQ==" },
+    "nodes": [
+      {
+        "id": "gid://shopify/Order/6001", "name": "#1004", "createdAt": "2026-10-31T21:45:00Z", "updatedAt": "2026-11-01T08:00:00Z",
+        "test": false, "cancelledAt": null, "cancelReason": null,
+        "displayFinancialStatus": "PENDING", "displayFulfillmentStatus": "FULFILLED",
+        "tags": [], "discountCodes": [], "paymentGatewayNames": ["Cash on Delivery (COD)"],
+        "totalDiscountsSet": { "shopMoney": { "amount": "0.0", "currencyCode": "EGP" } },
+        "totalShippingPriceSet": { "shopMoney": { "amount": "105.0", "currencyCode": "EGP" } },
+        "totalTaxSet": { "shopMoney": { "amount": "0.0", "currencyCode": "EGP" } },
+        "totalPriceSet": { "shopMoney": { "amount": "1155.0", "currencyCode": "EGP" } },
+        "totalRefundedSet": { "shopMoney": { "amount": "0.0", "currencyCode": "EGP" } },
+        "customer": { "id": "gid://shopify/Customer/71", "displayName": "Omar Test", "email": "omar@example.com", "phone": "+201000000000" },
+        "shippingAddress": { "province": "Cairo", "city": "Nasr City" },
+        "lineItems": { "nodes": [
+          { "id": "gid://shopify/LineItem/1", "title": "Black Essential Basics", "variantTitle": "M", "sku": "BLK-M", "quantity": 1, "currentQuantity": 1,
+            "originalUnitPriceSet": { "shopMoney": { "amount": "350.0" } }, "totalDiscountSet": { "shopMoney": { "amount": "0.0" } },
+            "product": { "id": "gid://shopify/Product/1" }, "variant": { "id": "gid://shopify/ProductVariant/11" }, "customAttributes": [] },
+          { "id": "gid://shopify/LineItem/2", "title": "Cotton Candy Pack (2 Pack)", "variantTitle": "M", "sku": null, "quantity": 1, "currentQuantity": 1,
+            "originalUnitPriceSet": { "shopMoney": { "amount": "700.0" } }, "totalDiscountSet": { "shopMoney": { "amount": "0.0" } },
+            "product": { "id": "gid://shopify/Product/2" }, "variant": { "id": "gid://shopify/ProductVariant/21" },
+            "customAttributes": [ { "key": "Item 1", "value": "Black Essential Basics / M" }, { "key": "_pack", "value": "2" } ] }
+        ] }
+      },
+      {
+        "id": "gid://shopify/Order/6002", "name": "#1005", "createdAt": "2026-11-01T10:00:00Z", "updatedAt": "2026-11-02T08:00:00Z",
+        "test": true, "cancelledAt": null, "cancelReason": null,
+        "displayFinancialStatus": "REFUNDED", "displayFulfillmentStatus": "FULFILLED",
+        "tags": ["test"], "discountCodes": ["WELCOME10"], "paymentGatewayNames": ["bogus"],
+        "totalDiscountsSet": { "shopMoney": { "amount": "35.0" } },
+        "totalShippingPriceSet": { "shopMoney": { "amount": "135.0" } },
+        "totalTaxSet": { "shopMoney": { "amount": "0.0" } },
+        "totalPriceSet": { "shopMoney": { "amount": "450.0" } },
+        "totalRefundedSet": { "shopMoney": { "amount": "450.0" } },
+        "customer": null,
+        "shippingAddress": { "province": "Alexandria", "city": "Smouha" },
+        "lineItems": { "nodes": [
+          { "id": "gid://shopify/LineItem/3", "title": "Black Essential Basics", "variantTitle": "L", "sku": "BLK-L", "quantity": 1, "currentQuantity": 0,
+            "originalUnitPriceSet": { "shopMoney": { "amount": "350.0" } }, "totalDiscountSet": { "shopMoney": { "amount": "35.0" } },
+            "product": { "id": "gid://shopify/Product/1" }, "variant": { "id": "gid://shopify/ProductVariant/12" }, "customAttributes": [] }
+        ] }
+      }
+    ]
+  } } },
+  "products": { "data": { "products": {
+    "pageInfo": { "hasNextPage": false, "endCursor": null },
+    "nodes": [
+      { "id": "gid://shopify/Product/1", "title": "Black Essential Basics", "handle": "black-essential-basics", "status": "ACTIVE", "productType": "Boxer", "tags": ["group:essential"],
+        "featuredMedia": { "preview": { "image": { "url": "https://cdn.shopify.com/s/files/black.jpg" } } },
+        "variants": { "nodes": [
+          { "id": "gid://shopify/ProductVariant/11", "title": "M", "sku": "BLK-M", "price": "350.00", "inventoryQuantity": 12 },
+          { "id": "gid://shopify/ProductVariant/12", "title": "L", "sku": "BLK-L", "price": "350.00", "inventoryQuantity": 3 }
+        ] } }
+    ]
+  } } }
+}

@@ -1,0 +1,8 @@
+# Never upload the local database, receipts, the encryption key or any .env file.
+data/
+uploads/
+dist/
+node_modules/
+.env
+.env.*
+tests/

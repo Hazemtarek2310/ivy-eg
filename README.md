@@ -17,6 +17,24 @@ shopify theme dev --store YOUR-STORE.myshopify.com
 
 `shopify theme check` passes with **0 offenses**.
 
+## Pack stock helper (Cloudflare Worker)
+
+Takes **Build Your Own pack** boxers off Shopify stock automatically, and puts them back on
+cancellations and restocked refunds. It lives in **[`pack-stock-worker/`](./pack-stock-worker/)**, and
+owners use it in Shopify admin → Apps → IVY pack stock.
+
+- Setup and daily use: [`pack-stock-worker/README.md`](./pack-stock-worker/README.md)
+- How it works: [`pack-stock-worker/docs/HOW_IT_WORKS.md`](./pack-stock-worker/docs/HOW_IT_WORKS.md)
+- Editing, releasing, rollback: [`pack-stock-worker/docs/EDITING.md`](./pack-stock-worker/docs/EDITING.md)
+
+It depends on the line properties written by `theme/assets/pack-builder.js` (`_pack`, `Item N`). Change
+both together.
+
+## Admin dashboard
+
+The owners' admin dashboard lives in **[`admin/`](./admin/)** (see [`admin/README.md`](./admin/README.md)).
+Its "Keep Shopify stock right" feature must stay **off** while the pack stock helper runs.
+
 ## 🎯 Target Audience
 - **Demographic**: Athletic, sporty men
 - **Class**: Premium (A, B, S class)

@@ -1,0 +1,9 @@
+{
+  "data": [
+    { "campaign_id": "120210000000001", "campaign_name": "Drop 01 - Conversions", "date_start": "2026-11-05", "date_stop": "2026-11-05",
+      "spend": "12.50", "impressions": "4120", "reach": "3010", "clicks": "88",
+      "actions": [ { "action_type": "link_click", "value": "88" }, { "action_type": "purchase", "value": "3" }, { "action_type": "omni_purchase", "value": "3" } ],
+      "action_values": [ { "action_type": "omni_purchase", "value": "30.00" } ] }
+  ],
+  "paging": { "cursors": { "before": "a", "after": "b" } }
+}
