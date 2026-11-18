@@ -62,7 +62,8 @@ export function initPredictiveSearch() {
     });
 
     const clearBtn = root.querySelector('[data-search-clear]');
-    const syncClear = () => { if (clearBtn) clearBtn.textContent = input.value ? 'clear' : 'close'; };
+    // The button is an X icon: it clears the text when there is some, otherwise it closes search
+    const syncClear = () => { if (clearBtn) clearBtn.setAttribute('aria-label', input.value ? 'Clear search' : 'Close search'); };
     clearBtn?.addEventListener('click', () => {
       if (input.value) { input.value = ''; close(); results.innerHTML = ''; syncClear(); input.focus(); }
       else document.dispatchEvent(new CustomEvent('ivy:search-close'));

@@ -5,6 +5,7 @@
   - use_variant: {Boolean} Use selected/first variant
   - show_badges: {Boolean}
   - class: {String}
+  - compare_cents: {Number} Optional struck-through price, e.g. what the pairs cost as singles on a pack page
 {% endcomment %}
 {%- liquid
   assign price_class = class | default: 'price'
@@ -14,6 +15,11 @@
   endif
 
   assign compare_at = target.compare_at_price
+  assign compare_extra = compare_cents | default: 0 | plus: 0
+  assign compare_base = compare_at | default: 0 | plus: 0
+  if compare_extra > compare_base
+    assign compare_at = compare_extra
+  endif
   assign price = target.price
   assign available = target.available | default: false
   assign on_sale = false

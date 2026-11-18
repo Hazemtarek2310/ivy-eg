@@ -8,12 +8,23 @@
     assign on_sale = true
     assign pct = v.compare_at_price | minus: v.price | times: 100 | divided_by: v.compare_at_price
   endif
+  capture found_card_size
+    render 'ivy-pack-size', product: p
+  endcapture
+  assign card_pack_size = found_card_size | strip | plus: 0
   assign is_pack = false
-  for t in p.tags
-    if t contains 'pack-size:'
-      assign is_pack = true
-    endif
-  endfor
+  if card_pack_size > 1
+    assign is_pack = true
+  endif
+  # save_pairs: pairs to show a saving for. Build-your-pack products, plus ready-made packs
+  # such as "Cotton Candy - Pack of 2" (those keep their normal quick add).
+  assign save_pairs = card_pack_size
+  if save_pairs < 2
+    capture found_loose_size
+      render 'ivy-pack-size', product: p, loose: true
+    endcapture
+    assign save_pairs = found_loose_size | strip | plus: 0
+  endif
   assign size_idx = -1
   assign card_group = ''
   for t in p.tags
@@ -35,7 +46,7 @@
     endif
   endfor
 -%}
-<article class="pcard{% if second %} pcard--multi{% endif %}{% unless p.available %} is-sold-out{% endunless %}" data-product-id="{{ p.id }}" data-pcard>
+<article class="pcard{% if second %} pcard--multi{% endif %}{% unless p.available %} is-sold-out{% endunless %}" data-product-id="{{ p.id }}"{% if card_group != '' %} data-group="{{ card_group | escape }}"{% endif %} data-pcard>
   <div class="pcard-media">
     <a href="{{ p.url }}" class="pcard-link" aria-label="{{ p.title | escape }}" tabindex="-1">
       {%- if second -%}
@@ -53,6 +64,9 @@
           <span class="pcard-tag pcard-tag--sale">&minus;{{ pct }}%</span>
         {%- endif -%}
       </span>
+      {%- if save_pairs > 1 and p.available -%}
+        <span class="pcard-save">{% render 'ivy-packs', mode: 'saving', style: 'card', product: p, price: v.price, pairs: 0 %}</span>
+      {%- endif -%}
     </a>
 
     {%- if p.available -%}
@@ -93,8 +107,20 @@
   <div class="pcard-body">
     <div class="pcard-row">
       <h3 class="pcard-title"><a href="{{ p.url }}">{{ p.title | escape }}</a></h3>
-      <p class="pcard-price">
-        {%- if on_sale -%}
+      <p class="pcard-price{% if save_pairs > 1 %} pcard-price--pack{% endif %}">
+        {%- liquid
+          assign card_full = 0
+          if save_pairs > 1 and p.available
+            capture found_card_full
+              render 'ivy-packs', mode: 'saving', style: 'full', product: p, price: v.price, pairs: 0
+            endcapture
+            assign card_full = found_card_full | strip | plus: 0
+          endif
+        -%}
+        {%- if card_full > v.price -%}
+          <s class="price--was">{{ card_full | money }}</s>
+          <span class="price--sale">{{ v.price | money }}</span>
+        {%- elsif on_sale -%}
           <span class="price--sale">{{ v.price | money }}</span>
           <s class="price--was">{{ v.compare_at_price | money }}</s>
         {%- else -%}

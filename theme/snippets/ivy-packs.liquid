@@ -1,0 +1,165 @@
+{%- comment -%}
+  Pack savings, worked out in one place (product page, product cards, pack builder, cart drawer).
+
+  Single price = the cheapest single pair in the pack collection ("singles", else all products),
+  so a saving is never overstated. Saving = single price x pairs - pack price; nothing shows when
+  that is 0 or less. Wording is "Save X vs N singles", never a struck-through "worth" price.
+
+  Accepts:
+  - mode: 'saving' | 'nudge' | 'json'
+  - product: the pack ('saving') or the single being viewed ('nudge')
+  - price: price in cents (optional, defaults to the product's selected variant)
+  - pairs: pairs in the pack (optional for 'saving'; worked out from the product otherwise)
+  - style: 'pdp' | 'card' | 'tab' | 'full' (for 'saving'; 'full' prints what the pairs cost as singles, in cents)
+  Ready-made packs ("... - Pack of 2") count too, but only when their product type is blank or the
+  same as the singles' type, so e.g. socks never get a boxer saving.
+  - coll: the collection packs are built from (optional)
+{%- endcomment -%}
+{%- liquid
+  assign src = coll | default: collections['singles'] | default: collections.all
+  assign single = 0
+  assign single_any = 0
+  assign single_ids = ''
+  assign single_type = ''
+  if mode == 'json' or mode == 'nudge' or mode == 'saving'
+    for s in src.products limit: 50
+      assign s_low = s.title | downcase
+      if s_low contains 'pack' or s.tags contains 'pack'
+        continue
+      endif
+      capture found_s
+        render 'ivy-pack-size', product: s
+      endcapture
+      assign s_pairs = found_s | strip | plus: 0
+      if s_pairs > 0 or s.price_min <= 0
+        continue
+      endif
+      assign single_ids = single_ids | append: ',' | append: s.id
+      if single_any == 0 or s.price_min < single_any
+        assign single_any = s.price_min
+      endif
+      if s.available
+        if single == 0 or s.price_min < single
+          assign single = s.price_min
+          assign single_type = s.type | downcase | strip
+        endif
+      endif
+    endfor
+    if single == 0
+      assign single = single_any
+    endif
+  endif
+-%}
+
+{%- case mode -%}
+  {%- when 'saving' -%}
+    {%- liquid
+      assign pairs = pairs | default: 0 | plus: 0
+      if pairs == 0
+        capture found_pairs
+          render 'ivy-pack-size', product: product, loose: true
+        endcapture
+        assign pairs = found_pairs | strip | plus: 0
+      endif
+      if product
+        assign this_type = product.type | downcase | strip
+        if this_type != blank and single_type != blank and this_type != single_type
+          assign pairs = 0
+        endif
+      endif
+      assign pack_price = price | default: product.selected_or_first_available_variant.price | plus: 0
+      assign full = single | times: pairs
+      assign save = full | minus: pack_price
+    -%}
+    {%- if pairs > 1 and single > 0 and save > 0 -%}
+      {%- capture save_txt -%}{% render 'ivy-egp', cents: save %}{%- endcapture -%}
+      {%- case style -%}
+        {%- when 'full' -%}{{ full }}
+        {%- when 'card' -%}
+          <span class="pcard-tag pcard-tag--sale ivy-save--card">Save {{ save_txt }}</span>
+        {%- when 'tab' -%}
+          <span class="ivy-save ivy-save--tab">Save {{ save_txt }}</span>
+        {%- else -%}
+          <p class="ivy-save ivy-save--pdp" data-pack-saving>Save {{ save_txt }}</p>
+      {%- endcase -%}
+    {%- endif -%}
+
+  {%- when 'nudge' -%}
+    {%- liquid
+      capture found_size
+        render 'ivy-pack-size', product: product
+      endcapture
+      assign this_size = found_size | strip | plus: 0
+      assign this_id = ',' | append: product.id
+      assign in_packs = false
+      assign probe = single_ids | append: ','
+      assign needle = this_id | append: ','
+      if probe contains needle
+        assign in_packs = true
+      endif
+      assign unit = price | default: product.selected_or_first_available_variant.price | plus: 0
+      assign best = nil
+      assign best_size = 0
+      if this_size == 0 and in_packs
+        for p in collections.all.products limit: 50
+          unless p.available
+            continue
+          endunless
+          capture found_p
+            render 'ivy-pack-size', product: p
+          endcapture
+          assign p_pairs = found_p | strip | plus: 0
+          if p_pairs > 1
+            if best_size == 0 or p_pairs < best_size
+              assign best = p
+              assign best_size = p_pairs
+            endif
+          endif
+        endfor
+      endif
+    -%}
+    {%- if best -%}
+      {%- liquid
+        assign full = unit | times: best_size
+        assign save = full | minus: best.price
+      -%}
+      {%- if save > 0 -%}
+        <p class="ivy-nudge">
+          {%- capture nudge_price -%}{% render 'ivy-egp', cents: best.price %}{%- endcapture -%}{%- capture nudge_save -%}{% render 'ivy-egp', cents: save %}{%- endcapture -%}
+          <span>Or get {{ best_size }} for {{ nudge_price }} and save {{ nudge_save }}.</span>
+          <a href="{{ best.url }}">Build a pack</a>
+        </p>
+      {%- endif -%}
+    {%- endif -%}
+
+  {%- when 'json' -%}
+    {%- liquid
+      assign ids = single_ids | remove_first: ','
+    -%}
+    {"single": {{ single }}, "singles": [{{ ids }}], "fixed": [
+      {%- assign first = true -%}
+      {%- for p in collections.all.products limit: 50 -%}
+        {%- capture strict_p -%}{%- render 'ivy-pack-size', product: p -%}{%- endcapture -%}
+        {%- capture loose_p -%}{%- render 'ivy-pack-size', product: p, loose: true -%}{%- endcapture -%}
+        {%- assign strict_pairs = strict_p | strip | plus: 0 -%}
+        {%- assign loose_pairs = loose_p | strip | plus: 0 -%}
+        {%- assign p_type = p.type | downcase | strip -%}
+        {%- if strict_pairs == 0 and loose_pairs > 1 -%}
+          {%- if p_type == blank or single_type == blank or p_type == single_type -%}
+            {%- unless first -%},{%- endunless -%}{%- assign first = false -%}
+            {"size": {{ loose_pairs }}, "url": {{ p.url | json }}}
+          {%- endif -%}
+        {%- endif -%}
+      {%- endfor -%}
+    ], "packs": [
+      {%- assign first = true -%}
+      {%- for p in collections.all.products limit: 50 -%}
+        {%- capture found_p -%}{%- render 'ivy-pack-size', product: p -%}{%- endcapture -%}
+        {%- assign p_pairs = found_p | strip | plus: 0 -%}
+        {%- if p_pairs > 1 and p.available -%}
+          {%- unless first -%},{%- endunless -%}{%- assign first = false -%}
+          {"size": {{ p_pairs }}, "price": {{ p.price }}, "url": {{ p.url | json }}, "title": {{ p.title | json }}}
+        {%- endif -%}
+      {%- endfor -%}
+    ]}
+{%- endcase -%}

@@ -43,8 +43,11 @@ export function initVariantPicker() {
       if (priceEl) {
         const money = (cents) => formatMoney(cents);
         const priceContainer = priceEl.querySelector('.price__container') || priceEl;
-        priceContainer.innerHTML = variant.compare_at_price > variant.price
-          ? `<s class="price__compare">${money(variant.compare_at_price)}</s> <span class="price__regular">${money(variant.price)}</span>`
+        // Packs keep showing what the pairs cost as singles, struck through
+        const packCompare = parseInt(priceEl.querySelector('[data-pack-compare]')?.dataset.packCompare || '0', 10);
+        const compare = Math.max(variant.compare_at_price || 0, packCompare);
+        priceContainer.innerHTML = compare > variant.price
+          ? `<s class="price__compare">${money(compare)}</s> <span class="price__regular">${money(variant.price)}</span>`
           : `<span class="price__regular">${money(variant.price)}</span>`;
       }
 

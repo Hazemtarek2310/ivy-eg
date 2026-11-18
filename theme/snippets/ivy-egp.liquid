@@ -1,0 +1,15 @@
+{%- comment -%}
+  Prints an amount in cents as whole Egyptian pounds, e.g. 25000 -> "250 EGP", 105000 -> "1,050 EGP".
+  Used for the pack savings so they always read "Save 250 EGP", whatever the store's money format is.
+  Accepts: cents
+{%- endcomment -%}
+{%- liquid
+  assign pounds = cents | plus: 0 | divided_by: 100.0 | round | plus: 0
+  if pounds >= 1000
+    assign th = pounds | divided_by: 1000 | floor
+    assign rest = pounds | modulo: 1000 | plus: 1000 | append: '' | slice: 1, 3
+    echo th | append: ',' | append: rest | append: ' EGP'
+  else
+    echo pounds | append: ' EGP'
+  endif
+-%}

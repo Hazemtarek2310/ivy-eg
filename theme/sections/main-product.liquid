@@ -14,25 +14,21 @@
       endif
     endif
   endfor
-  for t in product.tags
-    if t contains 'pack-size:' and has_pack
-      assign tag_size = t | remove: 'pack-size:' | strip | plus: 0
-      if tag_size > 0
-        assign pack_size = tag_size
-      endif
+  if has_pack
+    capture found_size
+      render 'ivy-pack-size', product: product
+    endcapture
+    assign found_size = found_size | strip | plus: 0
+    if found_size > 0
+      assign pack_size = found_size
+    endif
+  endif
+  assign pack_coll = nil
+  for b in section.blocks
+    if b.type == 'pack_builder' and b.settings.collection != blank
+      assign pack_coll = b.settings.collection
     endif
   endfor
-  if has_pack
-    assign title_low = product.title | downcase
-    for n in (2..8)
-      assign pat_a = n | append: ' pack'
-      assign pat_b = n | append: '-pack'
-      assign pat_c = 'pack of ' | append: n
-      if title_low contains pat_a or title_low contains pat_b or title_low contains pat_c
-        assign pack_size = n
-      endif
-    endfor
-  endif
   for t in product.tags
     if t contains 'group:'
       assign has_group = true
@@ -47,7 +43,37 @@
         <h1 class="pdp-title" {{ block.shopify_attributes }}>{{ product.title | escape }}</h1>
       {%- when 'price' -%}
         <div class="pdp-price" data-product-price {{ block.shopify_attributes }}>
-          {% render 'price', product: product, use_variant: true, show_badges: false, class: 'product__price' %}
+          {%- liquid
+            # Ready-made packs ("Cotton Candy - Pack of 2") show their saving too
+            assign ready_pairs = 0
+            unless has_pack
+              capture found_ready
+                render 'ivy-pack-size', product: product, loose: true
+              endcapture
+              assign ready_pairs = found_ready | strip | plus: 0
+            endunless
+            assign pack_full = 0
+            if has_pack
+              capture found_full
+                render 'ivy-packs', mode: 'saving', style: 'full', product: product, price: current_variant.price, pairs: pack_size, coll: pack_coll
+              endcapture
+              assign pack_full = found_full | strip | plus: 0
+            elsif ready_pairs > 1
+              capture found_full
+                render 'ivy-packs', mode: 'saving', style: 'full', product: product, price: current_variant.price, pairs: 0
+              endcapture
+              assign pack_full = found_full | strip | plus: 0
+            endif
+          -%}
+          {%- if pack_full > 0 -%}<span hidden data-pack-compare="{{ pack_full }}"></span>{%- endif -%}
+          {% render 'price', product: product, use_variant: true, show_badges: false, class: 'product__price', compare_cents: pack_full %}
+          {%- if has_pack -%}
+            {% render 'ivy-packs', mode: 'saving', style: 'pdp', product: product, price: current_variant.price, pairs: pack_size, coll: pack_coll %}
+          {%- elsif ready_pairs > 1 -%}
+            {% render 'ivy-packs', mode: 'saving', style: 'pdp', product: product, price: current_variant.price, pairs: 0 %}
+          {%- elsif block.settings.show_pack_nudge != false -%}
+            {% render 'ivy-packs', mode: 'nudge', product: product, price: current_variant.price %}
+          {%- endif -%}
         </div>
       {%- when 'description' -%}
         {%- if product.description != blank -%}
@@ -72,7 +98,7 @@
   {%- endfor -%}
   <details class="pdp-acc">
     <summary><span>Shipping</span><span class="pdp-acc__icon" aria-hidden="true"></span></summary>
-    <div class="pdp-acc__body rte"><p>Cash on delivery is available. Cairo and Giza: 75 EGP, 1 to 3 days, opening the package allowed. Alexandria and Damietta: 120 EGP, 5 days, opening the package not allowed. Other governorates are not available at the moment.{% if shop.shipping_policy != blank %} <a href="{{ shop.shipping_policy.url }}">Shipping policy</a>{% endif %}</p></div>
+    <div class="pdp-acc__body rte"><p>Cash on delivery is available. We deliver to all governorates in Egypt, and your delivery fee is shown at checkout.{% if shop.shipping_policy != blank %} <a href="{{ shop.shipping_policy.url }}">Shipping policy</a>{% endif %}</p></div>
   </details>
   <details class="pdp-acc">
     <summary><span>Size guide</span><span class="pdp-acc__icon" aria-hidden="true"></span></summary>
@@ -129,14 +155,6 @@
               <div class="pdp-actions" {{ block.shopify_attributes }}>
                 {% render 'buy-buttons', product: product, block: block, form: form, show_dynamic_checkout: false %}
               </div>
-        {%- endif -%}{%- endfor -%}
-        {%- for block in section.blocks -%}{%- if block.type == 'shipping_info' -%}
-              <ul class="pdp-perks" {{ block.shopify_attributes }}>
-                <li>Cash on delivery available</li>
-                <li>Cairo &amp; Giza: 75 EGP, 1 to 3 days</li>
-                <li>Alexandria &amp; Damietta: 120 EGP, 5 days</li>
-                <li>Underwear can't be returned or exchanged, except for defects or a wrong size/color sent.{% if shop.refund_policy != blank %} <a href="{{ shop.refund_policy.url }}">Policy</a>{% endif %}</li>
-              </ul>
         {%- endif -%}{%- endfor -%}
         {%- for block in section.blocks -%}{%- if block.type == '@app' -%}
               <div class="product__block--app" {{ block.shopify_attributes }}>{% render block %}</div>
@@ -216,6 +234,13 @@
           "type": "checkbox",
           "id": "show_badges",
           "label": "Show sale badge",
+          "default": true
+        },
+        {
+          "type": "checkbox",
+          "id": "show_pack_nudge",
+          "label": "Show \"Or get 3 for ...\" pack offer on single products",
+          "info": "Pack pages always show how much the pack saves.",
           "default": true
         }
       ]

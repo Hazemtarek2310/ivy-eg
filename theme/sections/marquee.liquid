@@ -5,7 +5,6 @@
   <p class="visually-hidden">
     {%- for block in section.blocks -%}{{ block.settings.text | escape }}{% unless forloop.last %}, {% endunless %}{%- endfor -%}
   </p>
-  <button type="button" class="ivy-marquee__toggle" data-marquee-toggle aria-pressed="false" aria-label="Pause scrolling text" data-label-pause="Pause scrolling text" data-label-play="Play scrolling text"><span aria-hidden="true" class="ivy-marquee__icon"></span></button>
   <div class="ivy-marquee__track" aria-hidden="true">
     {%- for group in (1..2) -%}
       <div class="ivy-marquee__group">

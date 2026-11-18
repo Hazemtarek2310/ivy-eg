@@ -1,26 +1,23 @@
 {% comment %}
-  Cart drawer line items (SSR + structure reference).
+  Cart drawer line items for the first page load. cart.js redraws them (same markup) after every change.
   Accepts:
   - cart: {Object} (required)
 {% endcomment %}
 {%- for item in cart.items -%}
   <div class="cart-drawer__item" data-cart-item data-key="{{ item.key }}" role="listitem">
-    <div class="cart-drawer__item-media">
+    <a href="{{ item.url }}" class="cart-drawer__item-media" tabindex="-1" aria-hidden="true">
       {%- if item.image -%}
-        {{
-          item.image
-          | image_url: width: 160
-          | image_tag:
-            class: 'cart-drawer__item-image',
-            loading: 'lazy',
-            width: 80,
-            height: 80,
-            alt: item.title | escape
-        }}
+        {{ item.image | image_url: width: 200 | image_tag: class: 'cart-drawer__item-image', loading: 'lazy', width: 80, height: 100, alt: '' }}
       {%- endif -%}
-    </div>
+    </a>
     <div class="cart-drawer__item-details">
-      <a href="{{ item.url }}" class="cart-drawer__item-title">{{ item.product.title | escape }}</a>
+      <div class="cart-drawer__item-top">
+        <a href="{{ item.url }}" class="cart-drawer__item-title">{{ item.product.title | escape }}</a>
+        <p class="cart-drawer__item-price">
+          {%- if item.original_line_price > item.final_line_price -%}<s class="cart-drawer__item-was">{{ item.original_line_price | money }}</s>{%- endif -%}
+          <span>{{ item.final_line_price | money }}</span>
+        </p>
+      </div>
       {%- unless item.variant.title == 'Default Title' -%}
         <p class="cart-drawer__item-variant">{{ item.variant.title | escape }}</p>
       {%- endunless -%}
@@ -32,28 +29,14 @@
           {%- endunless -%}
         {%- endfor -%}
       </ul>
-      <p class="cart-drawer__item-price">{{ item.final_line_price | money }}</p>
+      {%- if item.quantity > 1 -%}<p class="cart-drawer__item-unit">{{ item.final_price | money }} each</p>{%- endif -%}
       <div class="cart-drawer__item-actions">
         <div class="quantity" data-quantity>
-          <button type="button" class="quantity__button" data-quantity-minus aria-label="−">
-            <span aria-hidden="true">−</span>
-          </button>
-          <input
-            type="number"
-            class="quantity__input"
-            value="{{ item.quantity }}"
-            min="0"
-            data-quantity-input
-            data-line-key="{{ item.key }}"
-            aria-label="{{ 'cart.general.quantity' | t }}"
-          >
-          <button type="button" class="quantity__button" data-quantity-plus aria-label="+">
-            <span aria-hidden="true">+</span>
-          </button>
+          <button type="button" class="quantity__button" data-quantity-minus aria-label="Decrease quantity of {{ item.product.title | escape }}"><span aria-hidden="true">−</span></button>
+          <input type="number" class="quantity__input" value="{{ item.quantity }}" min="0" inputmode="numeric" data-quantity-input data-line-key="{{ item.key }}" aria-label="{{ 'cart.general.quantity' | t }}: {{ item.product.title | escape }}">
+          <button type="button" class="quantity__button" data-quantity-plus aria-label="Increase quantity of {{ item.product.title | escape }}"><span aria-hidden="true">+</span></button>
         </div>
-        <button type="button" class="cart-drawer__remove" data-remove-line="{{ item.key }}">
-          {{ 'cart.general.remove' | t }}
-        </button>
+        <button type="button" class="cart-drawer__remove" data-remove-line="{{ item.key }}" aria-label="{{ 'cart.general.remove' | t }}: {{ item.product.title | escape }}">{{ 'cart.general.remove' | t }}</button>
       </div>
     </div>
   </div>

@@ -10,15 +10,44 @@
       {%- if section.settings.heading != blank -%}<h2 class="pdp-related__title">{{ section.settings.heading | escape }}</h2>{%- endif -%}
       <a class="pdp-related__all" href="{{ routes.all_products_collection_url }}">{{ 'sections.featured_collection.view_all' | t }}</a>
     </header>
-    <div class="pcard-grid">
-      {%- assign seen_groups = '' -%}
-      {%- for t in product.tags -%}{%- if t contains 'group:' -%}{%- assign seen_groups = seen_groups | append: '|' | append: t -%}{%- endif -%}{%- endfor -%}
-      {%- for item in collections.all.products -%}
+    {%- if recommendations.performed? -%}
+      {%- comment -%} Asked for by recommendations.js: Shopify's picks, one per colour group. {%- endcomment -%}
+      <div class="pcard-grid" data-recs-grid>
+        {%- assign seen_groups = '' -%}
+        {%- for item in recommendations.products -%}
+          {%- liquid
+            assign group_key = ''
+            for t in item.tags
+              if t contains 'group:'
+                assign group_key = '|' | append: t | append: '|'
+                break
+              endif
+            endfor
+            if group_key != '' and seen_groups contains group_key
+              continue
+            endif
+            assign seen_groups = seen_groups | append: group_key
+          -%}
+          {% render 'product-card', product: item, lazy_load: true %}
+        {%- endfor -%}
+      </div>
+    {%- else -%}
+      {%- assign own_groups = '' -%}
+      {%- for t in product.tags -%}{%- if t contains 'group:' -%}{%- assign own_groups = own_groups | append: '|' | append: t | append: '|' -%}{%- endif -%}{%- endfor -%}
+      <product-recommendations
+        data-url="{{ routes.product_recommendations_url }}?section_id={{ section.id }}&product_id={{ product.id }}&limit=12&intent=related"
+        data-limit="{{ limit }}"
+        data-exclude-groups="{{ own_groups | escape }}"
+      >
+        {%- comment -%} Shown at once and kept when Shopify has no recommendations yet. {%- endcomment -%}
+        <div class="pcard-grid" data-recs-grid>
+          {%- assign seen_groups = own_groups -%}
+          {%- for item in collections.all.products -%}
 {%- liquid
   assign group_key = ''
   for t in item.tags
     if t contains 'group:'
-      assign group_key = t
+      assign group_key = '|' | append: t | append: '|'
       break
     endif
   endfor
@@ -26,15 +55,17 @@
   if group_key != '' and seen_groups contains group_key
     assign skip = true
   elsif group_key != ''
-    assign seen_groups = seen_groups | append: '|' | append: group_key
+    assign seen_groups = seen_groups | append: group_key
   endif
 -%}
-        {%- if item.id != product.id and shown < limit and skip == false -%}
-          {% render 'product-card', product: item, lazy_load: true %}
-          {%- assign shown = shown | plus: 1 -%}
-        {%- endif -%}
-      {%- endfor -%}
-    </div>
+            {%- if item.id != product.id and shown < limit and skip == false -%}
+              {% render 'product-card', product: item, lazy_load: true %}
+              {%- assign shown = shown | plus: 1 -%}
+            {%- endif -%}
+          {%- endfor -%}
+        </div>
+      </product-recommendations>
+    {%- endif -%}
   </div>
 </section>
 

@@ -1,0 +1,35 @@
+{%- comment -%}
+  Cart drawer suggestions. Never placed on a page: cart.js asks Shopify's recommendations endpoint for it
+  (section_id=cart-recs) and filters out what is already in the cart. One product per colour group.
+{%- endcomment -%}
+<div class="cart-recs" data-cart-recs-result>
+  {%- if recommendations.performed? and recommendations.products_count > 0 -%}
+    {%- assign seen_groups = '' -%}
+    {%- for item in recommendations.products -%}
+      {%- liquid
+        assign group_key = ''
+        for t in item.tags
+          if t contains 'group:'
+            assign group_key = '|' | append: t | append: '|'
+            break
+          endif
+        endfor
+        if group_key != '' and seen_groups contains group_key
+          continue
+        endif
+        assign seen_groups = seen_groups | append: group_key
+        unless item.available
+          continue
+        endunless
+      -%}
+      {% render 'product-card', product: item, lazy_load: true %}
+    {%- endfor -%}
+  {%- endif -%}
+</div>
+
+{% schema %}
+{
+  "name": "Cart suggestions",
+  "settings": []
+}
+{% endschema %}

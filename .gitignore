@@ -25,3 +25,9 @@ dist-ssr
 
 
 .vercel
+
+# Theme Access password for the Shopify CLI (never commit)
+.env.shopify
+
+# Theme backups made with the Shopify CLI
+*.zip

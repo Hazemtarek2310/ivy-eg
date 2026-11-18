@@ -1,0 +1,33 @@
+{%- comment -%}
+  Prints how many pairs a pack product holds, or 0 when it is not a pack.
+  Tag "pack-size:N" first. On products using the "pack" product template, "N pack", "N-pack" or
+  "pack of N" (N = 2..8) in the title wins over the tag. Titles alone never make a product a pack,
+  so something like "3 Pack Socks" on the normal template is not treated as a boxer pack.
+  Use: capture n; render 'ivy-pack-size', product: p; endcapture; assign n = n | strip | plus: 0
+  With loose: true the title counts on any template. That is only used to show savings on
+  ready-made packs (e.g. "Cotton Candy - Pack of 2"), never to turn a product into a build-your-pack.
+  Accepts: product, loose (optional)
+{%- endcomment -%}
+{%- liquid
+  assign n = 0
+  for t in product.tags
+    if t contains 'pack-size:'
+      assign tag_size = t | remove: 'pack-size:' | strip | plus: 0
+      if tag_size > 0
+        assign n = tag_size
+      endif
+    endif
+  endfor
+  if product.template_suffix == 'pack' or loose
+    assign title_low = product.title | downcase
+    for k in (2..8)
+      assign pat_a = k | append: ' pack'
+      assign pat_b = k | append: '-pack'
+      assign pat_c = 'pack of ' | append: k
+      if title_low contains pat_a or title_low contains pat_b or title_low contains pat_c
+        assign n = k
+      endif
+    endfor
+  endif
+  echo n
+-%}

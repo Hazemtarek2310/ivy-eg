@@ -48,3 +48,13 @@
 @media(max-width:600px){.pb__row{flex-direction:column}.pb__add{min-height:52px}.pb__slots li,.pb__slot{width:84px}.pb__slot{height:84px}}
 
 .pb__out{margin:12px 0 0;padding:12px 16px;border:1px solid #c0392b;border-radius:var(--radius-md,12px);color:#c0392b;font-size:14px;text-align:center}
+
+/* How-to text and designs locked until a size is chosen */
+.pb__how{margin:0 0 24px}
+.pb__how-title{margin:0 0 6px;font-size:16px;font-weight:600;color:#0a0a0a}
+.pb__how-text{margin:0;font-size:15px;line-height:1.6;color:rgba(var(--rgb-fg,10,10,10),.6)}
+.pb__lock-note{margin:0 0 4px;font-size:13px;color:rgba(var(--rgb-fg,10,10,10),.6)}
+.pb__designs.is-locked .pb__design{opacity:.35;filter:grayscale(1);cursor:not-allowed}
+.pb__designs.is-locked .pb__design:hover{opacity:.35}
+.pb__design{transition:opacity .3s,filter .3s}
+@media(prefers-reduced-motion:reduce){.pb__design{transition:none}}

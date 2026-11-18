@@ -16,12 +16,18 @@
   </header>
 
   <div class="pb__tabs" role="group" aria-label="Pack size">
-    <button type="button" class="pb__tab is-active" data-pack-size="3" aria-pressed="true">Pack of 3 <span>{{ p3 | times: 100 | money_without_trailing_zeros }}</span></button>
-    <button type="button" class="pb__tab" data-pack-size="4" aria-pressed="false">Pack of 4 <span>{{ p4 | times: 100 | money_without_trailing_zeros }}</span></button>
+    {%- assign p3_cents = p3 | times: 100 -%}
+    {%- assign p4_cents = p4 | times: 100 -%}
+    <button type="button" class="pb__tab is-active" data-pack-size="3" aria-pressed="true">Pack of 3 <span>{{ p3_cents | money_without_trailing_zeros }}</span>{% render 'ivy-packs', mode: 'saving', style: 'tab', price: p3_cents, pairs: 3, coll: src %}</button>
+    <button type="button" class="pb__tab" data-pack-size="4" aria-pressed="false">Pack of 4 <span>{{ p4_cents | money_without_trailing_zeros }}</span>{% render 'ivy-packs', mode: 'saving', style: 'tab', price: p4_cents, pairs: 4, coll: src %}</button>
   </div>
   {%- endunless -%}
 
   <section class="pb__step pb__step--sizes" aria-labelledby="pb-sizes" data-sizes-wrap hidden>
+    <div class="pb__how">
+      <p class="pb__how-title">How to build your pack.</p>
+      <p class="pb__how-text">First choose your size. Then pick the designs you like, choose how many pairs of each, and tap “Add to pack” when you’re done.</p>
+    </div>
     <h2 id="pb-sizes" class="pb__h">Sizes</h2>
     <div class="pb__chips pb__chips--sizes" role="group" aria-label="Sizes" data-sizes></div>
   </section>
@@ -29,6 +35,7 @@
   <section class="pb__step" aria-labelledby="pb-designs">
     <h2 id="pb-designs" class="pb__h">Available designs</h2>
     <div class="pb__picked" data-picked></div>
+    <p class="pb__lock-note" data-designs-note hidden>Choose your size above to unlock the designs.</p>
     <div class="pb__designs" role="radiogroup" aria-label="Designs" data-designs></div>
     <div class="pb__opts" data-options></div>
     <div class="pb__row">
@@ -50,7 +57,6 @@
   <div class="pb__cart">
     <button type="button" class="pb__buy" data-add-to-cart disabled><span>Add to bag</span><span data-total></span></button>
     <p class="pb__out" role="alert" data-pack-out hidden>This pack is currently sold out.</p>
-    <p class="pb__note">Your pack is added to your bag as one item, with your chosen designs listed under it.</p>
   </div>
 
   <script type="application/json" data-pack-data>

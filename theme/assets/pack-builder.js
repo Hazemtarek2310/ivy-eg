@@ -114,20 +114,27 @@
     }).join('');
   }
 
+  // Designs stay greyed out (and can't be picked) until a size is chosen, when the products have sizes
+  function needsSize() { return allSizes.length > 0 && !state.sizeVal; }
+
   function renderDesigns() {
+    var locked = needsSize();
+    els.designs.classList.toggle('is-locked', locked);
+    var note = root.querySelector('[data-designs-note]');
+    if (note) note.hidden = !locked;
     els.designs.innerHTML = products.map(function (p) {
-      var on = state.product && state.product.id === p.id;
+      var on = !locked && state.product && state.product.id === p.id;
       var ok = availInSize(p);
-      return '<button type="button" class="pb__design' + (on ? ' is-on' : '') + (ok ? '' : ' is-out') + '" role="radio" aria-checked="' + on + '" data-design="' + p.id + '" aria-label="' + esc(p.title) + (ok ? '' : ', sold out in this size') + '">' +
+      return '<button type="button" class="pb__design' + (on ? ' is-on' : '') + (ok ? '' : ' is-out') + '" role="radio" aria-checked="' + on + '"' + (locked ? ' disabled aria-disabled="true"' : '') + ' data-design="' + p.id + '" aria-label="' + esc(p.title) + (locked ? ', choose a size first' : (ok ? '' : ', sold out in this size')) + '">' +
         (p.image ? '<img src="' + esc(p.image) + '" alt="" loading="lazy" width="66" height="66">' : '') + '</button>';
     }).join('');
     var p = state.product;
-    els.picked.innerHTML = p ? '<p class="pb__name">' + esc(p.title) + '</p>' + (p.type ? '<p class="pb__type">' + esc(p.type) + '</p>' : '') : '';
+    els.picked.innerHTML = p && !locked ? '<p class="pb__name">' + esc(p.title) + '</p>' + (p.type ? '<p class="pb__type">' + esc(p.type) + '</p>' : '') : '';
   }
 
   function renderOptions() {
     var p = state.product;
-    if (!p) { els.options.innerHTML = ''; return; }
+    if (!p || needsSize()) { els.options.innerHTML = ''; return; }
     var si = sizeIdx(p);
     els.options.innerHTML = p.options.map(function (o, i) {
       if (i === si || o.values.length < 2) return '';
@@ -196,6 +203,7 @@
       state.qty = 1; refresh(); return;
     }
     if ((t = e.target.closest('[data-design]'))) {
+      if (needsSize()) { setMsg('Choose a size first'); return; }
       var p = products.filter(function (x) { return String(x.id) === t.dataset.design; })[0];
       if (p) { selectProduct(p); refresh(); showPreview(p); }
       return;

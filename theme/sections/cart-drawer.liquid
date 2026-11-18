@@ -7,7 +7,7 @@
   role="dialog"
 >
   <div class="drawer__header">
-    <h2 id="CartDrawerTitle" class="drawer__title">{{ 'cart.drawer.title' | t }}</h2>
+    <h2 id="CartDrawerTitle" class="drawer__title">{{ 'cart.drawer.title' | t }} <span class="cart-drawer__count" data-cart-drawer-count>{% if cart.item_count > 0 %}({{ cart.item_count }}){% endif %}</span></h2>
     <button type="button" class="site-header__icon-btn" data-cart-drawer-close aria-label="{{ 'general.close' | t }}">
       {% render 'icon', icon: 'close' %}
     </button>
@@ -26,6 +26,32 @@
       <a href="{{ routes.all_products_collection_url }}" class="btn btn--primary btn--pill">
         {{ 'general.continue_shopping' | t }}
       </a>
+      {%- if section.settings.show_empty_products -%}
+        {%- assign empty_src = section.settings.empty_collection | default: collections.all -%}
+        {%- assign shown = 0 -%}
+        {%- capture empty_list -%}
+          {%- for p in empty_src.products limit: 12 -%}
+            {%- if p.available and shown < 4 -%}
+              <li>
+                <a href="{{ p.url }}" class="cart-drawer__mini">
+                  {%- if p.featured_media -%}
+                    {{ p.featured_media | image_url: width: 300 | image_tag: loading: 'lazy', class: 'cart-drawer__mini-img', alt: '' }}
+                  {%- endif -%}
+                  <span class="cart-drawer__mini-name">{{ p.title | escape }}</span>
+                  <span class="cart-drawer__mini-price">{{ p.price | money }}</span>
+                </a>
+              </li>
+              {%- assign shown = shown | plus: 1 -%}
+            {%- endif -%}
+          {%- endfor -%}
+        {%- endcapture -%}
+        {%- if shown > 0 -%}
+          <div class="cart-drawer__empty-picks">
+            <p class="cart-drawer__block-title">{{ section.settings.empty_heading | escape }}</p>
+            <ul class="cart-drawer__mini-grid" role="list">{{ empty_list }}</ul>
+          </div>
+        {%- endif -%}
+      {%- endif -%}
     </div>
 
     <div class="cart-drawer__items" data-cart-drawer-items role="list">
@@ -33,6 +59,38 @@
         {% render 'cart-drawer-items', cart: cart %}
       {%- endif -%}
     </div>
+
+    {%- if section.settings.enable_note -%}
+      <details class="cart-drawer__note" data-cart-note-wrap {% if cart.item_count == 0 %}hidden{% endif %}>
+        <summary class="cart-drawer__note-summary">{{ 'cart.general.note' | t }}</summary>
+        <label class="visually-hidden" for="CartDrawerNote">{{ 'cart.general.note' | t }}</label>
+        <textarea
+          id="CartDrawerNote"
+          class="field__input cart-drawer__note-input"
+          name="note"
+          form="CartDrawerCheckout"
+          maxlength="500"
+          rows="2"
+          data-cart-note
+          placeholder="{{ 'cart.general.note_placeholder' | t }}"
+        >{{ cart.note }}</textarea>
+      </details>
+    {%- endif -%}
+    {%- if section.settings.show_pack_nudge -%}
+      <p class="cart-drawer__pack-nudge" data-cart-pack-nudge role="status" hidden></p>
+    {%- endif -%}
+
+    {%- if section.settings.show_recs -%}
+      <div
+        class="cart-drawer__recs"
+        data-cart-recs
+        data-url="{{ routes.product_recommendations_url }}"
+        hidden
+      >
+        <p class="cart-drawer__block-title">{{ section.settings.recs_heading | escape }}</p>
+        <div class="cart-drawer__recs-list" data-cart-recs-list></div>
+      </div>
+    {%- endif -%}
 
     {%- if section.settings.show_upsell and section.blocks.size > 0 -%}
       <div class="cart-drawer__upsell" data-cart-drawer-upsell {% if cart.item_count == 0 %}hidden{% endif %}>
@@ -56,33 +114,36 @@
   </div>
 
   <div class="drawer__footer cart-drawer__footer" data-cart-drawer-footer {% if cart.item_count == 0 %}hidden{% endif %}>
-    {%- if section.settings.enable_note -%}
-      <details class="cart-drawer__note">
-        <summary class="cart-drawer__note-summary">{{ 'cart.general.note' | t }}</summary>
-        <label class="visually-hidden" for="CartDrawerNote">{{ 'cart.general.note' | t }}</label>
-        <textarea
-          id="CartDrawerNote"
-          class="field__input cart-drawer__note-input"
-          name="note"
-          rows="2"
-          data-cart-note
-          placeholder="{{ 'cart.general.note_placeholder' | t }}"
-        >{{ cart.note }}</textarea>
-      </details>
-    {%- endif -%}
 
+    <p class="cart-drawer__savings" data-cart-savings hidden></p>
     <div class="cart-drawer__footer-row">
       <span class="cart-drawer__subtotal-label">{{ 'cart.general.subtotal' | t }}</span>
       <span class="cart-drawer__subtotal-value" data-cart-subtotal>{{ cart.total_price | money }}</span>
     </div>
     <p class="cart-drawer__note-text">{{ 'cart.general.taxes_and_shipping_at_checkout' | t }}</p>
-    <div class="cart-drawer__actions">
+        <div class="cart-drawer__actions">
       <form action="{{ routes.cart_url }}" method="post" id="CartDrawerCheckout">
-        <button type="submit" name="checkout" class="btn btn--primary btn--pill">{{ 'cart.general.checkout' | t }}</button>
+        <button type="submit" name="checkout" class="btn btn--primary btn--pill cart-drawer__checkout">
+          <svg class="cart-drawer__lock" viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" focusable="false"><path d="M4.5 7V5a3.5 3.5 0 0 1 7 0v2M3 7h10v7H3z" fill="none" stroke="currentColor" stroke-width="1.3"/></svg>
+          <span>{{ 'cart.general.checkout' | t }}</span>
+        </button>
       </form>
     </div>
+    {%- if section.settings.trust_text != blank -%}
+      <ul class="cart-drawer__trust" role="list">
+        {%- assign trust_lines = section.settings.trust_text | newline_to_br | split: '<br />' -%}
+        {%- for line in trust_lines -%}
+          {%- assign line = line | strip -%}
+          {%- if line != blank -%}<li>{{ line | escape }}</li>{%- endif -%}
+        {%- endfor -%}
+      </ul>
+    {%- endif -%}
   </div>
 </aside>
+
+<script type="application/json" data-ivy-packs>
+  {%- render 'ivy-packs', mode: 'json' -%}
+</script>
 
 <script>
   (function () {
@@ -113,6 +174,58 @@
       "id": "enable_note",
       "label": "Enable order note",
       "default": true
+    },
+    {
+      "type": "header",
+      "content": "Selling more"
+    },
+    {
+      "type": "checkbox",
+      "id": "show_recs",
+      "label": "Suggest products from what's in the cart",
+      "info": "Uses Shopify's product recommendations. Products already in the cart are left out.",
+      "default": true
+    },
+    {
+      "type": "text",
+      "id": "recs_heading",
+      "label": "Suggestions heading",
+      "default": "Add to your order"
+    },
+    {
+      "type": "checkbox",
+      "id": "show_pack_nudge",
+      "label": "Suggest a pack when the cart has 2 or more single pairs",
+      "default": true
+    },
+    {
+      "type": "textarea",
+      "id": "trust_text",
+      "label": "Reassurance under the checkout button",
+      "info": "One line each. Leave empty to hide.",
+      "default": "Cash on delivery\nDelivery to all governorates"
+    },
+    {
+      "type": "checkbox",
+      "id": "show_empty_products",
+      "label": "Show products when the cart is empty",
+      "default": true
+    },
+    {
+      "type": "text",
+      "id": "empty_heading",
+      "label": "Empty cart heading",
+      "default": "Bestsellers"
+    },
+    {
+      "type": "collection",
+      "id": "empty_collection",
+      "label": "Empty cart products",
+      "info": "If empty, the first products in your store are shown."
+    },
+    {
+      "type": "header",
+      "content": "Hand-picked products"
     },
     {
       "type": "checkbox",
