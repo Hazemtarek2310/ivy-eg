@@ -349,13 +349,17 @@ export function checkBooks({ transactions, accounts, plans, partners }) {
 }
 
 /** Unit cost of a product on a date, from its cost history (null if no cost known). */
+/**
+ * The cost of one item on a date: the latest cost entered on or before that date. Orders before the product's
+ * first cost use that first cost (owners usually enter costs after the first sales; without this those sales
+ * would count as free and profit would look too high). null only when the product has no cost at all.
+ */
 export function costAt(history, date) {
   if (!history || !history.length) return null;
-  let chosen = null;
-  for (const c of [...history].sort((a, b) => a.effective_from.localeCompare(b.effective_from))) {
-    if (c.effective_from <= date) chosen = c;
-  }
-  return (chosen || null)?.unit_cost ?? null;
+  const sorted = [...history].sort((a, b) => a.effective_from.localeCompare(b.effective_from));
+  let chosen = sorted[0];
+  for (const c of sorted) if (c.effective_from <= date) chosen = c;
+  return chosen?.unit_cost ?? null;
 }
 
 // Purposes (see server/purpose.js, the same lists). Kept here so this file stays free of database imports.

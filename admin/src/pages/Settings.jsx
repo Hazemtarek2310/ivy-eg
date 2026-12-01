@@ -527,6 +527,7 @@ function IntegrationsTab() {
           <div className="grid g2">
             <ShopifyCard s={data.shopify} onChanged={reload} />
             <MetaCard m={data.meta} onChanged={reload} />
+            <TikTokCard t={data.tiktok} onChanged={reload} />
           </div>
           {can('integrations:manage') && (
             <>
@@ -860,6 +861,97 @@ function ShopifyActionsCard() {
   );
 }
 
+// TikTok Ads: connect with the app id + secret + auth code from TikTok's authorisation page (the dashboard swaps the
+// code for a token), or paste an access token you already have.
+function TikTokCard({ t, onChanged }) {
+  const { can } = useSession();
+  const toast = useToast();
+  const confirm = useConfirm();
+  const [busy, setBusy] = useState('');
+  const [mode, setMode] = useState('code');
+  const [f, setF] = useState({ app_id: '', secret: '', auth_code: '', access_token: '', advertiser_id: '', fx_rate: '' });
+  const set = setField(setF);
+  const manage = can('integrations:manage');
+
+  async function run(key, fn, msg) {
+    setBusy(key);
+    try { const res = await fn(); toast(msg(res)); onChanged(); } catch (e) { toast(e.message, 'bad'); } finally { setBusy(''); }
+  }
+  async function connect(e) {
+    e.preventDefault();
+    const body = mode === 'code'
+      ? { app_id: f.app_id, secret: f.secret, auth_code: f.auth_code.trim(), advertiser_id: f.advertiser_id, fx_rate: f.fx_rate }
+      : { access_token: f.access_token, advertiser_id: f.advertiser_id, fx_rate: f.fx_rate };
+    await run('connect', async () => {
+      const r = await put('/integrations/tiktok', body);
+      setF((x) => ({ ...x, secret: '', auth_code: '', access_token: '' }));
+      return r;
+    }, (r) => `TikTok Ads connected${r.account?.name ? `: ${r.account.name}` : ''}${r.account?.currency && r.account.currency !== 'EGP' ? ` (in ${r.account.currency}, set the exchange rate)` : ''}`);
+  }
+  async function disconnect() {
+    if (!(await confirm('Disconnect TikTok Ads? Spend already synced stays. New spend stops syncing until you connect again.', { confirmLabel: 'Disconnect' }))) return;
+    run('disconnect', () => put('/integrations/tiktok', { disconnect: true }), () => 'TikTok Ads disconnected');
+  }
+
+  return (
+    <Card title="TikTok Ads" actions={<Badge tone={t?.connected ? 'good' : ''}>{t?.connected ? 'Connected' : 'Not connected'}</Badge>}>
+      {t?.connected && (
+        <p className="faint" style={{ margin: '0 0 8px', fontSize: 13 }}>
+          Advertiser {t.advertiser_id}{t.fx_rate ? ` · 1 unit = ${t.fx_rate} EGP` : ''}
+        </p>
+      )}
+      <LastSync run={t?.last_run} />
+      {t?.connected && manage && (
+        <div className="row" style={{ gap: 8, flexWrap: 'wrap', marginTop: 12 }}>
+          <Btn kind="primary" disabled={!!busy} onClick={() => run('sync', () => post('/integrations/tiktok/sync', {}), (r) => `TikTok Ads synced${statText(r.stats) ? `: ${statText(r.stats)}` : ''}`)}>
+            {busy === 'sync' ? 'Syncing…' : 'Sync now'}
+          </Btn>
+          <Btn kind="danger" disabled={!!busy} onClick={disconnect}>Disconnect</Btn>
+        </div>
+      )}
+      {manage && (
+        <div style={{ borderTop: '1px solid var(--border)', marginTop: 16, paddingTop: 16 }}>
+          <h3 style={{ margin: '0 0 10px', fontSize: 14 }}>{t?.connected ? 'Replace connection' : 'Connect'}</h3>
+          <details style={{ marginBottom: 14 }} open={!t?.connected}>
+            <summary className="faint" style={{ cursor: 'pointer' }}>How to connect TikTok (one time, about 10 minutes plus TikTok's approval)</summary>
+            <ol style={{ paddingLeft: 20, color: 'var(--text-2)', fontSize: 13.5, marginBottom: 6 }}>
+              <li>Open <strong>business-api.tiktok.com</strong> and log in with the TikTok For Business account that has the IVY ad account. Click <strong>Become a developer</strong> and fill in the form.</li>
+              <li>Go to <strong>My apps → Create app</strong>. Name it <strong>IVY Dashboard</strong>, tick the <strong>Reporting</strong> permission (and Ad account read), and set the redirect URL to <code>https://admin.ivy-wear.com/</code>. Submit; TikTok usually approves within 1–2 days.</li>
+              <li>When it is approved, open the app, copy the <strong>Advertiser authorization URL</strong>, open it, choose the IVY ad account and confirm.</li>
+              <li>TikTok sends you back to admin.ivy-wear.com. Copy the <code>auth_code=</code> part of the address (everything after <code>auth_code=</code> up to the next <code>&amp;</code>). It works once and only for a short time.</li>
+              <li>Paste the app's <strong>App ID</strong> and <strong>Secret</strong> (on the app page) and the auth code below, then Connect.</li>
+            </ol>
+            <p className="faint" style={{ fontSize: 13, margin: 0 }}>The advertiser id is the long number under your account name in TikTok Ads Manager (or after <code>aadvid=</code> in its address).</p>
+          </details>
+          <div style={{ marginBottom: 12 }}>
+            <Seg label="How to connect" value={mode} onChange={setMode} options={[{ value: 'code', label: 'App ID + auth code' }, { value: 'token', label: 'Access token' }]} />
+          </div>
+          <form className="form" onSubmit={connect}>
+            {mode === 'code' ? (
+              <>
+                <Field label="App ID"><Input required autoComplete="off" value={f.app_id} onChange={set('app_id')} /></Field>
+                <Field label="Secret"><Input type="password" autoComplete="new-password" required value={f.secret} onChange={set('secret')} /></Field>
+                <Field label="Auth code" hint="From the address TikTok sent you back to, after auth_code="><Input required autoComplete="off" value={f.auth_code} onChange={set('auth_code')} /></Field>
+              </>
+            ) : (
+              <Field label="Access token"><Input type="password" autoComplete="new-password" required value={f.access_token} onChange={set('access_token')} /></Field>
+            )}
+            <Field label="Advertiser id" hint={mode === 'code' ? 'Leave empty if the login covers only the IVY ad account.' : 'The long number under your account name in TikTok Ads Manager.'}>
+              <Input inputMode="numeric" required={mode === 'token'} value={f.advertiser_id} onChange={set('advertiser_id')} />
+            </Field>
+            <Field label="Exchange rate (EGP per unit)" hint="Only if the TikTok ad account is not in EGP. Leave empty if it is.">
+              <Input inputMode="decimal" value={f.fx_rate} onChange={set('fx_rate')} />
+            </Field>
+            <div className="row end">
+              <Btn kind="primary" type="submit" disabled={!!busy}>{busy === 'connect' ? 'Connecting…' : 'Connect'}</Btn>
+            </div>
+          </form>
+        </div>
+      )}
+    </Card>
+  );
+}
+
 function MetaCard({ m, onChanged }) {
   const { can } = useSession();
   const toast = useToast();
@@ -936,7 +1028,7 @@ function MetaCard({ m, onChanged }) {
             <Field label="Access token">
               <Input type="password" autoComplete="new-password" required value={f.access_token} onChange={set('access_token')} />
             </Field>
-            <Field label="Ad account id" hint="Starts with act_.">
+            <Field label="Ad account id" hint="The number after act= in Ads Manager's address. With or without act_.">
               <Input required placeholder="act_1234567890" value={f.ad_account_id} onChange={set('ad_account_id')} />
             </Field>
             <Field label="Exchange rate (EGP per unit)" hint="Only if the ad account is not in EGP. Leave empty if it is.">

@@ -10,6 +10,7 @@ const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'ivy-admin-shopify-'));
 process.env.DATA_DIR = tmp;
 process.env.ADMIN_EMAIL = 'owner@test.local';
 process.env.ADMIN_PASSWORD = 'owner-password-123';
+process.env.PACK_HELPER_FROM = 'off'; // these tests cover the dashboard's own pack stock option, without the Cloudflare helper
 
 const { connect, db } = await import('../server/db.js');
 const { createApp, bootstrap } = await import('../server/app.js');

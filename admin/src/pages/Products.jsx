@@ -91,7 +91,9 @@ function ProductsTab() {
       ) },
       { key: 'margin', label: 'Margin', align: 'r', render: (p) => <span className={p.margin != null && p.margin < 0.3 ? 'bad' : ''}>{pct(p.margin, 0)}</span> },
     ] : []),
-    { key: 'stock', label: 'Stock', align: 'r', render: (p) => num(p.stock) },
+    { key: 'stock', label: 'Stock', align: 'r', sort: (p) => p.stock ?? -1e9, render: (p) => (p.pack
+      ? <span className="faint" title="A pack has no stock of its own: it is made from the single designs inside, so their stock is what counts.">From designs</span>
+      : num(p.stock)) },
     { key: 'units_30d', label: 'Sold (30 days)', align: 'r', render: (p) => num(p.units_30d) },
     { key: 'days_of_stock', label: 'Days of stock left', align: 'r', render: (p) => (
       p.days_of_stock == null ? '—' : p.days_of_stock < 14 ? <Badge tone="warn">{num(p.days_of_stock)}</Badge> : num(p.days_of_stock)
@@ -236,7 +238,8 @@ function ProductModal({ product: p, onClose, onChanged }) {
             { key: 'sku', label: 'SKU', render: (v) => v.sku || '—' },
             { key: 'price', label: 'Price', align: 'r', render: (v) => money(v.price) },
             { key: 'inventory', label: 'Stock', align: 'r', render: (v) => (
-              v.source !== 'shopify' && can('products:write')
+              p.pack ? <span className="faint" title={`Shopify shows ${v.shopify_inventory ?? '—'} for this pack; the real stock is the single designs inside, so it is not counted`}>From designs</span>
+                : v.source !== 'shopify' && can('products:write')
                 ? <VariantStock variant={v} onSaved={onChanged} />
                 : num(v.inventory)
             ) },
@@ -324,7 +327,7 @@ function CostForm({ product: p, onSaved }) {
   return (
     <Card title="Set cost" sub="Per item">
       <form className="form cols2" onSubmit={submit}>
-        <Field label="Effective from" hint="Orders before this date keep the old cost">
+        <Field label="Effective from" hint={(p.cost_history || []).length ? 'Orders before this date keep the old cost' : 'The first cost also counts for all earlier orders'}>
           <Input type="date" value={from} onChange={(e) => setFrom(e.target.value)} required />
         </Field>
         {isPack && <p className="faint full" style={{ margin: 0, fontSize: 12.5 }}>For packs, enter the total cost of all items in the pack.</p>}
@@ -644,13 +647,6 @@ function Packs() {
         <RangePicker value={range} onChange={setRange} />
       </PageActions>
 
-      <Banner tone="info">
-        <p style={{ margin: 0 }}>
-          Build-your-own packs arrive as one item, with the pieces listed in the order notes. Fixed packs, such as "Essential Basics - Pack of 2", do not list their pieces, so set what is inside each one once below.
-          The dashboard opens packs into real pieces for sizes, colours and restock.
-          The store sends a pack to Shopify as one item, so Shopify does not take its pieces out of the real products' stock by itself. Unless you already take them off by hand or with a bundles app, Shopify's stock is too high by the pieces sold in packs.
-        </p>
-      </Banner>
 
       <PackStock onChanged={changed} />
 
@@ -664,7 +660,7 @@ function Packs() {
             <Stat label="Packs sold" value={num(sumOf(packs, 'packs_sold'))} />
             <Stat label="Pieces inside them" value={num(sumOf(packs, 'pieces_sold'))} />
             <Stat label="Unmatched pieces" value={num(sumOf(mix.unmatched, 'units'))} foot={mix.unmatched.length ? `${num(mix.unmatched.length)} unclear ${mix.unmatched.length === 1 ? 'text' : 'texts'}` : null} title="Pieces in the order notes that do not match a size" />
-            <Stat label="Pieces Shopify never deducted" value={num(sumOf(gap, 'units'))} title="Unless you already take pack pieces off by hand or with a bundles app, Shopify's stock for these sizes is too high by this many pieces" />
+            <Stat label="Boxers to correct by hand" value={num(sumOf(gap, 'units'))} title="Boxers sold inside packs that Shopify still counts as in stock: build-your-own packs from before the pack stock helper started, and ready-made packs. Build-your-own packs after that are taken off automatically." />
           </div>
 
           {packs.length === 0 ? (
@@ -705,9 +701,10 @@ function Packs() {
             />
           </Card>
 
-          <Card title="Stock Shopify still shows for pieces sold in packs">
+          <Card title="Boxers Shopify still counts after they left in packs">
             <p className="faint" style={{ fontSize: 12.5, marginTop: 0 }}>
-              If you don't already take pack pieces off by hand or with a bundles app, Shopify's number for these sizes is too high by the pieces sold in packs. Count the shelf and correct the stock in Shopify.
+              {data.stock_helper_from ? `Build-your-own packs ordered from ${fmtTime(data.stock_helper_from)} on are taken off automatically by the IVY pack stock helper, so they are not listed. ` : ''}
+              These are the rest: older build-your-own packs and ready-made packs. Count the shelf and correct these sizes in Shopify once.
             </p>
             <Table
               rowKey={(x) => x.variant_id}

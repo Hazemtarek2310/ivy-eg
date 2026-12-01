@@ -8,6 +8,7 @@ import { GROUPS, shipmentBoard, defaultWindow } from '../shipments.js';
 import { allSettings, setSetting, setSecret, getSecret } from '../settings.js';
 import * as shopify from '../integrations/shopify.js';
 import * as meta from '../integrations/meta.js';
+import * as tiktok from '../integrations/tiktok.js';
 import { loadSample, clearSample } from '../sample.js';
 import { assertOpen } from '../locks.js';
 
@@ -97,8 +98,11 @@ r.post('/courier/import', need('money:write'), h(async (req) => {
       cod_collected: money('cod_collected'), fee: money('fee'), return_fee: money('return_fee'), date: /^\d{4}-\d{2}-\d{2}/.test(get('date')) ? get('date').slice(0, 10) : statement_date };
   });
   if (errors.length) throw bad(`Nothing was imported. Fix these rows first: ${errors.slice(0, 5).join('; ')}${errors.length > 5 ? ` (+${errors.length - 5} more)` : ''}`);
-  const collected = ship.reduce((s, x) => s + x.cod_collected, 0);
-  const fees = ship.reduce((s, x) => s + x.fee + x.return_fee, 0);
+  // Orders whose money is recorded automatically (Cash & accounts → Automatic order money) only get their status here.
+  const autoNames = new Set((await db.rows("select distinct o.name from transactions t join orders o on o.id = t.order_id where t.reference like 'auto:%' and t.subtype in ('cod','courier_fees','courier_payout') and t.deleted_at is null")).map((x) => x.name));
+  const withMoney = ship.filter((x) => !x.order_name || !autoNames.has(x.order_name));
+  const collected = withMoney.reduce((s, x) => s + x.cod_collected, 0);
+  const fees = withMoney.reduce((s, x) => s + x.fee + x.return_fee, 0);
   const catRow = await db.one("select id from categories where name = 'Courier & delivery'");
   const result = await db.tx(async (t) => {
     const st = (await t.query('insert into courier_statements(courier, statement_date, reference, filename, payout) values ($1,$2,$3,$4,$5) returning id',
@@ -116,7 +120,7 @@ r.post('/courier/import', need('money:write'), h(async (req) => {
     let payoutTx = null;
     if (payout > 0 && payoutAccount) payoutTx = (await t.query(`insert into transactions(kind, subtype, date, amount, account_id, to_account_id, description, reference, created_by, approved_by, approved_at) values ('transfer','courier_payout',$1,$2,$3,$4,$5,$6,$7,$7,now()) returning id`, [statement_date, payout, courierAccount, payoutAccount, `Payout: ${desc}`, `courier:${st.id}`, req.user.id])).rows[0].id;
     if (payoutTx) await t.query('update courier_statements set transaction_id = $1 where id = $2', [payoutTx, st.id]);
-    return { statement_id: st.id, shipments: ship.length, matched, collected, fees, payout };
+    return { statement_id: st.id, shipments: ship.length, matched, collected, fees, payout, automatic: ship.length - withMoney.length };
   });
   await audit(req, 'import', 'courier_statement', result.statement_id, result);
   return result;
@@ -257,12 +261,13 @@ r.put('/settings', need('settings:manage'), h(async (req) => {
 }));
 
 r.get('/integrations', need('integrations:manage'), h(async () => {
-  const s = await getSecret('shopify'); const m = await getSecret('meta');
+  const s = await getSecret('shopify'); const m = await getSecret('meta'); const t = await getSecret('tiktok');
   const runs = await db.rows("select distinct on (integration) integration, started_at, finished_at, ok, stats, error from sync_runs order by integration, started_at desc");
   const by = Object.fromEntries(runs.map((x) => [x.integration, x]));
   return {
     shopify: { connected: !!s, shop: s?.shop || null, mode: s ? (s.access_token ? 'token' : 'client_credentials') : null, last_run: by.shopify || null },
     meta: { connected: !!m, ad_account_id: m?.ad_account_id || null, fx_rate: m?.fx_rate || null, last_run: by.meta || null },
+    tiktok: { connected: !!t, advertiser_id: t?.advertiser_id || null, fx_rate: t?.fx_rate || null, last_run: by.tiktok || null },
     sample_loaded: (await db.one("select count(*)::int n from orders where source = 'sample'")).n > 0,
   };
 }));
@@ -284,11 +289,36 @@ r.put('/integrations/shopify', need('integrations:manage'), h(async (req) => {
 
 r.put('/integrations/meta', need('integrations:manage'), h(async (req) => {
   if (req.body.disconnect) { await setSecret('meta', null); await audit(req, 'disconnect', 'integration', 'meta'); return { ok: true }; }
-  const c = { access_token: v.str(req.body, 'access_token', { required: true, max: 1000 }), ad_account_id: v.str(req.body, 'ad_account_id', { required: true }).replace(/\s/g, ''), fx_rate: req.body.fx_rate ? Number(req.body.fx_rate) : null };
+  const c = { access_token: v.str(req.body, 'access_token', { required: true, max: 1000 }), ad_account_id: v.str(req.body, 'ad_account_id', { required: true }).replace(/\s/g, '').replace(/^act=/i, ''), fx_rate: req.body.fx_rate ? Number(req.body.fx_rate) : null };
   let info;
   try { info = await meta.testConnection(c); } catch (e) { throw bad(e.message); }
   await setSecret('meta', c);
   await audit(req, 'connect', 'integration', 'meta', { ad_account_id: c.ad_account_id });
+  return { ok: true, account: info };
+}));
+
+// TikTok: an access token + advertiser id, or the app id + secret + auth code from TikTok's authorisation page
+// (the dashboard swaps the code for a token, so nobody has to do that by hand).
+r.put('/integrations/tiktok', need('integrations:manage'), h(async (req) => {
+  if (req.body.disconnect) { await setSecret('tiktok', null); await audit(req, 'disconnect', 'integration', 'tiktok'); return { ok: true }; }
+  let token = v.str(req.body, 'access_token', { max: 2000 });
+  let advertiser = (v.str(req.body, 'advertiser_id') || '').replace(/\s/g, '');
+  const authCode = v.str(req.body, 'auth_code', { max: 2000 });
+  if (!token && authCode) {
+    try {
+      const x = await tiktok.exchangeAuthCode({ app_id: v.str(req.body, 'app_id', { required: true }), secret: v.str(req.body, 'secret', { required: true, max: 500 }), auth_code: authCode });
+      token = x.access_token;
+      if (!advertiser && x.advertiser_ids.length === 1) advertiser = x.advertiser_ids[0];
+      if (!advertiser) throw new Error(`This login covers ${x.advertiser_ids.length} advertisers (${x.advertiser_ids.join(', ')}). Type the IVY one in Advertiser id and connect again with a new auth code.`);
+    } catch (e) { throw bad(e.message); }
+  }
+  if (!token) throw bad('Paste an access token, or the app id, secret and auth code');
+  if (!/^\d{5,30}$/.test(advertiser)) throw bad('The advertiser id is a long number (TikTok Ads Manager shows it under your account name)');
+  const c = { access_token: token, advertiser_id: advertiser, fx_rate: req.body.fx_rate ? Number(req.body.fx_rate) : null };
+  let info;
+  try { info = await tiktok.testConnection(c); } catch (e) { throw bad(e.message); }
+  await setSecret('tiktok', c);
+  await audit(req, 'connect', 'integration', 'tiktok', { advertiser_id: c.advertiser_id });
   return { ok: true, account: info };
 }));
 
@@ -298,6 +328,10 @@ r.post('/integrations/:name/sync', need('integrations:manage'), h(async (req) =>
     if (req.params.name === 'meta') {
       const until = cairoDate(); const since = req.body.since || `${until.slice(0, 4)}-01-01`;
       return { stats: await meta.syncMeta({ since, until }) };
+    }
+    if (req.params.name === 'tiktok') {
+      const until = cairoDate(); const since = req.body.since || `${until.slice(0, 4)}-01-01`;
+      return { stats: await tiktok.syncTikTok({ since, until }) };
     }
   } catch (e) { throw bad(e.message); }
   throw notFound('Unknown integration');

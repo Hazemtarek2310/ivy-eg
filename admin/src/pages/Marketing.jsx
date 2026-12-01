@@ -74,8 +74,13 @@ function AdsBody({ d }) {
   const dates = dayList(d.from, d.to);
   return (
     <>
-      {!d.connected && (
-        <Banner tone="info">Meta Ads is not connected. Connect it in <a href="#/settings/integrations">Settings → Integrations</a>, or add spend by hand.</Banner>
+      {!(d.connected && d.tiktok_connected) && (
+        <div style={{ marginBottom: 16 }}>
+          <Banner tone="info">
+            {!d.connected && !d.tiktok_connected ? 'Meta Ads and TikTok Ads are not connected.' : !d.connected ? 'Meta Ads is not connected.' : 'TikTok Ads is not connected.'}{' '}
+            Connect in <a href="#/settings/integrations">Settings → Integrations</a>, or add spend by hand. Spend from connected accounts updates by itself every few hours.
+          </Banner>
+        </div>
       )}
       <div className="grid g4">
         <Stat label="Ad spend" value={money(s.spend)} />
@@ -221,7 +226,7 @@ function InfluencersTab() {
     ) },
   ];
   if (canWrite || canShopify) columns.push({ key: 'actions', label: 'Actions', nosort: true, render: (i) => (
-    <span className="row" style={{ gap: 8, flexWrap: 'nowrap' }}>
+    <span className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
       {canShopify && <Btn size="sm" onClick={() => setCodeFor(i)}>Create code in Shopify</Btn>}
       {canWrite && <Btn icon="trash" aria-label={`Delete ${i.name}`} onClick={() => remove(i)} />}
     </span>

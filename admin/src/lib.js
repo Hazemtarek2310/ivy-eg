@@ -85,7 +85,7 @@ export function money(p, { cents = false, sign = false } = {}) {
 }
 export const moneyShort = (p) => {
   if (p == null) return '—';
-  const v = Math.abs(p / 100), s = p < 0 ? '−' : '';
+  const v = Math.abs(p / 100), s = p < 0 && Math.round(v) !== 0 ? '−' : ''; // never "−0"
   if (v >= 1e6) return `${s}${(v / 1e6).toFixed(v >= 1e7 ? 0 : 1)}M`;
   if (v >= 1e3) return `${s}${(v / 1e3).toFixed(v >= 1e4 ? 0 : 1)}k`;
   return `${s}${Math.round(v)}`;

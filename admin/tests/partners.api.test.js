@@ -121,6 +121,22 @@ test('a split expense waits for approval as a whole and is approved as a whole',
   await owner.put('/settings', { approval_threshold: '' });
 });
 
+test('a split expense under the approval limit is counted at once, with its true total', async () => {
+  assert.equal((await owner.put('/settings', { approval_threshold: '2500' })).status, 200);
+  const r = await owner.post('/transactions', { kind: 'expense', date: '2026-11-11', amount: '2000', category_id: ads, sources: [{ partner_id: P[0], amount: '1000' }, { partner_id: P[1], amount: '1000' }] });
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  assert.equal(r.body.amount, EGP(2000), 'the reply carries the total in piastres, not 100 times it');
+  assert.ok(r.body.rows.every((x) => x.status === 'approved'), 'a 2,000 EGP split is under the 2,500 limit');
+  // Editing it (still under the limit) keeps it approved.
+  const e = await owner.patch(`/transactions/${r.body.id}`, { amount: '2400', sources: [{ partner_id: P[0], amount: '1200' }, { partner_id: P[1], amount: '1200' }] });
+  assert.equal(e.status, 200, JSON.stringify(e.body));
+  assert.equal(e.body.amount, EGP(2400));
+  assert.ok(e.body.rows.every((x) => x.status === 'approved'));
+  await owner.del(`/transactions/${r.body.id}`);
+  await owner.put('/settings', { approval_threshold: '' });
+  assert.deepEqual(await nets(), [0, 0, 0]);
+});
+
 test('equal capital: Partner 1 puts 30,000 in the bank; the others top up 30,000 each and all are even', async () => {
   await owner.post('/transactions', { kind: 'capital_in', date: '2026-11-12', amount: '30000', partner_id: P[0], account_id: bank });
   const p = (await owner.get('/partners')).body;
@@ -165,7 +181,7 @@ test('statement: every line explained, opening + lines = closing = balance', asy
     assert.equal(part.opening + part.lines.reduce((s, l) => s + l.effect, 0), part.closing);
     assert.equal(part.closing, b.net);
   }
-  const s1 = (await owner.get(`/partners/${P[0]}/statement?from=2026-11-20`)).body;
+  const s1 = (await owner.get(`/partners/${P[0]}/statement?from=2026-11-20&to=2026-11-20`)).body; // a fixed day, so other tests' "today" rows never fall inside
   assert.equal(s1.lines.length, 1);
   assert.equal(s1.lines[0].paid, 0);
   assert.equal(s1.lines[0].share, EGP(200));

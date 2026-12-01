@@ -44,8 +44,8 @@ const paidByCell = (x) => {
   return (
     <span style={{ display: 'grid', gap: 2 }} title="Split between several sources">
       {list.map((src, i) => (
-        <span key={i} className="row" style={{ gap: 6, flexWrap: 'nowrap' }}>
-          {sourceName(src)}{src.partner_id && <Badge>own pocket</Badge>}<span className="faint num">{money(src.amount)}</span>
+        <span key={i} className="row" style={{ gap: '2px 6px', flexWrap: 'wrap' }}>
+          <span style={{ whiteSpace: 'nowrap' }}>{sourceName(src)}</span>{src.partner_id && <Badge>own pocket</Badge>}<span className="faint num" style={{ whiteSpace: 'nowrap' }}>{money(src.amount)}</span>
         </span>
       ))}
     </span>
@@ -400,7 +400,7 @@ export function ExpenseModal({ row, preset, categories, vendors, creators, accou
         catch (err) { warning = `Saved, but the receipts did not upload: ${err.message}`; }
       }
       if (warning) toast(warning, 'bad');
-      else if (!editing && saved.status === 'pending') toast('Saved. Waiting for another owner to approve.');
+      else if (saved.status === 'pending') toast('Saved. It is waiting for another owner to approve it, and counts in the totals after that.');
       else toast('Saved');
       onSaved();
       onClose();

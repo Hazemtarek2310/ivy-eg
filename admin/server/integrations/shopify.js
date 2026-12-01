@@ -191,6 +191,12 @@ export async function syncShopify({ full = false, fetchImpl = fetch, creds } = {
       if (ps.mode === 'auto' && ps.manual_ok && unread.length) stats.pack_stock = { skipped: `Not run: Shopify's ${unread.join(' and ')} data could not be read in this sync` };
       else if (ps.mode === 'auto' && ps.manual_ok) { const r = await applyPackStock({ fetchImpl, creds: c }); stats.pack_stock = { sent: r.sent, failed: r.failed, to_check: r.to_check }; }
     } catch (e) { stats.pack_stock = { skipped: e.message }; }
+    // Automatic order money (Cash & accounts), when the owners switched it on. Never fails the sync.
+    try {
+      const { syncOrderMoney } = await import('../ordermoney.js');
+      const m = await syncOrderMoney();
+      if (!m.off) stats.order_money = { added: m.added, changed: m.changed, removed: m.removed, skipped_closed: m.skipped_closed };
+    } catch (e) { stats.order_money = { skipped: e.message }; }
     await db.query('update sync_runs set finished_at = now(), ok = true, stats = $1 where id = $2', [JSON.stringify(stats), run.id]);
     return stats;
   } catch (e) {

@@ -68,7 +68,7 @@ function Shell({ session, onSignOut }) {
   useEffect(() => { if (theme === 'system') document.documentElement.removeAttribute('data-theme'); else document.documentElement.setAttribute('data-theme', theme); }, [theme]);
   useEffect(() => {
     if (!can('expenses:approve')) return;
-    const load = () => get('/transactions?kind=expense&status=pending&limit=200').then((d) => setPending(d.transactions.length)).catch(() => {});
+    const load = () => get('/transactions?kind=expense&status=pending&limit=200').then((d) => setPending(new Set(d.transactions.map((t) => t.group_id || `id${t.id}`)).size)) // a split expense counts once.catch(() => {});
     load();
     window.addEventListener('ivy:changed', load);
     window.addEventListener('hashchange', load);

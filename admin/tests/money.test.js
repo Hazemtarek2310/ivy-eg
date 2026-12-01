@@ -94,6 +94,9 @@ test('cost snapshot: old orders use the cost that applied on their date', () => 
   assert.equal(costAt(h, '2026-10-31'), 15000);
   assert.equal(costAt(h, '2026-11-01'), 18000);
   assert.equal(costAt([], '2026-11-01'), null);
+  // An order before the first cost uses that first cost (it was entered after the first sales).
+  assert.equal(costAt(h, '2025-12-15'), 15000);
+  assert.equal(costAt([{ effective_from: '2026-11-21', unit_cost: 9000 }], '2026-10-04'), 9000);
 });
 
 test('P&L by hand: excluded orders, refunds, inventory purchases and COGS', () => {

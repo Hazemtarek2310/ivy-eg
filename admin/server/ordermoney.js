@@ -1,0 +1,151 @@
+// Automatic order money: records what orders do to the brand's accounts, so balances follow the orders by themselves.
+// - InstaPay orders (payment method "InstaPay", paid): a sale into the InstaPay account on the order date.
+// - Cash-on-delivery orders, once delivered: the cash is held by the courier (sale into the courier account), the
+//   courier's delivery fee (expense from the courier account), and N working days later the courier's transfer of
+//   the rest into the InstaPay account.
+// Rows are reconciled with the orders on every run (refunds lower them, cancellations remove them), never twice
+// (reference 'auto:<order>:<part>'), and nothing dated in a closed month is touched. See docs/MONEY_RULES.md 8c.
+import { db } from './db.js';
+import { getSetting, setSetting } from './settings.js';
+import { cairoDate, monthOf } from './money.js';
+import { lockedMonths } from './locks.js';
+import { shipmentGroup } from './shipments.js';
+
+export const DEFAULT_SETTINGS = {
+  on: false, from: null, instapay_account_id: null, courier_account_id: null,
+  // Accurate's delivery fee per governorate, in piastres (75 EGP Cairo/Giza, 120 EGP Alexandria/Damietta).
+  fees: { cairo: 7500, giza: 7500, alexandria: 12000, damietta: 12000 }, other_fee: null,
+  working_days: 3, weekend: [5, 6], // Friday and Saturday (getUTCDay numbers)
+};
+
+export async function orderMoneySettings() {
+  const s = await getSetting('order_money', null);
+  return { ...DEFAULT_SETTINGS, ...(s || {}), fees: { ...DEFAULT_SETTINGS.fees, ...(s?.fees || {}) } };
+}
+export const saveOrderMoneySettings = (s) => setSetting('order_money', s);
+
+const addDays = (d, n) => { const x = new Date(`${d}T00:00:00Z`); x.setUTCDate(x.getUTCDate() + n); return x.toISOString().slice(0, 10); };
+/** Pure: the date `n` working days after `date` (the weekend days do not count). Thursday + 3 (Fri/Sat off) = Tuesday. */
+export function addWorkingDays(date, n, weekend = [5, 6]) {
+  let d = date;
+  for (let k = 0; k < n;) { d = addDays(d, 1); if (!weekend.includes(new Date(`${d}T12:00:00Z`).getUTCDay())) k++; }
+  return d;
+}
+
+const GOV_ALIASES = { cairo: /cairo|القاهرة/i, giza: /giza|jiza|الجيزة/i, alexandria: /alex|الإسكندرية|الاسكندرية/i, damietta: /damiet|دمياط/i };
+/** Pure: governorate text from Shopify -> 'cairo' | 'giza' | 'alexandria' | 'damietta' | null. */
+export function govKey(g) {
+  const s = String(g || '');
+  for (const [k, re] of Object.entries(GOV_ALIASES)) if (re.test(s)) return k;
+  return null;
+}
+/** Pure: the courier's fee for an order's governorate; null when it is not known (the order is flagged). */
+export function feeFor(governorate, s) {
+  const k = govKey(governorate);
+  if (k && s.fees[k] != null) return Number(s.fees[k]);
+  return s.other_fee != null ? Number(s.other_fee) : null;
+}
+
+export const isInstaPay = (o) => /insta\s*pay/i.test(o.payment_method || '');
+const PAID = ['paid', 'partially_refunded'];
+const at = (x) => (x ? Date.parse(x) : NaN);
+
+/**
+ * Pure: the automatic rows one order should have now. Returns { rows: [{ part, kind, subtype, date, amount, account_id,
+ * to_account_id?, category? }], holding?: { delivered, expected, amount, fee }, flag?: 'no_fee' }.
+ * o: an order row with shipment fields, plus statement_date / statement_status of its latest courier statement row.
+ */
+export function plannedRows(o, s, today) {
+  const out = { rows: [] };
+  const fromAt = at(s.from);
+  if (!s.on || !Number.isFinite(fromAt) || o.test || o.excluded) return out;
+  if (!['sale', 'friends_family'].includes(o.purpose || 'sale')) return out; // gifts bring no money in
+  const amount = Math.max(0, (o.total || 0) - (o.refunded || 0));
+  if (isInstaPay(o)) {
+    if (o.cancelled_at || !PAID.includes(o.financial_status) || !amount || !(at(o.created_at) >= fromAt)) return out;
+    out.rows.push({ part: 'instapay', kind: 'sale', subtype: 'instapay', date: o.local_date, amount, account_id: s.instapay_account_id });
+    return out;
+  }
+  // Cash on delivery: only once delivered, and only deliveries from the switch-on moment. A cancelled order brings no money.
+  if (o.cancelled_at || o.financial_status === 'refunded') return out;
+  const ship = shipmentGroup(o, o.statement_date ? { statement_date: o.statement_date, status: o.statement_status } : null);
+  if (ship.group !== 'delivered' || !ship.since || !(at(ship.since) >= fromAt) || !amount) return out;
+  const delivered = cairoDate(ship.since);
+  const fee = feeFor(o.governorate, s);
+  out.rows.push({ part: 'cod', kind: 'sale', subtype: 'cod', date: delivered, amount, account_id: s.courier_account_id });
+  if (fee) out.rows.push({ part: 'cod_fee', kind: 'expense', subtype: 'courier_fees', date: delivered, amount: Math.min(fee, amount), account_id: s.courier_account_id, category: 'courier' });
+  const expected = addWorkingDays(delivered, Number(s.working_days) || 0, s.weekend || []);
+  const payout = amount - Math.min(fee || 0, amount);
+  if (expected <= today && payout > 0) out.rows.push({ part: 'cod_payout', kind: 'transfer', subtype: 'courier_payout', date: expected, amount: payout, account_id: s.courier_account_id, to_account_id: s.instapay_account_id });
+  else if (expected > today) out.holding = { delivered, expected, amount, fee };
+  if (fee == null) out.flag = 'no_fee';
+  return out;
+}
+
+/** Orders that can have automatic rows: placed or delivered after (switch-on − 60 days), with their latest statement row. */
+async function candidateOrders(s) {
+  const since = new Date(at(s.from) - 60 * 86400_000).toISOString();
+  return db.rows(`select o.id, o.name, o.local_date, o.created_at, o.customer_name, o.governorate, o.total, o.refunded, o.financial_status, o.payment_method,
+      o.purpose, o.test, o.excluded, o.cancelled_at, o.fulfillment_status, o.fulfilled_at, o.delivered_at, o.shipment_status, o.shipment_status_at,
+      ls.statement_date, ls.status as statement_status
+    from orders o
+    left join lateral (select st.statement_date, x.status from courier_shipments x join courier_statements st on st.id = x.statement_id
+      where x.order_id = o.id order by st.statement_date desc, x.id desc limit 1) ls on true
+    where o.created_at >= $1 or o.delivered_at >= $1 or o.shipment_status_at >= $1
+      or exists (select 1 from transactions t where t.order_id = o.id and t.reference like 'auto:%' and t.deleted_at is null)`, [since]);
+}
+
+/** Bring the automatic rows in line with the orders. Returns counts, what the courier holds, and flagged orders. */
+/** dry: work out what would change (and what the courier holds) without writing anything. */
+export async function syncOrderMoney({ today = cairoDate(), dry = false } = {}) {
+  const s = await orderMoneySettings();
+  const res = { added: 0, changed: 0, removed: 0, skipped_closed: 0, holding: [], flagged: [] };
+  if (!s.on) return { ...res, off: true };
+  const accounts = new Set((await db.rows('select id from accounts')).map((a) => a.id));
+  if (!accounts.has(Number(s.instapay_account_id)) || !accounts.has(Number(s.courier_account_id))) throw new Error('Choose the InstaPay and courier accounts in Cash & accounts → Automatic order money');
+  const courierCat = (await db.one("select id from categories where name = 'Courier & delivery'"))?.id ?? null;
+  const locked = await lockedMonths();
+  const open = (d) => !locked.has(monthOf(String(d).slice(0, 10)));
+  const orders = await candidateOrders(s);
+  const existing = new Map((await db.rows("select * from transactions where reference like 'auto:%' and deleted_at is null")).map((t) => [t.reference, t]));
+  const same = (t, r) => t.kind === r.kind && String(t.date).slice(0, 10) === r.date && Number(t.amount) === r.amount && t.account_id === Number(r.account_id) && (t.to_account_id ?? null) === (r.to_account_id ? Number(r.to_account_id) : null);
+  await db.tx(async (q) => {
+    for (const o of orders) {
+      const plan = plannedRows(o, s, today);
+      if (plan.holding) res.holding.push({ order_id: o.id, name: o.name, customer_name: o.customer_name, governorate: o.governorate, ...plan.holding });
+      if (plan.flag) res.flagged.push({ order_id: o.id, name: o.name, governorate: o.governorate, reason: plan.flag });
+      const want = new Map(plan.rows.map((r) => [`auto:${o.id}:${r.part}`, r]));
+      for (const [ref, r] of want) {
+        const t = existing.get(ref);
+        if (t && same(t, r)) continue;
+        if (!open(r.date) || (t && !open(t.date))) { res.skipped_closed++; continue; }
+        const category = r.category === 'courier' ? courierCat : null;
+        if (t) {
+          if (!dry) await q.query('update transactions set kind=$1, subtype=$2, date=$3, amount=$4, account_id=$5, to_account_id=$6, category_id=$7, updated_at=now() where id=$8',
+            [r.kind, r.subtype, r.date, r.amount, r.account_id, r.to_account_id ?? null, category, t.id]);
+          res.changed++;
+        } else {
+          if (!dry) await q.query(`insert into transactions(kind, subtype, date, amount, account_id, to_account_id, category_id, description, reference, order_id, status, approved_at)
+            values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,'approved',now())`,
+          [r.kind, r.subtype, r.date, r.amount, r.account_id, r.to_account_id ?? null, category, describe(r, o), ref, o.id]);
+          res.added++;
+        }
+      }
+      for (const [ref, t] of existing) {
+        if (!ref.startsWith(`auto:${o.id}:`) || want.has(ref)) continue;
+        if (!open(t.date)) { res.skipped_closed++; continue; }
+        if (!dry) await q.query('update transactions set deleted_at = now() where id = $1', [t.id]);
+        res.removed++;
+      }
+    }
+  });
+  res.holding.sort((a, b) => a.expected.localeCompare(b.expected));
+  return res;
+}
+
+function describe(r, o) {
+  if (r.part === 'instapay') return `InstaPay order ${o.name}`;
+  if (r.part === 'cod') return `COD collected by the courier: ${o.name}`;
+  if (r.part === 'cod_fee') return `Courier delivery fee: ${o.name}`;
+  return `Courier transfer for ${o.name}`;
+}

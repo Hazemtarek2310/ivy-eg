@@ -16,6 +16,7 @@ import shopifyRoutes from './routes/shopify.js';
 import cronRoutes from './routes/cron.js';
 import partnerRoutes from './routes/partners.js';
 import adsRoutes from './routes/ads.js';
+import orderMoneyRoutes from './routes/ordermoney.js';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 
@@ -64,7 +65,7 @@ export function createApp() {
   app.use('/api', async (req, _res, next) => {
     try { req.user = await userFromToken(req.cookies[SESSION_COOKIE]); next(); } catch (e) { next(e); }
   });
-  app.use('/api', cronRoutes, authRoutes, moneyRoutes, commerceRoutes, opsRoutes, booksRoutes, insightsRoutes, shopifyRoutes, partnerRoutes, adsRoutes);
+  app.use('/api', cronRoutes, authRoutes, moneyRoutes, commerceRoutes, opsRoutes, booksRoutes, insightsRoutes, shopifyRoutes, partnerRoutes, adsRoutes, orderMoneyRoutes);
   app.use('/api', (_req, _res, next) => next(new HttpError(404, 'Not found')));
 
   const dist = path.join(here, '..', 'dist');

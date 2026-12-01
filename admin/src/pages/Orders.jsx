@@ -143,7 +143,7 @@ function OrdersTab({ openId, toClassify }) {
     { key: 'fulfillment_status', label: 'Fulfilment', render: (o) => fulfilBadge(o.fulfillment_status) },
     ...(can('costs:read') ? [{ key: 'gross_profit', label: 'Profit', align: 'r', render: (o) => (
       o.gross_profit == null ? '—' : (
-        <span className={o.gross_profit < 0 ? 'bad' : ''}>
+        <span className={o.gross_profit < 0 ? 'bad' : 'good'}>
           {money(o.gross_profit)}
           {o.cogs_missing && <span className="faint" title="Some items have no cost" aria-label="Some items have no cost"> ?</span>}
         </span>

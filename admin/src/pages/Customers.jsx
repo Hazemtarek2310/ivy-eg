@@ -55,7 +55,7 @@ function CustomerList() {
         {(c.tags || []).map((t) => <Badge key={t}>{t}</Badge>)}
       </span>
     ) },
-    { key: 'governorate', label: 'Governorate', render: (c) => <>{c.governorate || '—'}{c.city && <span className="faint"> · {c.city}</span>}</> },
+    { key: 'governorate', label: 'Governorate', render: (c) => <>{c.governorate || '—'}{c.city && String(c.city).trim().toLowerCase() !== String(c.governorate || '').trim().toLowerCase() && <span className="faint"> · {c.city}</span>}</> },
     { key: 'orders', label: 'Orders', align: 'r', render: (c) => num(c.orders) },
     { key: 'spent', label: 'Spent', align: 'r', render: (c) => money(c.spent) },
     { key: 'average', label: 'Average order', align: 'r', sort: avgOrder, render: (c) => money(avgOrder(c)) },

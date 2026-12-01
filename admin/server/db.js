@@ -65,7 +65,7 @@ export async function connect(opts = {}) {
   return impl;
 }
 
-const LOCK_IDS = { migrate: 7310001, bootstrap: 7310002, 'job:sync': 7310003, 'job:recurring': 7310004 };
+const LOCK_IDS = { migrate: 7310001, bootstrap: 7310002, 'job:sync': 7310003, 'job:recurring': 7310004, 'owner-recovery': 7310005 };
 
 /**
  * Run fn while holding a Postgres advisory lock, so two server instances never do it at once.

@@ -11,6 +11,30 @@ import { stuckWithCourier } from '../shipments.js';
 
 const r = Router();
 
+// Packs have no stock of their own: they are made from the single designs, which are the real stock.
+// - Build-your-own packs: Shopify counts the pack product down on every order (into minus numbers).
+// - Ready-made packs (e.g. "Essential Basics - Pack of 2"): any Shopify number for them is the same boxers again.
+// So pack products are left out of stock totals, stock value and low-stock alerts.
+// Build-your-own = pieces arrive as "Item N" properties, or one Default Title variant (same rule as the Packs page).
+const PACK_RE = /\bpacks?\b|bundle|set of|\bduo\b|\btrio\b/i;
+/** Map of product id -> 'byo' | 'fixed' for every pack product. */
+async function packProducts() {
+  const byo = await byoPackIds();
+  const out = new Map([...byo].map((id) => [id, 'byo']));
+  const all = await db.rows('select p.id, p.title, exists (select 1 from pack_components c where c.pack_product_id = p.id) as has_contents from products p');
+  for (const p of all) if (!out.has(p.id) && (p.has_contents || PACK_RE.test(p.title))) out.set(p.id, 'fixed');
+  return out;
+}
+async function byoPackIds() {
+  const rows = await db.rows(`select distinct product_id from order_items where product_id is not null and properties is not null
+    and exists (select 1 from jsonb_object_keys(properties) k where k ~* '^item\\s*[0-9]+$')`);
+  const ids = new Set(rows.map((x) => x.product_id));
+  const single = await db.rows(`select p.id, p.title from products p join variants v on v.product_id = p.id group by p.id, p.title
+    having count(*) = 1 and bool_and(coalesce(v.title, '') ~* 'default')`);
+  for (const p of single) if (PACK_RE.test(p.title)) ids.add(p.id);
+  return ids;
+}
+
 const addDays = (d, n) => { const x = new Date(`${d}T00:00:00Z`); x.setUTCDate(x.getUTCDate() + n); return x.toISOString().slice(0, 10); };
 const daysBetween = (a, b) => Math.round((Date.parse(`${b}T00:00:00Z`) - Date.parse(`${a}T00:00:00Z`)) / 86400_000);
 
@@ -75,7 +99,9 @@ r.get('/dashboard', need('dashboard:read'), h(async (req) => {
   const stuckCourier = await stuckWithCourier(today);
   const lowStock = await getSetting('low_stock_threshold', 5);
   const alerts = [];
-  const low = await db.rows("select p.title, v.title as variant, v.inventory from variants v join products p on p.id = v.product_id where p.status = 'active' and v.inventory is not null and v.inventory <= $1 order by v.inventory limit 20", [lowStock]);
+  const packs = await packProducts();
+  const low = (await db.rows("select p.id, p.title, v.title as variant, v.inventory from variants v join products p on p.id = v.product_id where p.status = 'active' and v.inventory is not null and v.inventory <= $1 order by v.inventory limit 40", [lowStock]))
+    .filter((x) => !packs.has(x.id)).slice(0, 20);
   if (low.length) alerts.push({ level: 'warn', type: 'stock', text: `${low.length} variant${low.length > 1 ? 's are' : ' is'} low on stock`, items: low.map((x) => `${x.title} ${x.variant}: ${x.inventory}`), link: 'products' });
   if (can(req.user, 'expenses:approve')) {
     const pend = (await db.one("select count(distinct coalesce(group_id, id::text))::int n, coalesce(sum(amount),0)::bigint s from transactions where status = 'pending' and deleted_at is null"));
@@ -202,16 +228,18 @@ r.get('/products', need('products:read'), h(async (req) => {
   ]);
   const soldBy = new Map(sold.map((s) => [s.product_id, s.units]));
   const showCost = can(req.user, 'costs:read');
+  const packs = await packProducts();
   return {
     products: products.map((p) => {
-      const vs = variants.filter((x) => x.product_id === p.id);
-      const stock = vs.some((x) => x.inventory != null) ? vs.reduce((s, x) => s + (x.inventory || 0), 0) : null;
+      const pack = packs.get(p.id) || null; // 'byo' | 'fixed' | null
+      const vs = variants.filter((x) => x.product_id === p.id).map((x) => (pack ? { ...x, shopify_inventory: x.inventory, inventory: null } : x));
+      const stock = !pack && vs.some((x) => x.inventory != null) ? vs.reduce((s, x) => s + (x.inventory || 0), 0) : null;
       const units30 = soldBy.get(p.id) || 0;
       const hist = costs.filter((c) => c.product_id === p.id);
       const unit_cost = showCost ? costAt(hist, today) : undefined;
       const price = vs.length ? Math.max(...vs.map((x) => x.price)) : 0;
       return {
-        ...p, variants: vs, stock, units_30d: units30, days_of_stock: stock != null && units30 ? Math.round(stock / (units30 / 30)) : null, price,
+        ...p, pack, byo_pack: pack === 'byo', variants: vs, stock, units_30d: units30, days_of_stock: stock != null && units30 ? Math.round(stock / (units30 / 30)) : null, price,
         ...(showCost ? { unit_cost, cost_history: hist, margin: unit_cost != null && price ? (price - unit_cost) / price : null, stock_value: unit_cost != null && stock != null ? unit_cost * stock : null } : {}),
       };
     }),
@@ -362,8 +390,9 @@ r.get('/marketing', need('marketing:read'), h(async (req) => {
   const codes = await db.rows(`select code, count(*)::int orders, sum(o.subtotal - o.discounts - o.refunded)::bigint revenue, sum(o.discounts)::bigint discount
     from orders o, unnest(o.discount_codes) code where o.local_date between $1 and $2 and ${sqlSale('o')} group by code order by orders desc`, [from, to]);
   const connected = !!(await db.one("select 1 from settings where key = 'secret:meta'"));
+  const tiktokConnected = !!(await db.one("select 1 from settings where key = 'secret:tiktok'"));
   return {
-    from, to, connected, daily, campaigns, revenue_daily: revenue, codes,
+    from, to, connected, tiktok_connected: tiktokConnected, daily, campaigns, revenue_daily: revenue, codes,
     summary: { spend, revenue: rev, orders, mer: spend ? rev / spend : null, reported_roas: spend ? reported / spend : null, cpa: orders && spend ? Math.round(spend / orders) : null, clicks: campaigns.reduce((s, c) => s + c.clicks, 0), impressions: campaigns.reduce((s, c) => s + c.impressions, 0) },
   };
 }));

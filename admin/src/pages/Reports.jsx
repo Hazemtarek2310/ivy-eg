@@ -1,6 +1,6 @@
 import { useCallback, useState } from 'react';
 import { useApi, get, post, del, money, num, pct, fmtDate, fmtTime, monthName, qs, today, addDays, usePref, navigate, notifyChanged } from '../lib.js';
-import { Card, Stat, Btn, Banner, Empty, Loading, ErrorBox, Field, Input, Select, Tabs, Icon, RangePicker, resolveRange, PageActions, Table, Badge, Money, useToast, useConfirm, useSession, Modal, Sheet, usePrint } from '../ui.jsx';
+import { toneOf, Card, Stat, Btn, Banner, Empty, Loading, ErrorBox, Field, Input, Select, Tabs, Icon, RangePicker, resolveRange, PageActions, Table, Badge, Money, useToast, useConfirm, useSession, Modal, Sheet, usePrint } from '../ui.jsx';
 import { MonthBars, HBars, Columns, Heatmap, ShareBar } from '../charts.jsx';
 
 const TABS = [
@@ -100,7 +100,7 @@ function PnlStatement({ from, to, p }) {
             <tr className="sub"><td>less Packaging & delivery</td><td>{less(p.direct_costs)}</td></tr>
             <tr className="total">
               <td>= Gross profit <span className="faint" style={{ fontWeight: 500, fontSize: 13 }}>{pct(p.gross_margin)} margin</span></td>
-              <td>{money(p.gross_profit)}</td>
+              <td className={toneOf(p.gross_profit)}>{money(p.gross_profit)}</td>
             </tr>
             {p.opex_by_category.map((c) => (
               <tr key={c.category_id} className="sub">
@@ -117,7 +117,7 @@ function PnlStatement({ from, to, p }) {
             <tr className="total"><td>= Operating expenses</td><td>{less(p.opex)}</td></tr>
             <tr className="grand">
               <td>= Net profit <span className="faint" style={{ fontWeight: 500, fontSize: 13 }}>{pct(p.net_margin)} margin</span></td>
-              <td className={p.net_profit < 0 ? 'bad' : ''}>{money(p.net_profit)}</td>
+              <td className={toneOf(p.net_profit)}>{money(p.net_profit)}</td>
             </tr>
           </tbody>
         </table>
@@ -159,7 +159,7 @@ function MonthlyTab() {
       {loading && !data && <Loading rows={5} />}
       {data && rows.length > 0 && (
         <Card title="Net profit by month" sub={String(year)}>
-          <MonthBars label="Net profit" months={months.map((m) => m.month)} values={months.map((m) => m.net_profit)} />
+          <MonthBars label="Net profit" months={months.map((m) => m.month)} values={months.map((m) => m.net_profit)} posColor="var(--profit)" negColor="var(--loss)" />
         </Card>
       )}
       {data && (
@@ -172,12 +172,12 @@ function MonthlyTab() {
               { key: 'label', label: 'Month', nosort: true },
               { key: 'revenue', label: 'Revenue', align: 'r', nosort: true, render: (r) => money(r.revenue) },
               { key: 'cogs', label: 'COGS', align: 'r', nosort: true, render: (r) => money(r.cogs) },
-              { key: 'gross', label: 'Gross profit', align: 'r', nosort: true, render: (r) => money(r.gross) },
+              { key: 'gross', label: 'Gross profit', align: 'r', nosort: true, render: (r) => <span className={toneOf(r.gross)}>{money(r.gross)}</span> },
               { key: 'expenses', label: 'Expenses', align: 'r', nosort: true, render: (r) => money(r.expenses) },
-              { key: 'net', label: 'Net profit', align: 'r', nosort: true, render: (r) => <span className={r.net < 0 ? 'bad' : ''}>{money(r.net)}</span> },
+              { key: 'net', label: 'Net profit', align: 'r', nosort: true, render: (r) => <span className={toneOf(r.net)}>{money(r.net)}</span> },
               { key: 'margin', label: 'Net margin', align: 'r', nosort: true, render: (r) => pct(r.margin) },
             ]}
-            footer={['Total', money(totRevenue), money(sum('cogs')), money(sum('gross')), money(sum('expenses')), money(totNet), pct(totRevenue ? totNet / totRevenue : null)]}
+            footer={['Total', money(totRevenue), money(sum('cogs')), money(sum('gross')), money(sum('expenses')), <span className={toneOf(totNet)}>{money(totNet)}</span>, pct(totRevenue ? totNet / totRevenue : null)]}
           />
         </Card>
       )}
@@ -515,7 +515,7 @@ function CashTab() {
       {cf.loading && !cf.data && <Loading rows={5} />}
       {cf.data && months.length > 0 && (
         <Card title="Net cash flow" sub={String(year)}>
-          <MonthBars label="Net cash flow" months={months.map((m) => m.month)} values={months.map((m) => m.net)} />
+          <MonthBars label="Net cash flow" months={months.map((m) => m.month)} values={months.map((m) => m.net)} posColor="var(--profit)" negColor="var(--loss)" />
         </Card>
       )}
       {cf.data && (
@@ -558,16 +558,17 @@ function Forecast({ f }) {
     ...horizons.map((x) => ({
       key: `d${x.days}`,
       label: <>{`${x.days} days`}<div className="faint" style={{ fontSize: 12, fontWeight: 400 }}>to {fmtDate(x.until)}</div></>,
+      mobileLabel: `${x.days} days · to ${fmtDate(x.until, { day: 'numeric', month: 'short' })}`,
       align: 'r',
       nosort: true,
-      render: (r) => money(r.get(x)),
+      render: (r) => <span className={r.get(x) < 0 ? 'bad' : undefined}>{money(r.get(x))}</span>,
     })),
   ];
 
   return (
     <Card title="Forecast" sub={`as of ${fmtDate(f.today)}`}>
       <div className="grid g4">
-        <Stat label="Cash in accounts" value={money(f.cash)} title="Balance of all accounts except the courier" />
+        <Stat label="Cash in accounts" tone={f.cash < 0 ? 'bad' : undefined} value={money(f.cash)} title="Balance of all accounts except the courier" />
         <Stat label="Held by courier" value={money(f.courier_held)} title="Cash collected by couriers and not yet paid to us" />
         <Stat label="COD not yet collected" value={money(f.pending_cod)} foot={`${num(f.pending_cod_orders)} orders`} title="Cash on delivery for orders that have not been paid yet" />
         <Stat label="Owed to factories" value={money(f.factory_owed)} title="Stock payments still owed to factories" />
@@ -677,7 +678,7 @@ function CloseTab() {
             <div style={{ marginTop: 16, display: 'grid', gap: 14 }}>
               <div className="grid g3">
                 <Stat label="Revenue" value={money(current.pnl.revenue)} />
-                <Stat label="Net profit" value={money(current.pnl.net_profit)} foot={`${pct(current.pnl.net_margin)} margin`} />
+                <Stat label="Net profit" tone={toneOf(current.pnl.net_profit)} value={money(current.pnl.net_profit)} foot={`${pct(current.pnl.net_margin)} margin`} />
                 <Stat label="Orders" value={num(current.pnl.orders)} />
               </div>
 

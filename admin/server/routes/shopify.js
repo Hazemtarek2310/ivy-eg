@@ -16,6 +16,9 @@ const r = Router();
 const addDays = (d, n) => { const x = new Date(`${d}T00:00:00Z`); x.setUTCDate(x.getUTCDate() + n); return x.toISOString().slice(0, 10); };
 const norm = (s) => String(s || '').trim().toLowerCase().replace(/\s+/g, ' ');
 const PACK_RE = /pack|bundle|set of|duo|trio/i;
+// The IVY pack stock helper (pack-stock-worker, on Cloudflare) takes build-your-own pack boxers off Shopify stock
+// for orders placed from this moment (its START_AT: 8 Nov 2026, 15:00 Cairo). Override with PACK_HELPER_FROM; 'off' = none.
+export const PACK_HELPER_FROM = process.env.PACK_HELPER_FROM === 'off' ? null : (process.env.PACK_HELPER_FROM || '2026-11-08T13:00:00Z');
 
 // ---------------- Packs ----------------
 /**
@@ -54,16 +57,20 @@ r.get('/packs', need('products:read'), h(async (req) => {
   // Stock that Shopify still shows for pieces that already left inside packs (Shopify never deducted them).
   const ps = await packStockSettings();
   const handledFrom = ps.mode !== 'off' && ps.from ? ps.from : null;
-  const createdBy = handledFrom ? new Map((await db.rows('select id, created_at from orders where local_date between $1 and $2', [from, to])).map((o) => [o.id, o.created_at])) : null;
+  const createdBy = new Map((await db.rows('select id, created_at from orders where local_date between $1 and $2', [from, to])).map((o) => [o.id, Date.parse(o.created_at)]));
+  const helperAt = PACK_HELPER_FROM ? Date.parse(PACK_HELPER_FROM) : null;
+  const dashAt = handledFrom ? Date.parse(handledFrom) : null;
   const gap = new Map();
   for (const pc of pieces) {
     if (pc.source === 'item' || !pc.variant_id || pc.units <= 0) continue;
-    if (handledFrom && (createdBy.get(pc.order_id) || '') >= handledFrom && (pc.source === 'byo' || ps.include_fixed)) continue; // the dashboard already corrects these in Shopify
+    const at = createdBy.get(pc.order_id) ?? 0;
+    if (helperAt != null && pc.source === 'byo' && at >= helperAt) continue; // the pack stock helper already took these off
+    if (dashAt != null && at >= dashAt && (pc.source === 'byo' || ps.include_fixed)) continue; // the dashboard already corrects these in Shopify
     const g = gap.get(pc.variant_id) || { variant_id: pc.variant_id, title: pc.title, variant_title: pc.variant_title, size: pc.size, units: 0, shopify_stock: variants.find((x) => x.id === pc.variant_id)?.inventory ?? null };
     g.units += pc.units; gap.set(pc.variant_id, g);
   }
   const aliases = await db.rows('select a.text, a.variant_id, v.title as variant_title, p.title as product_title from piece_aliases a join variants v on v.id = a.variant_id join products p on p.id = v.product_id order by a.text');
-  return { from, to, packs, mix, stock_gap: [...gap.values()].sort((a, b) => b.units - a.units), stock_handled_from: handledFrom, aliases,
+  return { from, to, packs, mix, stock_gap: [...gap.values()].sort((a, b) => b.units - a.units), stock_handled_from: handledFrom, stock_helper_from: PACK_HELPER_FROM, aliases,
     products: products.filter((p) => !PACK_RE.test(p.title)).map((p) => ({ id: p.id, title: p.title, variants: variants.filter((x) => x.product_id === p.id).map((x) => ({ id: x.id, title: x.title })) })) };
 }));
 

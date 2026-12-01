@@ -83,7 +83,9 @@ export function Card({ title, sub, actions, children, className = '', flush = fa
   );
 }
 
-export function Stat({ label, value, delta, deltaGoodWhen = 'up', foot, title, spark }) {
+/** tone: 'good' (green) or 'bad' (red) colours the number; toneOf(x) picks it from a profit/loss amount. */
+export const toneOf = (x) => (x == null || !Number.isFinite(x) || x === 0 ? undefined : x > 0 ? 'good' : 'bad');
+export function Stat({ label, value, delta, deltaGoodWhen = 'up', foot, title, spark, tone }) {
   let cls = 'flat', txt = null;
   if (delta != null && Number.isFinite(delta)) {
     const up = delta > 0.0005, down = delta < -0.0005;
@@ -94,7 +96,7 @@ export function Stat({ label, value, delta, deltaGoodWhen = 'up', foot, title, s
   return (
     <div className="card stat" title={title}>
       <span className="label">{label}</span>
-      <span className="value" key={String(value)}>{value}</span>
+      <span className={`value${tone ? ` ${tone}` : ''}`} key={String(value)}>{value}</span>
       {spark && spark.length > 1 && <Sparkline values={spark} label={`${label} trend`} />}
       <span className="foot">{txt && <span className={`delta ${cls}`}>{txt}</span>}{foot}</span>
     </div>
@@ -160,14 +162,23 @@ export function Tabs({ value, onChange, tabs }) {
       p.style.width = `${el.offsetWidth}px`;
       p.style.transform = `translateX(${el.offsetLeft}px)`;
       if (!animate) { void p.offsetWidth; p.style.transition = ''; }
+      // On a phone the tab row scrolls: keep the open tab in view.
+      const row = ref.current;
+      if (row && row.scrollWidth > row.clientWidth) {
+        const left = el.offsetLeft - 16, right = el.offsetLeft + el.offsetWidth + 16;
+        if (left < row.scrollLeft || right > row.scrollLeft + row.clientWidth) row.scrollTo({ left: Math.max(0, left), behavior: animate ? 'smooth' : 'auto' });
+      }
+      row?.classList.toggle('more-right', row.scrollLeft + row.clientWidth < row.scrollWidth - 2);
+      row?.classList.toggle('more-left', row.scrollLeft > 2);
     };
     place(!first.current); first.current = false;
     const on = () => place(false);
     window.addEventListener('resize', on);
     return () => window.removeEventListener('resize', on);
   }, [value, tabs.length]);
+  const onScroll = (e) => { const r = e.currentTarget; r.classList.toggle('more-right', r.scrollLeft + r.clientWidth < r.scrollWidth - 2); r.classList.toggle('more-left', r.scrollLeft > 2); };
   return (
-    <div className="tabs" role="tablist" ref={ref}>
+    <div className="tabs" role="tablist" ref={ref} onScroll={onScroll}>
       {tabs.map((t) => <button key={t.value} role="tab" aria-selected={value === t.value} onClick={() => onChange(t.value)}>{t.label}</button>)}
       <span className="tabs-pill" ref={pill} aria-hidden="true" />
     </div>

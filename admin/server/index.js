@@ -6,6 +6,11 @@ const PORT = Number(process.env.PORT || 5180);
 
 await connect();
 await bootstrap();
+if (process.env.RESET_OWNER_EMAIL || process.env.RESET_OWNER_PASSWORD) {
+  const { recoverOwner } = await import('./recovery.js');
+  const r = await recoverOwner();
+  console.log(`  Owner login recovery: ${r.done ? 'applied, sign in with RESET_OWNER_EMAIL and RESET_OWNER_PASSWORD' : r.reason}`);
+}
 const created = await generateRecurring();
 if (created) console.log(`  Added ${created} recurring expense(s) for this month.`);
 setInterval(() => generateRecurring().catch((e) => console.error('recurring', e)), 6 * 3600_000).unref();

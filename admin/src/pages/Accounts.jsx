@@ -2,6 +2,8 @@ import { useCallback, useState } from 'react';
 import { useApi, post, patch, del, money, toEgp, today, fmtDate, qs, usePref, notifyChanged, KIND_LABEL, ACCOUNT_KIND_LABEL } from '../lib.js';
 import { Card, Stat, Btn, Loading, ErrorBox, Field, Input, Textarea, Select, MoneyInput, Seg, RangePicker, resolveRange, Modal, Table, Empty, PageActions, useToast, useConfirm, useSession } from '../ui.jsx';
 
+import OrderMoneyCard from './AccountsOrderMoney.jsx';
+
 const str = (x) => (x == null ? '' : String(x));
 const cleanAmount = (s) => str(s).replace(/[,\s]/g, '');
 const amountOk = (s) => /^\d+(\.\d{1,2})?$/.test(cleanAmount(s)) && Number(cleanAmount(s)) > 0;
@@ -38,7 +40,7 @@ const moveCols = [
     render: (x) => <span>{KIND_LABEL[x.kind] || x.kind}{x.subtype && <span className="faint"> · {x.subtype}</span>}</span>,
   },
   { key: 'route', label: 'From → To', nosort: true, render: (x) => { const [a, b] = flow(x); return <span>{a} → {b}</span>; } },
-  { key: 'description', label: 'Description', nosort: true, render: (x) => x.description || '—' },
+  { key: 'description', label: 'Description', nosort: true, render: (x) => <>{x.description || '—'}{String(x.reference || '').startsWith('auto:') && <span className="faint" style={{ fontSize: 12 }}> · automatic</span>}</> },
   { key: 'amount', label: 'Amount', align: 'r', render: (x) => money(x.amount) },
 ];
 
@@ -94,6 +96,8 @@ export default function Accounts() {
         )}
       </Card>
 
+      <OrderMoneyCard onChanged={reloadAll} />
+
       <Card
         title="Movements"
         sub="Sales, transfers and partner money"
@@ -114,7 +118,7 @@ export default function Accounts() {
           <Table
             columns={moveCols}
             rows={moves.data?.transactions || []}
-            onRowClick={can('money:write') ? (row) => setModal({ type: 'move', row }) : undefined}
+            onRowClick={can('money:write') ? (row) => { if (String(row.reference || '').startsWith('auto:')) return; setModal({ type: 'move', row }); } : undefined}
             empty="No movements in this period"
           />
         )}

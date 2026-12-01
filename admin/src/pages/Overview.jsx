@@ -1,6 +1,6 @@
 import { useCallback, useState } from 'react';
 import { useApi, put, money, num, pct, ratio, qs, usePref, fmtDate, today, addDays, toEgp } from '../lib.js';
-import { Card, Stat, Btn, Empty, Loading, ErrorBox, RangePicker, resolveRange, PageActions, Icon, Banner, Modal, Field, Input, MoneyInput, useToast, useSession } from '../ui.jsx';
+import { toneOf, Card, Stat, Btn, Empty, Loading, ErrorBox, RangePicker, resolveRange, PageActions, Icon, Banner, Modal, Field, Input, MoneyInput, useToast, useSession } from '../ui.jsx';
 import { TimeChart, HBars, Progress } from '../charts.jsx';
 
 const change = (a, b) => (b ? (a - b) / Math.abs(b) : null);
@@ -49,14 +49,14 @@ function Body({ d, can }) {
       <div className="grid g4">
         <Stat label="Revenue" value={money(k.revenue)} delta={change(k.revenue, p.revenue)} foot={prevLabel} title="Net sales after discounts and refunds, plus shipping charged" spark={d.days.map((x) => x.revenue)} />
         <Stat label="Orders" value={num(k.orders)} delta={change(k.orders, p.orders)} foot={`${num(k.units)} items`} spark={d.days.map((x) => x.orders)} />
-        <Stat label="Net profit" value={money(k.net_profit)} delta={change(k.net_profit, p.net_profit)} foot={k.revenue ? `${pct(k.net_margin)} margin` : null} title="Revenue minus product costs, direct costs and operating expenses" />
+        <Stat label="Net profit" tone={toneOf(k.net_profit)} value={money(k.net_profit)} delta={change(k.net_profit, p.net_profit)} foot={k.revenue ? `${pct(k.net_margin)} margin` : null} title="Revenue minus product costs, direct costs and operating expenses" />
         <Stat label="Average order" value={money(k.aov)} delta={change(k.aov, p.aov)} foot={`${d.unfulfilled} to ship`} />
       </div>
       <div className="grid g4">
         <Stat label="Gross margin" value={pct(k.gross_margin)} foot={`${money(k.gross_profit)} gross profit`} title="Gross profit as a share of revenue. Gross profit is revenue minus product costs and packaging & delivery." />
         <Stat label="Ad spend" value={money(adSpend)} foot={adSpend > 0 ? `${ratio(k.revenue / adSpend)} MER` : 'No ad spend in this period'} title="Meta ad spend in this period. MER is revenue divided by ad spend." />
         {d.cash && can('money:read') && (
-          <Stat label="Cash in accounts" value={money(d.cash.total)} foot="all accounts incl. courier" />
+          <Stat label="Cash in accounts" tone={d.cash.total < 0 ? 'bad' : undefined} value={money(d.cash.total)} foot="all accounts incl. courier" />
         )}
         <Stat label="Units sold" value={num(k.units)} title="Items in orders that count in this period, after returns" />
       </div>
@@ -88,10 +88,10 @@ function Body({ d, can }) {
               {k.friends_family_revenue > 0 && <tr className="sub"><td>of which friends & family</td><td>{money(k.friends_family_revenue)}</td></tr>}
               <tr className="sub"><td>Product costs (COGS)</td><td>{k.cogs ? `−${money(k.cogs)}` : money(0)}</td></tr>
               <tr className="sub"><td>Packaging & delivery</td><td>{k.direct_costs ? `−${money(k.direct_costs)}` : money(0)}</td></tr>
-              <tr className="total"><td>Gross profit</td><td>{money(k.gross_profit)}</td></tr>
+              <tr className="total"><td>Gross profit</td><td className={toneOf(k.gross_profit)}>{money(k.gross_profit)}</td></tr>
               <tr className="sub"><td>Operating expenses</td><td>{k.opex ? `−${money(k.opex)}` : money(0)}</td></tr>
               {k.gifts_cost !== 0 && <tr className="sub"><td><span className="faint">of which </span>Gifts & seeding</td><td>{money(-k.gifts_cost, { sign: true })}</td></tr>}
-              <tr className="grand"><td>Net profit</td><td className={k.net_profit < 0 ? 'bad' : ''}>{money(k.net_profit)}</td></tr>
+              <tr className="grand"><td>Net profit</td><td className={toneOf(k.net_profit)}>{money(k.net_profit)}</td></tr>
             </tbody>
           </table>
           {k.cogs_missing_units > 0 && <p className="faint" style={{ fontSize: 12.5, marginBottom: 0 }}>{k.cogs_missing_units} items have no product cost yet. <a href="#/products">Add costs</a>.</p>}
@@ -105,7 +105,7 @@ function Body({ d, can }) {
             <TimeChart label="Revenue vs spending" dates={d.days.map((x) => x.date)} series={[
               { key: 'rev', label: 'Revenue', type: 'line', values: d.days.map((x) => x.revenue) },
               { key: 'exp', label: 'Expenses paid', type: 'line', values: d.days.map((x) => x.expenses) },
-              ...(hasAds ? [{ key: 'ads', label: 'Ad spend (Meta)', type: 'line', values: d.days.map((x) => x.ad_spend) }] : []),
+              ...(hasAds ? [{ key: 'ads', label: 'Ad spend', type: 'line', values: d.days.map((x) => x.ad_spend) }] : []),
             ]} />
           </Card>
         )}

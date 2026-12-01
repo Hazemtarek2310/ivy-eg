@@ -416,7 +416,7 @@ r.post('/transactions', h(async (req) => {
     // A split expense: one expense, several sources, recorded as rows that share a group_id.
     const total = req.body.amount === undefined || req.body.amount === '' ? null : v.money(req.body, 'amount', { required: true });
     const sources = readSources(req.body, total);
-    const t = await readTx({ ...req, body: { ...req.body, amount: sources.reduce((x, y) => x + y.amount, 0), account_id: sources[0].account_id, partner_id: sources[0].partner_id } });
+    const t = await readTx({ ...req, body: { ...req.body, amount: sources.reduce((x, y) => x + y.amount, 0), amount_unit: 'piastres', account_id: sources[0].account_id, partner_id: sources[0].partner_id } });
     await assertOpen(t.date);
     const status = (await needsApproval(req, t)) ? 'pending' : 'approved';
     const ok = status === 'approved';
@@ -439,6 +439,7 @@ r.patch('/transactions/:id', h(async (req) => {
   if (!req.user) throw new HttpError(401, 'Sign in required');
   const cur = await db.one('select * from transactions where id = $1 and deleted_at is null', [req.params.id]);
   if (!cur) throw notFound('Transaction not found');
+  if (String(cur.reference || '').startsWith('auto:')) throw bad('This was recorded automatically from an order. It follows the order by itself; change the order in Shopify, or switch off Automatic order money in Cash & accounts.');
   if (!can(req.user, permFor(cur.kind, true))) throw new HttpError(403, 'Your role cannot edit this');
   if (req.user.role === 'staff' && (cur.created_by !== req.user.id || cur.status !== 'pending')) throw new HttpError(403, 'Staff can only edit their own pending expenses');
   if (cur.kind === 'expense' && (cur.group_id || (Array.isArray(req.body.sources) && req.body.sources.length > 1))) return editSplitExpense(req, cur);
@@ -476,7 +477,7 @@ async function editSplitExpense(req, cur) {
   }
   const total = sources.reduce((s2, x) => s2 + x.amount, 0);
   const primary = rows[0];
-  const t = await readTx({ ...req, body: { ...req.body, amount: total, account_id: sources[0].account_id, partner_id: sources[0].partner_id } }, primary);
+  const t = await readTx({ ...req, body: { ...req.body, amount: total, amount_unit: 'piastres', account_id: sources[0].account_id, partner_id: sources[0].partner_id } }, primary);
   await assertOpen(cur.date, t.date);
   let status = primary.status, approvedBy = primary.approved_by, approvedAt = primary.approved_at;
   const changed = total !== oldTotal || !sameSources(sources, oldSources);
@@ -490,6 +491,7 @@ r.delete('/transactions/:id', h(async (req) => {
   if (!req.user) throw new HttpError(401, 'Sign in required');
   const cur = await db.one('select * from transactions where id = $1 and deleted_at is null', [req.params.id]);
   if (!cur) throw notFound('Transaction not found');
+  if (String(cur.reference || '').startsWith('auto:')) throw bad('This was recorded automatically from an order. It follows the order by itself; change the order in Shopify, or switch off Automatic order money in Cash & accounts.');
   if (!can(req.user, permFor(cur.kind, true))) throw new HttpError(403, 'Your role cannot delete this');
   if (req.user.role === 'staff' && (cur.created_by !== req.user.id || cur.status !== 'pending')) throw new HttpError(403, 'Staff can only delete their own pending expenses');
   await assertOpen(cur.date);

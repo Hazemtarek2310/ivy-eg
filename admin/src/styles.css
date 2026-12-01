@@ -15,10 +15,11 @@
   --accent: #000000;
   --accent-ink: #ffffff;
   --focus: #000000;
-  /* Status stays monochrome: shape, weight and words carry the meaning. */
-  --good: #0a0a0a; --good-bg: #ececec;
+  /* The only colours: green for profit / good, red for loss / problems. Words and signs still carry the meaning. */
+  --good: #15803d; --good-bg: #dcfce7;
   --warn: #0a0a0a; --warn-bg: #ffffff; --warn-mark: #737373;
-  --bad: #ffffff; --bad-bg: #0a0a0a; --bad-mark: #000000;
+  --bad: #b91c1c; --bad-bg: #fee2e2; --bad-mark: #dc2626;
+  --profit: #15803d; --loss: #dc2626;
   --info: #0a0a0a; --info-bg: #f3f3f3;
   /* Series: black first, then greys; lines after the first are dashed (see charts.jsx) */
   --series-1: #000000; --series-2: #8f8f8f; --series-3: #c7c7c7; --series-4: #4f4f4f;
@@ -44,8 +45,9 @@
     --border: #222222; --border-strong: #3a3a3a;
     --ink: #ffffff; --text: #f5f5f5; --text-2: #bdbdbd; --text-3: #8f8f8f;
     --accent: #ffffff; --accent-ink: #000000; --focus: #ffffff;
-    --good: #f5f5f5; --good-bg: #1f1f1f; --warn: #f5f5f5; --warn-bg: #0e0e0e; --warn-mark: #8f8f8f;
-    --bad: #000000; --bad-bg: #f5f5f5; --bad-mark: #ffffff; --info: #f5f5f5; --info-bg: #1a1a1a;
+    --good: #4ade80; --good-bg: #0f2a1a; --warn: #f5f5f5; --warn-bg: #0e0e0e; --warn-mark: #8f8f8f;
+    --bad: #fca5a5; --bad-bg: #3a1212; --bad-mark: #f87171; --info: #f5f5f5; --info-bg: #1a1a1a;
+    --profit: #4ade80; --loss: #f87171;
     --series-1: #ffffff; --series-2: #8f8f8f; --series-3: #4a4a4a; --series-4: #c4c4c4;
     --series-5: #6b6b6b; --series-6: #dedede; --series-7: #333333; --series-8: #a3a3a3;
     --heat-1: #161616; --heat-2: #333333; --heat-3: #6b6b6b; --heat-4: #b3b3b3; --heat-5: #f5f5f5;
@@ -58,8 +60,9 @@
   --border: #222222; --border-strong: #3a3a3a;
   --ink: #ffffff; --text: #f5f5f5; --text-2: #bdbdbd; --text-3: #8f8f8f;
   --accent: #ffffff; --accent-ink: #000000; --focus: #ffffff;
-  --good: #f5f5f5; --good-bg: #1f1f1f; --warn: #f5f5f5; --warn-bg: #0e0e0e; --warn-mark: #8f8f8f;
-  --bad: #000000; --bad-bg: #f5f5f5; --bad-mark: #ffffff; --info: #f5f5f5; --info-bg: #1a1a1a;
+  --good: #4ade80; --good-bg: #0f2a1a; --warn: #f5f5f5; --warn-bg: #0e0e0e; --warn-mark: #8f8f8f;
+  --bad: #fca5a5; --bad-bg: #3a1212; --bad-mark: #f87171; --info: #f5f5f5; --info-bg: #1a1a1a;
+  --profit: #4ade80; --loss: #f87171;
   --series-1: #ffffff; --series-2: #8f8f8f; --series-3: #4a4a4a; --series-4: #c4c4c4;
   --series-5: #6b6b6b; --series-6: #dedede; --series-7: #333333; --series-8: #a3a3a3;
   --heat-1: #161616; --heat-2: #333333; --heat-3: #6b6b6b; --heat-4: #b3b3b3; --heat-5: #f5f5f5;
@@ -74,7 +77,8 @@ a { color: inherit; }
 :focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 .num { font-variant-numeric: tabular-nums; }
 .muted { color: var(--text-2); } .faint { color: var(--text-3); }
-.good { color: var(--text); font-weight: 700; } .bad { color: var(--text); font-weight: 700; text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 3px; }
+.good { color: var(--profit); font-weight: 700; } .bad { color: var(--loss); font-weight: 700; }
+.stat .value.good { font-weight: 400; } .stat .value.bad { font-weight: 400; }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 
 /* ---------- Shell ---------- */
@@ -159,8 +163,8 @@ body.menu-open { overflow: hidden; }
 .stat .value { font-size: 30px; font-weight: 300; letter-spacing: -.04em; line-height: 1.1; font-variant-numeric: tabular-nums; display: inline-block; animation: t-digit-pop-in var(--d-very-slow) var(--ease-pop) both; }
 .stat .foot { font-size: 12.5px; color: var(--text-3); display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
 .delta { font-weight: 700; font-size: 11.5px; padding: 1px 7px; border-radius: 99px; }
-.delta.up { color: var(--accent-ink); background: var(--ink); }
-.delta.down { color: var(--text); background: transparent; box-shadow: inset 0 0 0 1px var(--border-strong); }
+.delta.up { color: var(--good); background: var(--good-bg); }
+.delta.down { color: var(--bad); background: var(--bad-bg); }
 .delta.flat { color: var(--text-2); background: var(--surface-2); }
 
 /* ---------- Buttons ---------- */
@@ -173,7 +177,7 @@ body.menu-open { overflow: hidden; }
 .btn.ghost { border-color: transparent; background: transparent; }
 .btn.ghost:hover { background: var(--surface-2); }
 .btn.sm { height: 30px; padding: 0 10px; font-size: 13px; }
-.btn.icon { width: 36px; padding: 0; }
+.btn.icon { width: 36px; padding: 0; flex: none; }
 .btn:disabled { opacity: .5; cursor: not-allowed; }
 .btn svg { width: 16px; height: 16px; }
 
@@ -240,7 +244,7 @@ table.t tfoot td { font-weight: 700; border-top: 1px solid var(--border-strong);
 .banner.bad { background: var(--bad-bg); border-color: transparent; color: var(--bad); }
 .banner.bad .btn { color: var(--text); }
 .banner.info { background: var(--surface-2); border-color: transparent; color: var(--text); }
-.banner.good { background: var(--good-bg); border-color: transparent; color: var(--text); }
+.banner.good { background: var(--good-bg); border-color: transparent; color: var(--good); }
 .banner svg { width: 18px; height: 18px; flex: none; margin-top: 1px; }
 .alert-list { display: flex; flex-direction: column; gap: 8px; }
 .alert-item { display: flex; gap: 10px; align-items: center; padding: 11px 12px; border-radius: var(--radius-sm); background: var(--surface-2); text-decoration: none; transition: background-color var(--d-quick) var(--ease-out), transform var(--d-fast) var(--ease-out); }
@@ -261,7 +265,7 @@ table.t tfoot td { font-weight: 700; border-top: 1px solid var(--border-strong);
 /* ---------- Toast ---------- */
 .toasts { position: fixed; bottom: 20px; right: 20px; z-index: 200; display: flex; flex-direction: column; gap: 8px; }
 .toast { background: var(--ink); color: var(--accent-ink); padding: 12px 18px; border-radius: 99px; box-shadow: var(--shadow-lg); font-weight: 500; max-width: 380px; animation: t-toast-in var(--d-medium) var(--ease-out) both; }
-.toast.bad { background: var(--surface); color: var(--text); box-shadow: inset 0 0 0 2px var(--ink), var(--shadow-lg); font-weight: 700; animation: t-toast-in var(--d-medium) var(--ease-out) both, t-shake 280ms linear var(--d-medium); }
+.toast.bad { background: var(--surface); color: var(--bad); box-shadow: inset 0 0 0 2px var(--loss), var(--shadow-lg); font-weight: 700; animation: t-toast-in var(--d-medium) var(--ease-out) both, t-shake 280ms linear var(--d-medium); }
 
 /* ---------- Empty / loading ---------- */
 .empty { text-align: center; padding: 36px 16px; color: var(--text-2); }
@@ -301,6 +305,10 @@ table.t tfoot td { font-weight: 700; border-top: 1px solid var(--border-strong);
 
 /* ---------- Misc ---------- */
 .tabs { position: relative; display: flex; gap: 2px; border-bottom: 1px solid var(--border); overflow-x: auto; scrollbar-width: none; }
+/* A soft fade on the side where more tabs are hidden (phones). */
+.tabs.more-right { -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 36px), transparent); mask-image: linear-gradient(to right, #000 calc(100% - 36px), transparent); }
+.tabs.more-left { -webkit-mask-image: linear-gradient(to left, #000 calc(100% - 36px), transparent); mask-image: linear-gradient(to left, #000 calc(100% - 36px), transparent); }
+.tabs.more-left.more-right { -webkit-mask-image: linear-gradient(to right, transparent, #000 36px, #000 calc(100% - 36px), transparent); mask-image: linear-gradient(to right, transparent, #000 36px, #000 calc(100% - 36px), transparent); }
 .tabs button { border: 0; background: none; padding: 10px 13px; cursor: pointer; font-weight: 400; color: var(--text-3); white-space: nowrap; transition: color var(--d-fast) var(--ease-out); }
 .tabs button:hover { color: var(--text); }
 .tabs button[aria-selected="true"] { color: var(--text); font-weight: 600; }
@@ -309,7 +317,7 @@ table.t tfoot td { font-weight: 700; border-top: 1px solid var(--border-strong);
 .kv dt { color: var(--text-2); } .kv dd { margin: 0; font-variant-numeric: tabular-nums; }
 .pnl { width: 100%; border-collapse: collapse; font-size: 14px; }
 .pnl td { padding: 8px 4px; border-bottom: 1px solid var(--border); }
-.pnl td:last-child { text-align: right; font-variant-numeric: tabular-nums; }
+.pnl td:last-child { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .pnl tr.sub td { color: var(--text-2); padding-left: 18px; }
 .pnl tr.total td { font-weight: 700; border-top: 1px solid var(--border-strong); }
 .pnl tr.grand td { font-weight: 800; font-size: 16px; border-bottom: 0; }

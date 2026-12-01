@@ -509,6 +509,7 @@ function StatementCard({ partners, pid, onPid, stamp }) {
         <Table
           empty="No movements"
           rows={rows}
+          rowKey={(l) => l.key}
           footer={['', 'Closing balance', '', '', '', '', <strong className="num">{signed(data.closing)}</strong>]}
           columns={[
             { key: 'date', label: 'Date', nosort: true, render: (l) => (l.opening ? (r.from ? fmtDate(r.from) : '—') : fmtDate(l.date)) },

@@ -24,6 +24,14 @@ async function init() {
     if (!process.env.ADMIN_EMAIL || !process.env.ADMIN_PASSWORD) throw new SetupError('Set ADMIN_EMAIL and ADMIN_PASSWORD in Vercel for the first sign-in, then redeploy.');
     await bootstrap({ log: () => {} });
   });
+  // Locked out: RESET_OWNER_EMAIL + RESET_OWNER_PASSWORD in Vercel reset the main owner login once (server/recovery.js).
+  if (process.env.RESET_OWNER_EMAIL || process.env.RESET_OWNER_PASSWORD) {
+    await withLock('owner-recovery', async () => {
+      const { recoverOwner } = await import('../server/recovery.js');
+      const r = await recoverOwner();
+      console.log(`owner recovery: ${r.done ? 'applied' : r.reason}`);
+    });
+  }
   app = createApp();
 }
 

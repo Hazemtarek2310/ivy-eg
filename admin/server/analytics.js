@@ -38,6 +38,7 @@ export function restockPlan({ products, variants, sales, batches, batchItems, le
   const out = [];
   for (const p of products) {
     if (p.status && p.status !== 'active') continue;
+    if (isPack(p)) continue; // packs are made from the single designs; restock the designs, not the pack
     const vs = variants.filter((x) => x.product_id === p.id && x.inventory != null);
     if (!vs.length) continue;
     const rows = vs.map((x) => {

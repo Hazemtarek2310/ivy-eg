@@ -156,6 +156,7 @@ Gift rules:
 - A **cancelled gift** has no product cost (nothing was given), but its courier fees still count, for example a
   return fee.
 - **Refunded pieces** of a gift have no cost.
+- **Product cost on a date** is the latest cost entered on or before that date. Orders before a product's **first** cost use that first cost (costs are usually entered after the first sales). A product with no cost at all is listed as missing.
 - Gifted pieces with **no product cost** are listed on Products & stock as a warning.
 
 Worked example 1: a gift of 2 pieces that each cost 105 EGP, with a 60 EGP courier fee on the statement.
@@ -231,6 +232,32 @@ Worked example (10% commission, code SARA10):
 | #4 | 900.00 | Returned | 0 |
 
 Earned: 125.00. After a payout of 100.00 is approved, owed now is 25.00. Tested in `tests/partner-deals.test.js`.
+
+## 8c. Automatic order money (Cash & accounts)
+
+When switched on, the dashboard records what orders do to the brand's accounts by itself (`server/ordermoney.js`,
+run after every Shopify sync and by the scheduled sync). Only orders paid or delivered **after the switch-on
+moment** count: older ones were already counted through imported courier statements.
+
+| Order | Recorded | Account |
+|---|---|---|
+| Payment method "InstaPay", Shopify says paid | Sale on the order date: total − refunds | InstaPay account (CIB InstaPay) |
+| Cash on delivery, delivered (Shopify delivery or courier statement) | Sale on the delivery date: total − refunds (the courier holds it) | Courier (COD held) |
+| same | Courier delivery fee (expense, Courier & delivery): Cairo/Giza 75, Alexandria/Damietta 120, others as set | Courier (COD held) |
+| same, N working days after delivery (Friday and Saturday not counted; N = 3) | Transfer of the rest (sale − fee) | Courier → InstaPay account |
+
+Worked example: a Cairo order of 1,105 EGP delivered on Thursday 19 Nov. Courier +1,105 and −75 fee on 19 Nov;
+on Tuesday 24 Nov 1,030 moves to CIB InstaPay. The courier account is back to 0; CIB InstaPay is up 1,030; the
+75 is a delivery cost in profit.
+
+- Each part is recorded once (reference `auto:<order>:<part>`, unique). Every run compares with the order: a refund
+  lowers the sale, a cancelled order loses its rows. Gifts, test and excluded orders are never recorded.
+- Nothing dated in a closed month is added, changed or removed.
+- These rows cannot be edited or deleted by hand; they follow the order. Switching off keeps what was recorded.
+- A courier statement import records only statuses for orders handled here, and money only for the others.
+- Unknown governorate fee: no fee is taken off and the order is flagged until "Other governorates" is set.
+- Sales recorded here only move account balances. Revenue and profit still come from the orders themselves.
+- Tested in `tests/order-money.test.js`.
 
 ## 9. For developers: where things are
 
