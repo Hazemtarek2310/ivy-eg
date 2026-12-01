@@ -2,7 +2,7 @@
 // and the commission they earned. Commission is only earned on orders that were delivered AND paid.
 // See docs/MONEY_RULES.md section 9. Money is integer piastres, rates are basis points (1000 = 10%).
 import { db } from './db.js';
-import { shipmentGroup } from './shipments.js';
+import { shipmentGroup, courierRow, LATEST_COURIER_JOIN } from './shipments.js';
 
 /** Where a partner order stands. Only 'earned' counts toward commission. */
 export const PARTNER_STATUS = {
@@ -51,7 +51,7 @@ const customerKey = (o) => (o.customer_id ? `c:${o.customer_id}` : o.customer_na
  */
 export function partnerSummary(orders, bp) {
   const rows = orders.map((o) => {
-    const status = partnerStatus(o, o.statement_date ? { statement_date: o.statement_date, status: o.statement_status } : null);
+    const status = partnerStatus(o, courierRow(o));
     const sales = orderSales(o);
     const live = !['returned', 'cancelled'].includes(status);
     return {
@@ -82,10 +82,9 @@ export async function codeOrders(code, { from = null, to = null } = {}) {
   if (!code) return [];
   return db.rows(`select o.id, o.name, o.local_date, o.created_at, o.customer_id, o.customer_name, o.subtotal, o.discounts, o.refunded, o.total,
       o.financial_status, o.fulfillment_status, o.fulfilled_at, o.delivered_at, o.cancelled_at, o.shipment_status, o.shipment_status_at,
-      ls.statement_date, ls.status as statement_status
+      ls.statement_date, ls.status as statement_status, ls.courier_at
     from orders o
-    left join lateral (select st.statement_date, s.status from courier_shipments s join courier_statements st on st.id = s.statement_id
-      where s.order_id = o.id order by st.statement_date desc, s.id desc limit 1) ls on true
+    ${LATEST_COURIER_JOIN}
     where not o.test and not o.excluded and o.purpose = 'sale'
       and exists (select 1 from unnest(o.discount_codes) c where upper(c) = upper($1))
       and ($2::date is null or o.local_date >= $2::date) and ($3::date is null or o.local_date <= $3::date)

@@ -17,6 +17,7 @@ import cronRoutes from './routes/cron.js';
 import partnerRoutes from './routes/partners.js';
 import adsRoutes from './routes/ads.js';
 import orderMoneyRoutes from './routes/ordermoney.js';
+import courierRoutes, { bostaWebhook } from './routes/couriers.js';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 
@@ -55,6 +56,9 @@ export function createApp() {
   });
   app.use(express.json({ limit: '6mb' }));
   app.use(cookieParser());
+  // Bosta's webhook: a server, not a signed-in browser, so it comes before the session and X-IVY-Admin checks.
+  // It is checked by its own secret header instead (server/routes/couriers.js).
+  app.post('/api/couriers/bosta/webhook', bostaWebhook);
 
   // CSRF: browsers only send our SameSite=strict cookie from our own pages, and every
   // state-changing request must also carry this header, which other sites cannot set.
@@ -65,7 +69,7 @@ export function createApp() {
   app.use('/api', async (req, _res, next) => {
     try { req.user = await userFromToken(req.cookies[SESSION_COOKIE]); next(); } catch (e) { next(e); }
   });
-  app.use('/api', cronRoutes, authRoutes, moneyRoutes, commerceRoutes, opsRoutes, booksRoutes, insightsRoutes, shopifyRoutes, partnerRoutes, adsRoutes, orderMoneyRoutes);
+  app.use('/api', cronRoutes, authRoutes, moneyRoutes, commerceRoutes, opsRoutes, booksRoutes, insightsRoutes, shopifyRoutes, partnerRoutes, adsRoutes, orderMoneyRoutes, courierRoutes);
   app.use('/api', (_req, _res, next) => next(new HttpError(404, 'Not found')));
 
   const dist = path.join(here, '..', 'dist');

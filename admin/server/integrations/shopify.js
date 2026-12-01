@@ -191,6 +191,8 @@ export async function syncShopify({ full = false, fetchImpl = fetch, creds } = {
       if (ps.mode === 'auto' && ps.manual_ok && unread.length) stats.pack_stock = { skipped: `Not run: Shopify's ${unread.join(' and ')} data could not be read in this sync` };
       else if (ps.mode === 'auto' && ps.manual_ok) { const r = await applyPackStock({ fetchImpl, creds: c }); stats.pack_stock = { sent: r.sent, failed: r.failed, to_check: r.to_check }; }
     } catch (e) { stats.pack_stock = { skipped: e.message }; }
+    // Courier parcels that arrived before their order: match them now. Never fails the sync.
+    try { const { matchParcels } = await import('./bosta.js'); const n = await matchParcels(); if (n) stats.parcels_matched = n; } catch (e) { stats.parcels_matched = { skipped: e.message }; }
     // Automatic order money (Cash & accounts), when the owners switched it on. Never fails the sync.
     try {
       const { syncOrderMoney } = await import('../ordermoney.js');

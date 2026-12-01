@@ -528,6 +528,7 @@ function IntegrationsTab() {
             <ShopifyCard s={data.shopify} onChanged={reload} />
             <MetaCard m={data.meta} onChanged={reload} />
             <TikTokCard t={data.tiktok} onChanged={reload} />
+            {can('integrations:manage') && <BostaCard />}
           </div>
           {can('integrations:manage') && (
             <>
@@ -543,7 +544,7 @@ function IntegrationsTab() {
             <SampleCard loaded={data.sample_loaded} onChanged={reload} />
             <Card title="Coming next">
               <ul style={{ margin: 0, paddingLeft: 20, color: 'var(--text-2)' }}>
-                <li>TikTok Ads</li>
+                <li>Bosta: reading deliveries and cash statements with an API key</li>
                 <li>Instagram insights</li>
                 <li>Google Analytics 4</li>
                 <li>WhatsApp daily summary</li>
@@ -947,6 +948,105 @@ function TikTokCard({ t, onChanged }) {
             </div>
           </form>
         </div>
+      )}
+    </Card>
+  );
+}
+
+// Bosta (courier): live parcel status through Bosta's webhook. The dashboard only receives updates; it never creates or
+// changes deliveries. The secret below goes into Bosta → Settings → API Integration → webhook.
+const BOSTA_GROUP = { not_shipped: 'Not shipped', with_courier: 'With Bosta', delivered: 'Delivered', returned: 'Returned to you', lost: 'Lost or damaged', customer_return: 'Customer return, on its way', customer_return_done: 'Customer return, received' };
+function BostaCard() {
+  const toast = useToast();
+  const confirm = useConfirm();
+  const { data, error, loading, reload } = useApi('/integrations/bosta');
+  const [busy, setBusy] = useState('');
+  const [key, setKey] = useState('');
+  async function run(name, fn, msg) {
+    setBusy(name);
+    try { await fn(); toast(msg); reload(); } catch (e) { toast(e.message, 'bad'); } finally { setBusy(''); }
+  }
+  async function copy(text, what) {
+    try { await navigator.clipboard.writeText(text); toast(`${what} copied`); } catch { toast(`Could not copy. Select the ${what.toLowerCase()} and copy it.`, 'bad'); }
+  }
+  async function newSecret() {
+    if (!(await confirm('Make a new secret? Bosta stops reaching the dashboard until you paste the new one into Bosta.', { confirmLabel: 'Make a new secret' }))) return;
+    run('secret', () => put('/integrations/bosta', { action: 'new_secret' }), 'New secret made. Paste it into Bosta now.');
+  }
+  async function disconnect() {
+    if (!(await confirm('Disconnect Bosta? Parcel updates already received stay. New updates are refused until you set it up again.', { confirmLabel: 'Disconnect' }))) return;
+    run('disconnect', () => put('/integrations/bosta', { action: 'disconnect' }), 'Bosta disconnected');
+  }
+  const d = data;
+  return (
+    <Card title="Bosta (courier)" actions={<Badge tone={d?.connected ? 'good' : ''}>{d?.connected ? (d.parcels ? 'Receiving updates' : 'Waiting for Bosta') : 'Not set up'}</Badge>}>
+      <ErrorBox error={error} onRetry={reload} />
+      {loading && !d && <Loading rows={3} />}
+      {d && !d.connected && (
+        <>
+          <p className="faint" style={{ margin: '0 0 12px', fontSize: 13.5 }}>
+            Bosta tells the dashboard within minutes when a parcel is picked up, delivered, refused, returned or lost, with the reason and the number of tries.
+            The dashboard only listens: it never creates or changes deliveries.
+          </p>
+          <Btn kind="primary" disabled={!!busy} onClick={() => run('connect', () => put('/integrations/bosta', { action: 'connect' }), 'Set up. Now paste the address and secret into Bosta.')}>
+            {busy === 'connect' ? 'Setting up…' : 'Set up Bosta'}
+          </Btn>
+        </>
+      )}
+      {d?.connected && (
+        <>
+          <p className="faint" style={{ margin: '0 0 10px', fontSize: 13 }}>
+            {d.parcels ? <>{num(d.parcels)} parcels · last update {fmtTime(d.last_event_at)}{d.unmatched ? ` · ${d.unmatched} not matched to an order yet` : ''}{d.exceptions ? ` · ${d.exceptions} with a delivery problem` : ''}{d.lost ? ` · ${d.lost} lost or damaged` : ''}</> : 'No update from Bosta yet.'}
+          </p>
+          <details open={!d.parcels} style={{ marginBottom: 12 }}>
+            <summary className="faint" style={{ cursor: 'pointer' }}>How to connect Bosta (one time, about 5 minutes)</summary>
+            <ol style={{ paddingLeft: 20, color: 'var(--text-2)', fontSize: 13.5, marginBottom: 6 }}>
+              <li>In Bosta, open <strong>Settings → API Integration</strong> and request the code Bosta sends to your phone.</li>
+              <li>Under <strong>Set up your webhook</strong>, paste the address below as the <strong>Webhook URL</strong>.</li>
+              <li>For the authorization key, type <code>Authorization</code> as the name and paste the secret below as the value. Save.</li>
+              <li>Ship with Bosta's Shopify app as usual, with the Shopify order number as the reference. Updates show here and on the Shipments board.</li>
+            </ol>
+          </details>
+          <Field label="Webhook URL">
+            <div className="row" style={{ gap: 8, flexWrap: 'nowrap' }}>
+              <Input readOnly value={d.webhook_url} onFocus={(e) => e.target.select()} />
+              <Btn onClick={() => copy(d.webhook_url, 'Address')}>Copy</Btn>
+            </div>
+          </Field>
+          <Field label="Secret (the authorization value)" hint="Keep it private. Anyone with it could send fake parcel updates.">
+            <div className="row" style={{ gap: 8, flexWrap: 'nowrap' }}>
+              <Input readOnly type="password" value={d.webhook_secret || ''} onFocus={(e) => { e.target.type = 'text'; e.target.select(); }} onBlur={(e) => { e.target.type = 'password'; }} />
+              <Btn onClick={() => copy(d.webhook_secret, 'Secret')}>Copy</Btn>
+            </div>
+          </Field>
+          {d.recent?.length > 0 && (
+            <div style={{ marginTop: 12 }}>
+              <h3 style={{ margin: '0 0 8px', fontSize: 14 }}>Latest updates</h3>
+              <Table
+                rows={d.recent.slice(0, 8)}
+                rowKey={(x) => x.tracking}
+                columns={[
+                  { key: 'order', label: 'Order', render: (x) => x.order_name || <span className="faint">{x.business_reference || 'Not matched'}</span> },
+                  { key: 'state', label: 'Status', render: (x) => <span>{BOSTA_GROUP[x.grp] || x.state}{x.exception && <span className="faint"> · {x.exception}</span>}</span> },
+                  { key: 'tries', label: 'Tries', align: 'r', render: (x) => (x.attempts == null ? '—' : x.attempts) },
+                  { key: 'at', label: 'When', render: (x) => fmtTime(x.event_at) },
+                ]}
+              />
+            </div>
+          )}
+          <div style={{ borderTop: '1px solid var(--border)', marginTop: 16, paddingTop: 16 }}>
+            <form className="form" onSubmit={(e) => { e.preventDefault(); run('key', async () => { await put('/integrations/bosta', { action: 'api_key', api_key: key.trim() }); setKey(''); }, key.trim() ? 'API key saved' : 'API key removed'); }}>
+              <Field label={`Bosta API key (optional)${d.has_api_key ? ' · saved' : ''}`} hint="Create it in Bosta → Settings → API Integration with Read Only access. It is kept encrypted; it will let the dashboard read Bosta's delivery and cash statements later.">
+                <Input type="password" autoComplete="new-password" value={key} onChange={(e) => setKey(e.target.value)} placeholder={d.has_api_key ? 'Saved. Paste a new one to replace it, or save empty to remove' : ''} />
+              </Field>
+              <div className="row" style={{ gap: 8, flexWrap: 'wrap', justifyContent: 'flex-end' }}>
+                <Btn kind="danger" type="button" disabled={!!busy} onClick={disconnect}>Disconnect</Btn>
+                <Btn type="button" disabled={!!busy} onClick={newSecret}>{busy === 'secret' ? 'Making…' : 'New secret'}</Btn>
+                <Btn kind="primary" type="submit" disabled={!!busy}>{busy === 'key' ? 'Saving…' : 'Save API key'}</Btn>
+              </div>
+            </form>
+          </div>
+        </>
       )}
     </Card>
   );

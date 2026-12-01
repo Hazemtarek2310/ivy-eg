@@ -307,7 +307,9 @@ test('recurring expenses are generated once per month only', async () => {
 test('sample data loads, dashboard works, clear removes only sample rows', async () => {
   const l = await owner.post('/sample', { action: 'load' });
   assert.equal(l.status, 200); assert.ok(l.body.orders > 50);
-  const d = await owner.get('/dashboard');
+  // The last 30 days, not "this month": on the 1st of a month this month has no sample orders yet.
+  const day = (k) => new Date(Date.now() + k * 86400_000).toISOString().slice(0, 10);
+  const d = await owner.get(`/dashboard?from=${day(-30)}&to=${day(1)}`);
   assert.equal(d.status, 200); assert.equal(d.body.sample, true); assert.ok(d.body.kpis.orders > 0);
   assert.ok(Array.isArray(d.body.days));
   const m = await owner.get('/marketing'); assert.ok(m.body.summary.spend > 0);

@@ -180,6 +180,8 @@ function ShipmentsTab() {
       <span className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
         {GROUP_LABEL[r.group]}
         {r.stuck && <Badge tone="bad">Stuck</Badge>}
+        {r.courier_status === 'lost' && <Badge tone="bad">Lost or damaged</Badge>}
+        {r.problem && r.group === 'with_courier' && <span className="faint" title="The courier's latest problem with this parcel">{r.problem}{r.attempts ? ` · ${r.attempts} ${r.attempts === 1 ? 'try' : 'tries'}` : ''}</span>}
       </span>
     ) },
     { key: 'days', label: 'Days', align: 'r', render: (r) => num(r.days) },

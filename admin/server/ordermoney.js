@@ -9,18 +9,21 @@ import { db } from './db.js';
 import { getSetting, setSetting } from './settings.js';
 import { cairoDate, monthOf } from './money.js';
 import { lockedMonths } from './locks.js';
-import { shipmentGroup } from './shipments.js';
+import { shipmentGroup, courierRow, LATEST_COURIER_JOIN } from './shipments.js';
 
 export const DEFAULT_SETTINGS = {
   on: false, from: null, instapay_account_id: null, courier_account_id: null,
   // Accurate's delivery fee per governorate, in piastres (75 EGP Cairo/Giza, 120 EGP Alexandria/Damietta).
   fees: { cairo: 7500, giza: 7500, alexandria: 12000, damietta: 12000 }, other_fee: null,
   working_days: 3, weekend: [5, 6], // Friday and Saturday (getUTCDay numbers)
+  // Moving to Bosta: orders handed to the courier on or after `from` (a Cairo date) use Bosta's prices instead of the
+  // fees above, plus Bosta's cash-collection fee (basis points of the cash collected). No date: nothing changes.
+  bosta: { from: null, fees: {}, other_fee: null, cod_fee_bp: 0 },
 };
 
 export async function orderMoneySettings() {
   const s = await getSetting('order_money', null);
-  return { ...DEFAULT_SETTINGS, ...(s || {}), fees: { ...DEFAULT_SETTINGS.fees, ...(s?.fees || {}) } };
+  return { ...DEFAULT_SETTINGS, ...(s || {}), fees: { ...DEFAULT_SETTINGS.fees, ...(s?.fees || {}) }, bosta: { ...DEFAULT_SETTINGS.bosta, ...(s?.bosta || {}) } };
 }
 export const saveOrderMoneySettings = (s) => setSetting('order_money', s);
 
@@ -46,6 +49,21 @@ export function feeFor(governorate, s) {
   return s.other_fee != null ? Number(s.other_fee) : null;
 }
 
+/**
+ * Pure: the courier's whole fee for a delivered COD order. `handover` is the Cairo date the parcel went to the courier.
+ * On or after the Bosta switch date: Bosta's area price + its cash-collection fee on `amount`; before it: the fees above.
+ * null when the price is not known (the order is flagged, never guessed).
+ */
+export function courierFee(governorate, s, amount, handover) {
+  const b = s.bosta || {};
+  if (b.from && handover && handover >= b.from) {
+    const area = feeFor(governorate, { fees: b.fees || {}, other_fee: b.other_fee ?? null });
+    if (area == null) return null;
+    return area + Math.round(((amount || 0) * (Number(b.cod_fee_bp) || 0)) / 10000);
+  }
+  return feeFor(governorate, s);
+}
+
 export const isInstaPay = (o) => /insta\s*pay/i.test(o.payment_method || '');
 const PAID = ['paid', 'partially_refunded'];
 const at = (x) => (x ? Date.parse(x) : NaN);
@@ -68,10 +86,10 @@ export function plannedRows(o, s, today) {
   }
   // Cash on delivery: only once delivered, and only deliveries from the switch-on moment. A cancelled order brings no money.
   if (o.cancelled_at || o.financial_status === 'refunded') return out;
-  const ship = shipmentGroup(o, o.statement_date ? { statement_date: o.statement_date, status: o.statement_status } : null);
+  const ship = shipmentGroup(o, courierRow(o));
   if (ship.group !== 'delivered' || !ship.since || !(at(ship.since) >= fromAt) || !amount) return out;
   const delivered = cairoDate(ship.since);
-  const fee = feeFor(o.governorate, s);
+  const fee = courierFee(o.governorate, s, amount, o.fulfilled_at ? cairoDate(o.fulfilled_at) : delivered);
   out.rows.push({ part: 'cod', kind: 'sale', subtype: 'cod', date: delivered, amount, account_id: s.courier_account_id });
   if (fee) out.rows.push({ part: 'cod_fee', kind: 'expense', subtype: 'courier_fees', date: delivered, amount: Math.min(fee, amount), account_id: s.courier_account_id, category: 'courier' });
   const expected = addWorkingDays(delivered, Number(s.working_days) || 0, s.weekend || []);
@@ -87,10 +105,9 @@ async function candidateOrders(s) {
   const since = new Date(at(s.from) - 60 * 86400_000).toISOString();
   return db.rows(`select o.id, o.name, o.local_date, o.created_at, o.customer_name, o.governorate, o.total, o.refunded, o.financial_status, o.payment_method,
       o.purpose, o.test, o.excluded, o.cancelled_at, o.fulfillment_status, o.fulfilled_at, o.delivered_at, o.shipment_status, o.shipment_status_at,
-      ls.statement_date, ls.status as statement_status
+      ls.statement_date, ls.status as statement_status, ls.courier_at
     from orders o
-    left join lateral (select st.statement_date, x.status from courier_shipments x join courier_statements st on st.id = x.statement_id
-      where x.order_id = o.id order by st.statement_date desc, x.id desc limit 1) ls on true
+    ${LATEST_COURIER_JOIN}
     where o.created_at >= $1 or o.delivered_at >= $1 or o.shipment_status_at >= $1
       or exists (select 1 from transactions t where t.order_id = o.id and t.reference like 'auto:%' and t.deleted_at is null)`, [since]);
 }

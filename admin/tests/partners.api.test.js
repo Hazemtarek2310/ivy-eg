@@ -177,7 +177,7 @@ test('statement: every line explained, opening + lines = closing = balance', asy
     const all = (await owner.get(`/partners/${b.partner_id}/statement`)).body;
     assert.equal(all.closing, b.net);
     assert.equal(all.lines.at(-1).balance, b.net);
-    const part = (await owner.get(`/partners/${b.partner_id}/statement?from=2026-11-13&to=2026-11-30`)).body;
+    const part = (await owner.get(`/partners/${b.partner_id}/statement?from=2026-11-13&to=2030-12-31`)).body;
     assert.equal(part.opening + part.lines.reduce((s, l) => s + l.effect, 0), part.closing);
     assert.equal(part.closing, b.net);
   }

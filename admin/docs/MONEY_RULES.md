@@ -259,6 +259,19 @@ on Tuesday 24 Nov 1,030 moves to CIB InstaPay. The courier account is back to 0;
 - Sales recorded here only move account balances. Revenue and profit still come from the orders themselves.
 - Tested in `tests/order-money.test.js`.
 
+**Moving to Bosta.** Settings → "Moving to Bosta" holds a first day and Bosta's prices (same areas + other
+governorates) and an optional cash-collection fee in %. An order handed to the courier (Shopify fulfilment date, else
+the delivery date) on or after that day uses Bosta's area price + that % of the cash; earlier orders keep the fees
+above. No date set: nothing changes. No Bosta price for the area: no fee, the order is flagged. Example: Cairo 65 EGP,
+1%, order 1,105 EGP → fee 65 + 11.05 = 76.05, transfer 1,028.95.
+
+**Bosta live status** (`server/integrations/bosta.js`, Settings → Integrations → Bosta). Bosta's webhook sends each
+parcel's status; it is stored in `courier_parcels` and only decides an order's delivery status (shipments board,
+the delivery date used here, partner commission), together with statements: whichever is newer wins
+(`LATEST_COURIER_JOIN` in `server/shipments.js`). It never records money by itself. Customer-return and exchange
+parcels never undo a delivery; lost or damaged parcels stay "with the courier", marked lost. Tested in
+`tests/bosta.test.js`.
+
 ## 9. For developers: where things are
 
 | What | Where |

@@ -48,7 +48,7 @@ The Neon and Blob settings are also switched on for Preview. That is harmless, b
    - The local server restarts by itself when files in `server/` change. It also **applies new database changes to your local data immediately.**
 2. Make the change.
 3. **If the database needs a new table or column:**
-   - Add a new file in `server/migrations/`, numbered after the last one (`012_what_it_does.sql`; the last ones are `010_gifts_shipments.sql` and `011_courier_shipments_order_index.sql`).
+   - Add a new file in `server/migrations/`, numbered after the last one (`012_what_it_does.sql`; the last one is `015_courier_parcels.sql`).
    - Never edit or rename a file that already exists there; it has already run on the live database.
    - Only add things (new tables, new nullable columns, new indexes). The live site applies the file once, on the first request after publishing.
    - A rollback (section 4) does **not** undo it, so the previous version must still work with it.
@@ -201,7 +201,8 @@ The board shows where each order is, for orders from the last 60 days (order dat
 Where the information comes from:
 - **Shopify.** Orders sync every 15 minutes. The Accurate Logistics app (in Shopify) creates the shipments and tracking numbers, so tracking numbers reach the board from Shopify. Whether Accurate also updates Shopify's delivery status is not yet known; the board uses that status if Shopify has one.
 - **Accurate statements.** Import them in Courier & COD → Statements & COD. A statement says what the courier actually did (delivered, returned) and its fees.
-- **Which one counts:** when both exist, the newer one wins. A statement dated on or after the Shopify update is the one shown. A statement also wins when Shopify has no status for the order, or no time for its status.
+- **Bosta (live).** Once Bosta is set up in Settings → Integrations → Bosta (paste the webhook address and secret into Bosta → Settings → API Integration), Bosta sends each parcel's status within minutes: delivered, returned, lost, and delivery problems with the reason and the number of tries (shown on the board). Parcels are matched to orders by the reference (the Shopify order number) or the tracking number; ones that arrive before their order are matched after the next Shopify sync. If Bosta stops reaching the dashboard, check the secret in Bosta matches the one in Settings ("New secret" changes it).
+- **Which one counts:** when several exist, the newest wins (a Bosta update and a statement on the same day: the Bosta update). A statement dated on or after the Shopify update is the one shown. A statement also wins when Shopify has no status for the order, or no time for its status.
 
 Each group's count is shown on the Shipments tab, above the list. The Overview warns about orders not shipped for 3 days or more, and about orders with the courier for more than 5 days, and links to the board.
 

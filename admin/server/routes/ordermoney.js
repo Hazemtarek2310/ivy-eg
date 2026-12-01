@@ -26,6 +26,18 @@ r.put('/order-money/settings', need('money:write'), h(async (req) => {
   if (b.courier_account_id !== undefined) next.courier_account_id = v.int(b, 'courier_account_id');
   if (b.fees) next.fees = Object.fromEntries(['cairo', 'giza', 'alexandria', 'damietta'].map((k) => [k, b.fees[k] === undefined ? cur.fees[k] : fee(b.fees[k])]));
   if (b.other_fee !== undefined) next.other_fee = fee(b.other_fee);
+  if (b.bosta) {
+    const x = b.bosta, cb = cur.bosta || {};
+    const from = x.from === undefined ? cb.from : (x.from === '' || x.from == null ? null : v.date(x, 'from'));
+    const pct = x.cod_fee_pct === undefined ? null : (x.cod_fee_pct === '' || x.cod_fee_pct == null ? 0 : Number(x.cod_fee_pct));
+    if (pct != null && (!Number.isFinite(pct) || pct < 0 || pct > 20)) throw bad('The cash-collection fee must be a percentage between 0 and 20');
+    next.bosta = {
+      from,
+      fees: Object.fromEntries(['cairo', 'giza', 'alexandria', 'damietta'].map((k) => [k, x.fees?.[k] === undefined ? (cb.fees?.[k] ?? null) : fee(x.fees[k])])),
+      other_fee: x.other_fee === undefined ? (cb.other_fee ?? null) : fee(x.other_fee),
+      cod_fee_bp: pct == null ? (cb.cod_fee_bp || 0) : Math.round(pct * 100),
+    };
+  }
   if (b.working_days !== undefined) next.working_days = v.int(b, 'working_days', { min: 0, max: 30 });
   if (b.on !== undefined) {
     const on = b.on === true || b.on === 'true';
