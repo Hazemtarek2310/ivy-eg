@@ -102,7 +102,10 @@ export async function recordEvent(body) {
       on conflict (courier, tracking) do update set business_reference = excluded.business_reference, order_id = excluded.order_id, type = excluded.type,
         forward = excluded.forward, state_code = excluded.state_code, grp = excluded.grp, picked_up = excluded.picked_up, attempts = excluded.attempts,
         exception_code = excluded.exception_code, exception_reason = excluded.exception_reason, cod = excluded.cod, event_at = excluded.event_at,
-        event_date = excluded.event_date, raw = excluded.raw, updated_at = now()`, vals);
+        event_date = excluded.event_date, raw = excluded.raw, updated_at = now()
+      where courier_parcels.event_at < excluded.event_at
+      returning id`, vals);
+    // Two first events for a new parcel at once: the database keeps the newer one, whatever order they commit in.
     return { saved: true, group: grp, order_id: orderId };
   });
 }

@@ -174,6 +174,16 @@ test('with order money off, a delivered parcel records no money at all', () => {
   assert.deepEqual(plannedRows(o, S, '2099-01-01').rows, []);
 });
 
+test('two first events for a new parcel at the same moment: the newer one is kept', async () => {
+  const older = ev({ trackingNumber: '880', businessReference: null, state: 41, timeStamp: T0 + 1e7 });
+  const newer = ev({ trackingNumber: '880', businessReference: null, state: 45, timeStamp: T0 + 2e7 });
+  await Promise.all([hook(newer, secret), hook(older, secret), hook(newer, secret)]);
+  const p = await db.one('select state_code from courier_parcels where tracking = $1', ['880']);
+  assert.equal(p.state_code, 45);
+  const big = await fetch(`${base}/couriers/bosta/webhook`, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: secret }, body: JSON.stringify({ ...newer, junk: 'x'.repeat(70 * 1024) }) });
+  assert.equal(big.status, 413, 'bodies over 64 KB are refused');
+});
+
 test('disconnect closes the webhook again', async () => {
   assert.equal((await call('PUT', '/integrations/bosta', { action: 'new_secret' })).status, 200);
   assert.equal((await hook(ev({ timeStamp: T0 + 9e8 }), secret)).status, 401, 'the old secret stops working');

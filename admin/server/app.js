@@ -54,11 +54,11 @@ export function createApp() {
     res.setHeader('Referrer-Policy', 'same-origin');
     next();
   });
+  // Bosta's webhook: a server, not a signed-in browser, so it comes before the session and X-IVY-Admin checks, with
+  // its own small body limit. It is checked by its own secret header instead (server/routes/couriers.js).
+  app.post('/api/couriers/bosta/webhook', express.json({ limit: '64kb' }), bostaWebhook);
   app.use(express.json({ limit: '6mb' }));
   app.use(cookieParser());
-  // Bosta's webhook: a server, not a signed-in browser, so it comes before the session and X-IVY-Admin checks.
-  // It is checked by its own secret header instead (server/routes/couriers.js).
-  app.post('/api/couriers/bosta/webhook', bostaWebhook);
 
   // CSRF: browsers only send our SameSite=strict cookie from our own pages, and every
   // state-changing request must also carry this header, which other sites cannot set.

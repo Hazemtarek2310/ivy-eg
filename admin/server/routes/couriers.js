@@ -10,7 +10,6 @@ import * as bosta from '../integrations/bosta.js';
  */
 export async function bostaWebhook(req, res) {
   try {
-    if (Number(req.get('content-length') || 0) > 64 * 1024) return res.status(413).json({ error: 'Too large' });
     const s = await bosta.settings();
     if (!s?.webhook_secret) return res.status(404).json({ error: 'Bosta is not set up in the dashboard' });
     if (!bosta.secretOk(req.get('authorization'), s.webhook_secret)) return res.status(401).json({ error: 'Not allowed' });
