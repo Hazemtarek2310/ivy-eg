@@ -6,7 +6,6 @@
   assign on_sale = false
   if v.compare_at_price > v.price
     assign on_sale = true
-    assign pct = v.compare_at_price | minus: v.price | times: 100 | divided_by: v.compare_at_price
   endif
   capture found_card_size
     render 'ivy-pack-size', product: p
@@ -60,12 +59,14 @@
       <span class="pcard-tags">
         {%- if p.available == false -%}
           <span class="pcard-tag">{{ 'products.product.sold_out' | t }}</span>
-        {%- elsif on_sale -%}
-          <span class="pcard-tag pcard-tag--sale">&minus;{{ pct }}%</span>
         {%- endif -%}
       </span>
+      {%- comment -%} Sales show "Save X EGP" top right (packs: vs singles; anything else: vs its compare-at price), never a percentage. {%- endcomment -%}
       {%- if save_pairs > 1 and p.available -%}
         <span class="pcard-save">{% render 'ivy-packs', mode: 'saving', style: 'card', product: p, price: v.price, pairs: 0 %}</span>
+      {%- elsif on_sale and p.available -%}
+        {%- assign sale_save = v.compare_at_price | minus: v.price -%}
+        <span class="pcard-save"><span class="pcard-tag pcard-tag--sale ivy-save--card">Save {% render 'ivy-egp', cents: sale_save %}</span></span>
       {%- endif -%}
     </a>
 
@@ -121,8 +122,8 @@
           <s class="price--was">{{ card_full | money }}</s>
           <span class="price--sale">{{ v.price | money }}</span>
         {%- elsif on_sale -%}
-          <span class="price--sale">{{ v.price | money }}</span>
           <s class="price--was">{{ v.compare_at_price | money }}</s>
+          <span class="price--sale">{{ v.price | money }}</span>
         {%- else -%}
           {{ v.price | money }}
         {%- endif -%}

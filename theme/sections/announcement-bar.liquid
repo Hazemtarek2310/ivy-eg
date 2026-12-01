@@ -1,4 +1,71 @@
-{%- if section.settings.text != blank -%}
+{%- comment -%}
+  Top strip. Two looks:
+  - Messages (separated by |) with an optional label: a black strip where the messages type themselves out in a
+    dot-matrix "digital" font, one after another (e.g. Black Friday · FREE SHIPPING OVER LE 1,500 | UP TO 50% OFF).
+    With reduced motion the messages simply change every few seconds.
+  - Otherwise the plain text, as before.
+{%- endcomment -%}
+{%- liquid
+  assign msgs = section.settings.messages | strip | split: '|'
+  assign longest = 0
+  assign all_msgs = ''
+  for m in msgs
+    assign mm = m | strip
+    if mm.size > longest
+      assign longest = mm.size
+    endif
+    if all_msgs != ''
+      assign all_msgs = all_msgs | append: ' · '
+    endif
+    assign all_msgs = all_msgs | append: mm
+  endfor
+-%}
+{%- if section.settings.messages != blank -%}
+  {%- if section.settings.digital -%}
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Doto:wght@800&display=swap" rel="stylesheet">
+  {%- endif -%}
+  <div class="ivy-strap{% if section.settings.digital %} ivy-strap--digital{% endif %}" role="region" aria-label="{{ 'header.announcement' | t }}" style="--strap-text: {{ section.settings.text_color }};">
+    {%- if section.settings.label != blank -%}<span class="ivy-strap__label">{{ section.settings.label | escape }}</span>{%- endif -%}
+    {%- if section.settings.link != blank -%}<a class="ivy-strap__msg" href="{{ section.settings.link }}">{%- else -%}<span class="ivy-strap__msg">{%- endif -%}
+      <span class="visually-hidden">{{ all_msgs | escape }}</span>
+      <span class="ivy-strap__screen" style="--strap-ch: {{ longest }};" aria-hidden="true">
+        <span class="ivy-strap__type" data-strap-type data-messages="{{ msgs | json | escape }}">{{ msgs.first | strip | escape }}</span><span class="ivy-strap__cursor"></span>
+      </span>
+    {%- if section.settings.link != blank -%}</a>{%- else -%}</span>{%- endif -%}
+  </div>
+  {%- if section.settings.digital -%}
+  <script>
+    (() => {
+      const el = document.querySelector('[data-strap-type]');
+      if (!el || el.dataset.ready) return;
+      el.dataset.ready = '1';
+      let msgs = [];
+      try { msgs = JSON.parse(el.dataset.messages).map((m) => m.trim()).filter(Boolean); } catch (e) { return; }
+      if (!msgs.length) return;
+      const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+      let i = 0;
+      const loop = async () => {
+        for (;;) {
+          const text = msgs[i % msgs.length];
+          if (still) { el.textContent = text; await wait(3500); }
+          else {
+            for (let k = 1; k <= text.length; k++) { el.textContent = text.slice(0, k); await wait(60); }
+            await wait(2400);
+            if (msgs.length > 1) for (let k = text.length - 1; k >= 0; k--) { el.textContent = text.slice(0, k); await wait(22); }
+            await wait(350);
+          }
+          i++;
+          if (msgs.length === 1 && !still) await wait(4000);
+        }
+      };
+      loop();
+    })();
+  </script>
+  {%- endif -%}
+{%- elsif section.settings.text != blank -%}
   <div class="announcement-bar" role="region" aria-label="{{ 'header.announcement' | t }}">
     {%- if section.settings.link != blank -%}
       <a href="{{ section.settings.link }}">{{ section.settings.text | escape }}</a>
@@ -14,8 +81,32 @@
   "settings": [
     {
       "type": "text",
+      "id": "label",
+      "label": "Label",
+      "info": "Shown first, in white. Example: Black Friday"
+    },
+    {
+      "type": "text",
+      "id": "messages",
+      "label": "Messages",
+      "info": "Separate messages with | . Example: FREE SHIPPING OVER LE 1,500 | UP TO 50% OFF"
+    },
+    {
+      "type": "checkbox",
+      "id": "digital",
+      "label": "Digital typing effect",
+      "default": true
+    },
+    {
+      "type": "color",
+      "id": "text_color",
+      "label": "Message colour",
+      "default": "#e8f53a"
+    },
+    {
+      "type": "text",
       "id": "text",
-      "label": "Text",
+      "label": "Plain text (when there are no messages)",
       "default": "Your Everyday Wingman"
     },
     {

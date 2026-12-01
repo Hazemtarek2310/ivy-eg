@@ -19,9 +19,111 @@
       <img class="ivy-hero__img" src="{{ 'ivy-size-guide.jpg' | asset_url }}" alt="" width="1200" height="900" loading="eager" fetchpriority="high">
     {%- endif -%}
   </picture>
+  {%- comment -%} Video (Shopify-hosted, served in several sizes). Plays muted on a loop; the photo shows until it starts. {%- endcomment -%}
+  {%- if section.settings.video != blank -%}
+    {%- comment -%}
+      Fast start: Shopify's adaptive stream (HLS: 480p, 720p, 1080p) starts light and sharpens if the connection allows,
+      instead of the single 1080p file. Native in Safari / iPhone / Android; hls.js elsewhere; the 1080p mp4 is the last resort.
+      Its first frame shows as a still picture until it plays.
+    {%- endcomment -%}
+    {%- liquid
+      assign hero_video = section.settings.video
+      assign hls_url = ''
+      assign mp4_url = ''
+      for src in hero_video.sources
+        if src.format == 'm3u8' and hls_url == ''
+          assign hls_url = src.url
+        elsif src.mime_type == 'video/mp4' and mp4_url == ''
+          assign mp4_url = src.url
+        endif
+      endfor
+    -%}
+    <video class="ivy-hero__video" muted loop playsinline preload="none" aria-hidden="true" tabindex="-1"
+      poster="{{ hero_video.preview_image | image_url: width: 1600 }}"
+      data-hero-video data-hls="{{ hls_url }}" data-mp4="{{ mp4_url }}"></video>
+    <script>
+      (() => {
+        const v = document.querySelector('[data-hero-video]');
+        if (!v || v.dataset.ready) return;
+        v.dataset.ready = '1';
+        if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return; // keep the still frame
+        const hls = v.dataset.hls, mp4 = v.dataset.mp4;
+        const play = () => { const p = v.play(); if (p && p.catch) p.catch(() => {}); };
+        const useMp4 = () => { if (mp4) { v.src = mp4; play(); } };
+        const start = () => {
+          if (hls && v.canPlayType('application/vnd.apple.mpegurl')) { v.src = hls; play(); return; }
+          if (!hls) return useMp4();
+          const s = document.createElement('script');
+          s.src = 'https://cdn.jsdelivr.net/npm/hls.js@1.5.20/dist/hls.light.min.js';
+          s.async = true;
+          s.onload = () => {
+            if (!window.Hls || !window.Hls.isSupported()) return useMp4();
+            const h = new window.Hls({ capLevelToPlayerSize: true, startLevel: 0, maxBufferLength: 12 });
+            h.on(window.Hls.Events.ERROR, (_e, d) => { if (d && d.fatal) { h.destroy(); useMp4(); } });
+            h.loadSource(hls);
+            h.attachMedia(v);
+            h.on(window.Hls.Events.MANIFEST_PARSED, play);
+          };
+          s.onerror = useMp4;
+          document.head.appendChild(s);
+        };
+        start();
+      })();
+    </script>
+  {%- endif -%}
   <div class="ivy-hero__shade" aria-hidden="true"></div>
+  {%- if section.settings.hero_link != blank -%}
+    {%- comment -%} The whole hero is a link (the button stays the visible, keyboard-reachable one). {%- endcomment -%}
+    <a class="ivy-hero__link" href="{{ section.settings.hero_link }}" tabindex="-1" aria-hidden="true"></a>
+  {%- endif -%}
+  {%- liquid
+    assign words = section.settings.rotating | strip | split: '|'
+  -%}
+  {%- if section.settings.rotating != blank or section.settings.headline != blank -%}
+    <div class="ivy-hero__center ivy-hero__center--{{ section.settings.blend | default: 'normal' }}" data-hero-words data-every="{{ section.settings.rotate_seconds | default: 3 | times: 1000 }}">
+      {%- if section.settings.rotating != blank -%}
+        <p class="ivy-hero__words" aria-live="off">
+          <span class="visually-hidden">{{ section.settings.rotating | replace: '|', ', ' | escape }}</span>
+          {%- for w in words -%}
+            <span class="ivy-hero__word{% if forloop.first %} is-in{% endif %}" aria-hidden="true">{{ w | strip | escape }}</span>
+          {%- endfor -%}
+        </p>
+      {%- endif -%}
+      {%- if section.settings.headline != blank -%}
+        <p class="ivy-hero__offer">{{ section.settings.headline | escape }}</p>
+      {%- endif -%}
+    </div>
+    {%- if section.settings.center_button -%}
+      <div class="ivy-hero__cta">
+        <a class="ivy-hero__btn ivy-hero__btn--glass" href="{{ section.settings.hero_link | default: section.settings.button_1_link | default: routes.all_products_collection_url }}">{{ section.settings.button_1_label | default: 'Shop now' | escape }}</a>
+      </div>
+    {%- endif -%}
+    {%- if words.size > 1 -%}
+    <script>
+      (() => {
+        const box = document.querySelector('[data-hero-words]');
+        if (!box || box.dataset.ready) return;
+        box.dataset.ready = '1';
+        const words = [...box.querySelectorAll('.ivy-hero__word')];
+        if (words.length < 2) return;
+        const every = Math.max(1500, Number(box.dataset.every) || 3000);
+        let i = 0, timer;
+        const step = () => {
+          const out = words[i]; i = (i + 1) % words.length; const inn = words[i];
+          out.classList.remove('is-in'); out.classList.add('is-out');
+          inn.classList.remove('is-out'); inn.classList.add('is-in');
+          setTimeout(() => out.classList.remove('is-out'), 900);
+        };
+        const start = () => { clearInterval(timer); timer = setInterval(step, every); };
+        document.addEventListener('visibilitychange', () => (document.hidden ? clearInterval(timer) : start()));
+        start();
+      })();
+    </script>
+    {%- endif -%}
+  {%- endif -%}
   <h1 class="visually-hidden">{{ shop.name }}, {{ 'general.tagline' | t | downcase }}</h1>
 
+  {%- unless section.settings.center_button -%}
   <div class="ivy-hero__bar">
     {%- if section.settings.tagline != blank -%}
       <p class="ivy-hero__tag">{{ section.settings.tagline | escape }}</p>
@@ -35,6 +137,7 @@
       {%- endif -%}
     </div>
   </div>
+  {%- endunless -%}
 </section>
 
 {% schema %}
@@ -50,6 +153,21 @@
     { "type": "range", "id": "height_mobile", "label": "Height on phones (% of screen)", "min": 35, "max": 100, "step": 5, "default": 60, "unit": "%" },
     { "type": "range", "id": "focus_x_mobile", "label": "Phone focus, left to right", "min": 0, "max": 100, "step": 5, "unit": "%", "default": 75, "info": "Which part of a wide photo stays visible. 0 = left edge, 100 = right edge." },
     { "type": "range", "id": "focus_y_mobile", "label": "Phone focus, top to bottom", "min": 0, "max": 100, "step": 5, "unit": "%", "default": 50 },
+    { "type": "header", "content": "Video" },
+    { "type": "video", "id": "video", "label": "Hero video", "info": "Plays muted on a loop over the photo. Upload it here; Shopify serves it in the right size for each screen. The photo shows until the video starts." },
+    { "type": "header", "content": "Big text in the middle" },
+    { "type": "text", "id": "rotating", "label": "Rotating words", "info": "Separate with | . Each one fades down and out while the next fades up and in. Example: BLACK FRIDAY | NOW LIVE | EVERYTHING ON SALE" },
+    { "type": "text", "id": "headline", "label": "Offer line (under the words)", "info": "Example: UP TO 50% OFF" },
+    { "type": "range", "id": "rotate_seconds", "label": "Seconds per word", "min": 2, "max": 8, "step": 0.5, "unit": "s", "default": 3 },
+    { "type": "select", "id": "blend", "label": "Text effect over the video", "default": "exclusion", "options": [
+      { "value": "normal", "label": "Plain white" },
+      { "value": "exclusion", "label": "Exclusion (soft invert)" },
+      { "value": "difference", "label": "Difference (strong invert)" },
+      { "value": "overlay", "label": "Overlay" },
+      { "value": "soft-light", "label": "Soft light" }
+    ] },
+    { "type": "url", "id": "hero_link", "label": "Clicking anywhere on the hero opens", "info": "Example: the Underwear collection. Leave empty to make only the buttons clickable." },
+    { "type": "checkbox", "id": "center_button", "label": "One button in the middle (under the text)", "default": false, "info": "Uses Button 1's label. Hides the tagline and the buttons at the bottom." },
     { "type": "header", "content": "Text and buttons" },
     { "type": "text", "id": "tagline", "label": "Tagline (bottom left)", "default": "NEW DROP | LIVE NOW" },
     { "type": "text", "id": "button_1_label", "label": "Button 1 label", "default": "SHOP NOW" },

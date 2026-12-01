@@ -950,3 +950,41 @@ input:focus-visible,select:focus-visible,textarea:focus-visible{outline:2px soli
 
 /* Checkout: rounded rectangle, same corners as the hero buttons */
 .cart-drawer .cart-drawer__actions .btn.cart-drawer__checkout{border-radius:var(--r-md,12px)}
+
+/* ---------- Black Friday cards: name, then the price line (old price struck through, sale price in a red box), then the colour dots ---------- */
+.pcard-body{gap:2px}
+.pcard-row{flex-direction:column;align-items:flex-start;gap:3px}
+.pcard-title{white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+.pcard-price,.pcard-price--pack{flex-direction:row;flex-wrap:wrap;align-items:baseline;gap:4px 10px;font-size:13px;line-height:1.3}
+.pcard-price .price--was,.pcard-price--pack .price--was{order:0;font-size:13px;color:#8c8c8c;text-decoration:line-through;text-decoration-color:#8c8c8c;text-decoration-thickness:1px}
+/* the red box hugs the text, like a highlighter: no rounding, a hair of space above and below, a little at the sides */
+.pcard-price .price--sale,.pcard-price--pack .price--sale{order:1;display:inline-block;padding:0 4px;border-radius:0;background:var(--color-sale,#d62839);color:#fff;font-weight:400;font-size:13px;line-height:1.1}
+/* "SAVE X EGP": plain capitals, top left of every card, like a small label (no box) */
+.pcard-save{top:12px;left:12px;right:auto}
+.pcard-save .pcard-tag.ivy-save--card{padding:0;background:none;box-shadow:none;border-radius:0;font-size:10px;font-weight:500;letter-spacing:.04em;text-transform:uppercase;line-height:1.2;color:var(--color-sale,#d62839)}
+.cart-drawer__recs .pcard-save{top:6px;left:6px;right:auto}
+.pcard-swatches{gap:6px;margin-top:3px}
+.pcard-swatch::before{inset:-5px}
+
+/* ---------- Hero: video and big centre text (rotating words fade down and out, the next fades up and in) ---------- */
+.ivy-hero__video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:var(--focus-x,50%) 50%;pointer-events:none}
+.ivy-hero__center{position:absolute;inset:0;z-index:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:clamp(6px,1.2vw,16px);padding:0 16px;text-align:center;color:#fff;pointer-events:none}
+.ivy-hero__center--exclusion{mix-blend-mode:exclusion}
+.ivy-hero__center--difference{mix-blend-mode:difference}
+.ivy-hero__center--overlay{mix-blend-mode:overlay}
+.ivy-hero__center--soft-light{mix-blend-mode:soft-light}
+.ivy-hero__words{display:grid;margin:0;font-weight:700;font-size:clamp(36px,7.6vw,124px);line-height:.95;letter-spacing:-.045em;white-space:nowrap}
+/* waiting words sit a little below; the next one rises into place while the old one sinks back down and fades */
+.ivy-hero__word{grid-area:1/1;justify-self:center;opacity:0;transform:translateY(32%);filter:blur(4px);transition:opacity .85s cubic-bezier(.22,1,.36,1),transform .85s cubic-bezier(.22,1,.36,1),filter .85s cubic-bezier(.22,1,.36,1)}
+.ivy-hero__word.is-in{opacity:1;transform:none;filter:none}
+.ivy-hero__word.is-out{opacity:0;transform:translateY(32%);filter:blur(4px)}
+.ivy-hero__offer{margin:0;font-weight:700;font-size:clamp(18px,2.8vw,42px);line-height:1.05;letter-spacing:-.03em}
+@media (max-width:767px){.ivy-hero__video{object-position:var(--focus-x-m,75%) var(--focus-y-m,50%)}.ivy-hero__words{font-size:clamp(32px,10vw,52px);white-space:normal}}
+@media (prefers-reduced-motion:reduce){.ivy-hero__word,.ivy-hero__word.is-out{transform:none;filter:none;transition:opacity .4s linear}}
+.ivy-hero__link{position:absolute;inset:0;z-index:1}
+.ivy-hero__center{z-index:2}
+/* one button, centred under the text, like frosted glass */
+.ivy-hero__cta{position:absolute;left:0;right:0;bottom:clamp(28px,8%,72px);z-index:3;display:flex;justify-content:center;pointer-events:none}
+.ivy-hero__btn--glass{pointer-events:auto;padding:12px 34px;border:1px solid rgba(255,255,255,.75);background:rgba(255,255,255,.16);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);font-size:14px;letter-spacing:.02em;border-radius:999px}
+.ivy-hero__btn--glass:hover{background:#fff;color:#0a0a0a}
+@media (max-width:767px){.ivy-hero__btn--glass{flex:0 0 auto;min-height:46px;padding:0 30px}}

@@ -330,3 +330,20 @@
 .announcement-bar:empty {
   display: none;
 }
+
+/* ---------- Top strip with messages (announcement bar): black, label in white, messages in a glowing dot-matrix font that types itself ---------- */
+/* The strip is pinned above the (fixed) header: the header moves down by its height and so does the page. */
+:root:has(.ivy-strap){--strap-h:34px}
+body:has(.ivy-strap){padding-block-start:var(--strap-h)}
+body:has(.ivy-strap) .site-header{inset-block-start:var(--strap-h)}
+/* below the cart and menu drawers (100) and their overlays (95), so an open drawer covers it */
+.ivy-strap{position:fixed;inset-block-start:0;inset-inline:0;z-index:90;display:flex;align-items:center;justify-content:center;gap:14px;height:var(--strap-h,34px);padding:0 16px;background:#000;color:#fff;font-size:13px;line-height:1.2;overflow:hidden}
+.ivy-strap__label{font-weight:700;white-space:nowrap;letter-spacing:-.01em}
+.ivy-strap__msg{display:inline-flex;color:var(--strap-text,#e8f53a);text-decoration:none}
+.ivy-strap__screen{display:inline-flex;align-items:center;white-space:nowrap;min-width:calc(var(--strap-ch,10) * (1ch + .06em))}
+.ivy-strap--digital .ivy-strap__screen{font-family:'Doto',ui-monospace,Menlo,monospace;font-weight:800;font-size:14px;letter-spacing:.06em;text-transform:uppercase;text-shadow:0 0 6px color-mix(in srgb,var(--strap-text,#e8f53a) 60%,transparent)}
+.ivy-strap__cursor{display:inline-block;width:.55em;height:1em;margin-left:3px;background:var(--strap-text,#e8f53a);box-shadow:0 0 6px color-mix(in srgb,var(--strap-text,#e8f53a) 60%,transparent);animation:ivy-strap-blink 1s steps(1) infinite}
+.ivy-strap:not(.ivy-strap--digital) .ivy-strap__cursor{display:none}
+@keyframes ivy-strap-blink{50%{opacity:0}}
+@media (prefers-reduced-motion:reduce){.ivy-strap__cursor{display:none}}
+@media (max-width:600px){.ivy-strap{gap:10px;padding:0 10px;font-size:11px}.ivy-strap--digital .ivy-strap__screen{font-size:12px;letter-spacing:.03em;min-width:calc(var(--strap-ch,10) * (1ch + .03em))}}

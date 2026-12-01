@@ -2,7 +2,8 @@
   Pack savings, worked out in one place (product page, product cards, pack builder, cart drawer).
 
   Single price = the cheapest single pair in the pack collection ("singles", else all products),
-  so a saving is never overstated. Saving = single price x pairs - pack price; nothing shows when
+  so a saving is never overstated. On a pack, the "before" price uses that single's regular price:
+  its compare-at price when one is set (e.g. 400 during a sale at 330), else its price. Saving = single price x pairs - pack price; nothing shows when
   that is 0 or less. Wording is "Save X vs N singles", never a struck-through "worth" price.
 
   Accepts:
@@ -21,6 +22,7 @@
   assign single_any = 0
   assign single_ids = ''
   assign single_type = ''
+  assign single_was = 0
   if mode == 'json' or mode == 'nudge' or mode == 'saving'
     for s in src.products limit: 50
       assign s_low = s.title | downcase
@@ -42,11 +44,18 @@
         if single == 0 or s.price_min < single
           assign single = s.price_min
           assign single_type = s.type | downcase | strip
+          assign single_was = s.compare_at_price_max | default: 0 | plus: 0
+          if single_was < single
+            assign single_was = single
+          endif
         endif
       endif
     endfor
     if single == 0
       assign single = single_any
+    endif
+    if single_was == 0
+      assign single_was = single
     endif
   endif
 -%}
@@ -68,7 +77,7 @@
         endif
       endif
       assign pack_price = price | default: product.selected_or_first_available_variant.price | plus: 0
-      assign full = single | times: pairs
+      assign full = single_was | times: pairs
       assign save = full | minus: pack_price
     -%}
     {%- if pairs > 1 and single > 0 and save > 0 -%}
