@@ -333,6 +333,7 @@ async function readTx(req, cur = {}) {
     reference: pick('reference', () => v.str(b, 'reference', { max: 100 })),
     notes: pick('notes', () => v.str(b, 'notes', { max: 2000 })),
     batch_id: pick('batch_id', () => v.int(b, 'batch_id')),
+    batch_cost_id: pick('batch_cost_id', () => v.int(b, 'batch_cost_id')),
     influencer_id: pick('influencer_id', () => v.int(b, 'influencer_id')),
   };
   if (!t.date) throw bad('date is required');
@@ -347,8 +348,15 @@ async function readTx(req, cur = {}) {
   if (kind === 'transfer' && (!t.account_id || !t.to_account_id || t.account_id === t.to_account_id)) throw bad('Choose two different accounts');
   if (['income', 'sale'].includes(kind) && !t.account_id) throw bad('Choose the account the money went into');
   if (!['expense'].includes(kind)) t.category_id = kind === 'income' ? t.category_id : null;
-  if (kind !== 'expense') t.batch_id = null;
+  if (kind !== 'expense') { t.batch_id = null; t.batch_cost_id = null; }
   if (t.batch_id && !(await db.one('select id from batches where id = $1', [t.batch_id]))) throw bad('That production batch does not exist');
+  if (t.batch_cost_id) {
+    // A payment on a cost line of a round: the line must belong to the round (or the round is taken from the line).
+    const line = await db.one('select id, batch_id from batch_costs where id = $1', [t.batch_cost_id]);
+    if (!line) throw bad('That cost line does not exist');
+    if (t.batch_id && t.batch_id !== line.batch_id) throw bad('That cost line belongs to another production round');
+    t.batch_id = line.batch_id;
+  }
   if (kind !== 'expense') t.influencer_id = null; // only expenses are linked to a creator
   if (t.influencer_id && !(await db.one('select id from influencers where id = $1', [t.influencer_id]))) throw bad('Creator not found');
   return t;
@@ -395,13 +403,13 @@ async function writeExpenseRows(t, rows, common, sources, status, approvedBy, ap
   const subtype = group_id ? 'split' : (common.subtype === 'split' ? null : common.subtype);
   const out = [];
   for (const [i, src] of sources.entries()) {
-    const vals = [subtype, common.date, src.amount, common.description, common.category_id, common.vendor_id, src.account_id, src.partner_id, common.reference, common.notes, status, approvedBy, approvedAt, common.batch_id, group_id, common.influencer_id ?? null];
+    const vals = [subtype, common.date, src.amount, common.description, common.category_id, common.vendor_id, src.account_id, src.partner_id, common.reference, common.notes, status, approvedBy, approvedAt, common.batch_id, group_id, common.influencer_id ?? null, common.batch_cost_id ?? null];
     if (rows[i]) {
       out.push((await t.query(`update transactions set subtype=$1, date=$2, amount=$3, description=$4, category_id=$5, vendor_id=$6, account_id=$7, partner_id=$8, reference=$9, notes=$10,
-          status=$11, approved_by=$12, approved_at=$13, batch_id=$14, group_id=$15, influencer_id=$16, updated_at=now() where id=$17 returning *`, [...vals, rows[i].id])).rows[0]);
+          status=$11, approved_by=$12, approved_at=$13, batch_id=$14, group_id=$15, influencer_id=$16, batch_cost_id=$17, updated_at=now() where id=$18 returning *`, [...vals, rows[i].id])).rows[0]);
     } else {
-      out.push((await t.query(`insert into transactions(kind, subtype, date, amount, description, category_id, vendor_id, account_id, partner_id, reference, notes, status, approved_by, approved_at, batch_id, group_id, influencer_id, created_by)
-          values ('expense',$1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17) returning *`, [...vals, userId])).rows[0]);
+      out.push((await t.query(`insert into transactions(kind, subtype, date, amount, description, category_id, vendor_id, account_id, partner_id, reference, notes, status, approved_by, approved_at, batch_id, group_id, influencer_id, created_by, batch_cost_id)
+          values ('expense',$1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18) returning *`, [...vals.slice(0, 16), userId, common.batch_cost_id ?? null])).rows[0]);
     }
   }
   for (const extra of rows.slice(sources.length)) await t.query('update transactions set deleted_at = now() where id = $1', [extra.id]);
@@ -427,10 +435,10 @@ r.post('/transactions', h(async (req) => {
   const t = await readTx(req);
   await assertOpen(t.date);
   const status = (await needsApproval(req, t)) ? 'pending' : 'approved';
-  const row = await db.one(`insert into transactions(kind, subtype, date, amount, description, category_id, vendor_id, account_id, to_account_id, partner_id, to_partner_id, reference, notes, status, created_by, approved_by, approved_at, batch_id, influencer_id)
-    values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19) returning *`,
+  const row = await db.one(`insert into transactions(kind, subtype, date, amount, description, category_id, vendor_id, account_id, to_account_id, partner_id, to_partner_id, reference, notes, status, created_by, approved_by, approved_at, batch_id, influencer_id, batch_cost_id)
+    values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20) returning *`,
   [t.kind, t.subtype, t.date, t.amount, t.description, t.category_id, t.vendor_id, t.account_id, t.to_account_id, t.partner_id, t.to_partner_id, t.reference, t.notes,
-    status, req.user.id, status === 'approved' ? req.user.id : null, status === 'approved' ? new Date().toISOString() : null, t.batch_id, t.influencer_id]);
+    status, req.user.id, status === 'approved' ? req.user.id : null, status === 'approved' ? new Date().toISOString() : null, t.batch_id, t.influencer_id, t.batch_cost_id]);
   await audit(req, 'create', 'transaction', row.id, { kind: t.kind, amount: t.amount, status });
   return row;
 }));
@@ -453,8 +461,8 @@ r.patch('/transactions/:id', h(async (req) => {
     status = 'pending'; approvedBy = null; approvedAt = null;
   }
   const row = await db.one(`update transactions set subtype=$1, date=$2, amount=$3, description=$4, category_id=$5, vendor_id=$6, account_id=$7, to_account_id=$8, partner_id=$9, to_partner_id=$10, reference=$11, notes=$12,
-      status=$14, approved_by=$15, approved_at=$16, batch_id=$17, influencer_id=$18, updated_at=now()
-    where id=$13 returning *`, [t.subtype, t.date, t.amount, t.description, t.category_id, t.vendor_id, t.account_id, t.to_account_id, t.partner_id, t.to_partner_id, t.reference, t.notes, cur.id, status, approvedBy, approvedAt, t.batch_id, t.influencer_id]);
+      status=$14, approved_by=$15, approved_at=$16, batch_id=$17, influencer_id=$18, batch_cost_id=$19, updated_at=now()
+    where id=$13 returning *`, [t.subtype, t.date, t.amount, t.description, t.category_id, t.vendor_id, t.account_id, t.to_account_id, t.partner_id, t.to_partner_id, t.reference, t.notes, cur.id, status, approvedBy, approvedAt, t.batch_id, t.influencer_id, t.batch_cost_id]);
   await audit(req, 'update', 'transaction', cur.id, { before: cur, after: row });
   return row;
 }));

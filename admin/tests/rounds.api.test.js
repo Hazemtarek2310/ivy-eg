@@ -1,12 +1,13 @@
 // Production rounds: migration 016 (cost lines, outputs, cost source) and the data it carries over from old batches.
 // The migration section drives the migration files directly on a raw in-memory PGlite, so the old shape can be
 // seeded between 015 and 016. Statement splitting matches server/db.js migrate().
-import { test, describe } from 'node:test';
+import { test, describe, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { PGlite } from '@electric-sql/pglite';
+import os from 'node:os';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const migDir = path.join(here, '..', 'server', 'migrations');
@@ -103,5 +104,291 @@ describe('migration 016: production rounds', () => {
       pg.query("insert into product_costs(product_id, effective_from, unit_cost, source) values ('p1', '2026-04-01', 7000, 'manual')"),
       /product_costs_day_source|duplicate key/,
     );
+  });
+});
+
+// ---------------- Rounds API: real Express app, real SQL, in-memory Postgres ----------------
+// One database for the whole file, so each scenario uses its own products (tag-black / tag-white).
+// The month-close test is last: closing December locks every later December change.
+describe('rounds API', () => {
+  let server, base, owner, db, costAt, bank, prodCat, pnlSnapshot;
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'ivy-rounds-test-'));
+  const EGP = (x) => Math.round(x * 100);
+
+  function client() {
+    let cookie = '';
+    const call = async (method, url, body) => {
+      const res = await fetch(base + url, { method, headers: { 'Content-Type': 'application/json', 'X-IVY-Admin': '1', ...(cookie ? { Cookie: cookie } : {}) }, body: body == null ? undefined : JSON.stringify(body) });
+      const set = res.headers.get('set-cookie'); if (set) cookie = set.split(';')[0];
+      return { status: res.status, body: await res.json().catch(() => null) };
+    };
+    return { get: (u) => call('GET', u), post: (u, b) => call('POST', u, b), patch: (u, b) => call('PATCH', u, b), del: (u) => call('DELETE', u) };
+  }
+
+  before(async () => {
+    process.env.DATA_DIR = tmp;
+    process.env.ADMIN_EMAIL = 'owner@test.local';
+    process.env.ADMIN_PASSWORD = 'owner-password-123';
+    db = (await import('../server/db.js')).db;
+    await (await import('../server/db.js')).connect({ memory: true });
+    const app = await import('../server/app.js');
+    await app.bootstrap({ log: () => {} });
+    server = app.createApp().listen(0);
+    base = `http://127.0.0.1:${server.address().port}/api`;
+    ({ costAt } = await import('../server/money.js'));
+    owner = client();
+    assert.equal((await owner.post('/auth/login', { email: 'owner@test.local', password: 'owner-password-123' })).status, 200);
+    bank = (await owner.get('/accounts')).body.accounts.find((a) => a.kind === 'bank').id;
+    prodCat = (await owner.get('/categories')).body.categories.find((c) => c.pnl_type === 'inventory').id;
+  });
+  after(() => { server.close(); fs.rmSync(tmp, { recursive: true, force: true }); });
+
+  // Seeds a product (and optionally one variant with stock) directly; the rest goes through the API.
+  async function seedProduct(id, title, variants = []) {
+    await db.query("insert into products(id, title, status, source) values ($1,$2,'active','manual')", [id, title]);
+    for (const [vid, inv] of variants) await db.query("insert into variants(id, product_id, title, price, inventory, source) values ($1,$2,'Default',80000,$3,'manual')", [vid, id, inv]);
+  }
+  async function pair(tag, { blackVariants = [], manual } = {}) {
+    await seedProduct(`${tag}-black`, `${tag} Black boxer`, blackVariants);
+    await seedProduct(`${tag}-white`, `${tag} White boxer`);
+    if (manual) assert.equal((await owner.post(`/products/${tag}-black/costs`, { effective_from: manual.date, unit_cost: manual.unit })).status, 200);
+  }
+  const restLines = [
+    { label: 'Fabric', supplier: 'Fabric Shop', amount: '38000.00' },
+    { label: 'Straps & elastic', amount: '9000.00' },
+    { label: 'Sewing', amount: '10000.00' },
+    { label: 'Labels & tags', amount: '2520.00' },
+  ];
+  const restaurant = (tag) => [...restLines, { label: 'Black dye extra', amount: '1480.00', product_id: `${tag}-black` }];
+  const round = async (name, outputs, costs, extra = {}) => {
+    const r = await owner.post('/batches', { name, status: 'in_production', outputs, costs, ...extra });
+    assert.equal(r.status, 200, JSON.stringify(r.body));
+    return r.body.id;
+  };
+  const getRound = async (id) => (await owner.get('/batches')).body.batches.find((b) => b.id === id);
+  const receive = (id, received_at, outputs, extra = {}) => owner.post(`/batches/${id}/receive`, { received_at, outputs, ...extra });
+  const rowsOf = async (pid, from = null) => (await db.query(
+    "select effective_from::text as d, unit_cost, source, batch_id from product_costs where product_id = $1 and ($2::text is null or effective_from >= $2::date) order by effective_from, source",
+    [pid, from])).rows.map((r) => ({ ...r, unit_cost: Number(r.unit_cost) }));
+  const batchRows = async (pid) => (await rowsOf(pid)).filter((r) => r.source === 'batch');
+  const outputOf = (r, pid) => r.outputs.find((o) => o.product_id === pid);
+
+  test('create round with lines and outputs, receive → cost rows 12321 / 12000 on 2026-12-15', async () => {
+    await pair('a', { manual: { date: '2026-11-01', unit: '110.00' } });
+    const id = await round('Restock Dec 2026', [{ product_id: 'a-black', planned: 300 }, { product_id: 'a-white', planned: 200 }], restaurant('a'));
+    const preview = await owner.get(`/batches/${id}/receive-preview`);
+    assert.equal(preview.status, 200, JSON.stringify(preview.body));
+    assert.equal(preview.body.find((x) => x.product_id === 'a-black').old_cost, 11000);
+    const r = await receive(id, '2026-12-15', [{ product_id: 'a-black', good: 296, before: 40 }, { product_id: 'a-white', good: 200, before: 0 }]);
+    assert.equal(r.status, 200, JSON.stringify(r.body));
+    const black = r.body.rows.find((x) => x.product_id === 'a-black');
+    assert.equal(black.round_cost, 12500); assert.equal(black.old, 11000); assert.equal(black.new_avg, 12321);
+    assert.equal(r.body.rows.find((x) => x.product_id === 'a-white').new_avg, 12000);
+    assert.deepEqual((await batchRows('a-black')).map((x) => [x.d, x.unit_cost]), [['2026-12-15', 12321]]);
+    assert.deepEqual((await batchRows('a-white')).map((x) => [x.d, x.unit_cost]), [['2026-12-15', 12000]]);
+    const g = await getRound(id);
+    assert.equal(g.status, 'received'); assert.equal(g.total_cost, 6100000);
+    assert.deepEqual(g.cost_range, [12000, 12500]);
+    assert.equal(g.costs.length, 5);
+  });
+
+  test('dry receive writes nothing', async () => {
+    await pair('dry');
+    const id = await round('Dry', [{ product_id: 'dry-black', planned: 300 }, { product_id: 'dry-white', planned: 200 }], restaurant('dry'));
+    const dry = await receive(id, '2026-12-15', [{ product_id: 'dry-black', good: 296, before: 40 }, { product_id: 'dry-white', good: 200, before: 0 }], { dry: true });
+    assert.equal(dry.status, 200, JSON.stringify(dry.body));
+    assert.equal(dry.body.rows.length, 2);
+    assert.equal(dry.body.rows.find((x) => x.product_id === 'dry-black').round_cost, 12500);
+    assert.deepEqual(dry.body.problems, []);
+    assert.equal((await getRound(id)).status, 'in_production');
+    assert.deepEqual(await batchRows('dry-black'), []);
+    assert.deepEqual((await db.query('select round_cost from batch_outputs where batch_id = $1', [id])).rows.map((x) => x.round_cost), [null, null]);
+    // a dry run with a problem reports it and does not refuse
+    const bad = await receive(id, '2026-12-15', [{ product_id: 'dry-black', good: 0, before: 0 }, { product_id: 'dry-white', good: 200, before: 0 }], { dry: true });
+    assert.equal(bad.status, 200);
+    assert.deepEqual(bad.body.rows, []);
+    assert.equal(bad.body.problems.length, 1);
+    assert.ok(bad.body.problems[0].includes('dry-black'));
+    // and the real receive still works afterwards
+    assert.equal((await receive(id, '2026-12-15', [{ product_id: 'dry-black', good: 296, before: 40 }, { product_id: 'dry-white', good: 200, before: 0 }])).status, 200);
+  });
+
+  test('before is what the owner sends, not the prefill', async () => {
+    await pair('pre', { blackVariants: [['pre-black:s', 336]], manual: { date: '2026-11-01', unit: '110.00' } });
+    await db.query("insert into variants(id, product_id, title, price, inventory, source) values ('pre-white:s', 'pre-white', 'Default', 80000, -3, 'manual')");
+    const id = await round('Prefill', [{ product_id: 'pre-black', planned: 300 }, { product_id: 'pre-white', planned: 200 }], restaurant('pre'));
+    const preview = (await owner.get(`/batches/${id}/receive-preview`)).body;
+    assert.equal(preview.find((x) => x.product_id === 'pre-black').prefill_before, 336);
+    assert.equal(preview.find((x) => x.product_id === 'pre-white').prefill_before, 0);
+    const r = await receive(id, '2026-12-15', [{ product_id: 'pre-black', good: 296, before: 40 }, { product_id: 'pre-white', good: 200, before: -5 }]);
+    assert.equal(r.status, 200, JSON.stringify(r.body));
+    assert.equal(r.body.rows.find((x) => x.product_id === 'pre-black').new_avg, 12321);
+    assert.equal(r.body.rows.find((x) => x.product_id === 'pre-white').new_avg, 12000);
+    assert.equal((await db.query('select before_qty from batch_outputs where batch_id = $1 and product_id = $2', [id, 'pre-white'])).rows[0].before_qty, 0);
+  });
+
+  test('late cost line recomputes', async () => {
+    await pair('late', { manual: { date: '2026-11-01', unit: '110.00' } });
+    const id = await round('Late transport', [{ product_id: 'late-black', planned: 300 }, { product_id: 'late-white', planned: 200 }], restaurant('late'));
+    assert.equal((await receive(id, '2026-12-15', [{ product_id: 'late-black', good: 296, before: 40 }, { product_id: 'late-white', good: 200, before: 0 }])).status, 200);
+    const cur = (await getRound(id)).costs.map((c) => ({ id: c.id, label: c.label, supplier: c.supplier, amount: c.amount / 100, product_id: c.product_id }));
+    const p = await owner.patch(`/batches/${id}`, { costs: [...cur, { label: 'Transport', amount: '4960.00' }] });
+    assert.equal(p.status, 200, JSON.stringify(p.body));
+    assert.equal((await getRound(id)).total_cost, 6100000 + 496000);
+    assert.deepEqual((await batchRows('late-black')).map((x) => [x.d, x.unit_cost]), [['2026-12-15', 13202]]);
+    assert.deepEqual((await batchRows('late-white')).map((x) => [x.d, x.unit_cost]), [['2026-12-15', 13000]]);
+  });
+
+  test('editing an earlier round moves a later round\'s average, and a manual cost between them', async () => {
+    await pair('ed');
+    const a = await round('Round A', [{ product_id: 'ed-black', planned: 100 }], [{ label: 'Fabric', amount: '10000.00' }]);
+    const b = await round('Round B', [{ product_id: 'ed-black', planned: 100 }], [{ label: 'Fabric', amount: '15000.00' }]);
+    assert.equal((await receive(a, '2026-12-01', [{ product_id: 'ed-black', good: 100, before: 0 }])).status, 200);
+    const rb = await receive(b, '2026-12-15', [{ product_id: 'ed-black', good: 100, before: 100 }]);
+    assert.equal(rb.body.rows[0].old, 10000); assert.equal(rb.body.rows[0].new_avg, 12500);
+    const lineA = (await getRound(a)).costs[0];
+    assert.equal((await owner.patch(`/batches/${a}`, { costs: [{ id: lineA.id, label: 'Fabric', amount: '20000.00' }] })).status, 200);
+    assert.deepEqual((await batchRows('ed-black')).map((x) => [x.d, x.unit_cost]), [['2026-12-01', 20000], ['2026-12-15', 17500]]);
+    // a manual cost dated between the two rounds becomes the "old" of the later one
+    assert.equal((await owner.post('/products/ed-black/costs', { effective_from: '2026-12-05', unit_cost: '300.00' })).status, 200);
+    assert.deepEqual((await batchRows('ed-black')).map((x) => [x.d, x.unit_cost]), [['2026-12-01', 20000], ['2026-12-15', 22500]]);
+  });
+
+  test('unreceive removes the batch rows and restores averages', async () => {
+    await pair('un');
+    const a = await round('Un A', [{ product_id: 'un-black', planned: 100 }], [{ label: 'Fabric', amount: '10000.00' }]);
+    const b = await round('Un B', [{ product_id: 'un-black', planned: 100 }], [{ label: 'Fabric', amount: '15000.00' }]);
+    await receive(a, '2026-12-01', [{ product_id: 'un-black', good: 100, before: 0 }]);
+    await receive(b, '2026-12-15', [{ product_id: 'un-black', good: 100, before: 100 }]);
+    assert.equal((await owner.post(`/batches/${b}/unreceive`, {})).status, 200);
+    assert.equal((await getRound(b)).status, 'in_production');
+    assert.deepEqual((await rowsOf('un-black')).map((x) => [x.d, x.source]), [['2026-12-01', 'batch']]);
+    assert.equal((await db.query('select new_avg from batch_outputs where batch_id = $1', [b])).rows[0].new_avg, null);
+    assert.equal(costAt((await rowsOf('un-black')).map((x) => ({ ...x, effective_from: x.d })), '2026-12-20'), 10000);
+  });
+
+  test('output product removed (product_id null) is skipped', async () => {
+    await pair('rm');
+    const id = await round('Removed product', [{ product_id: 'rm-black', planned: 100 }, { product_id: 'rm-white', planned: 200 }], [{ label: 'Fabric', amount: '30000.00' }]);
+    await db.query("delete from products where id = 'rm-white'");
+    const g = await getRound(id);
+    const gone = g.outputs.find((o) => o.product_id === null);
+    assert.ok(gone); assert.equal(gone.title, null);
+    const r = await receive(id, '2026-12-15', [{ product_id: 'rm-black', good: 100, before: 0 }]);
+    assert.equal(r.status, 200, JSON.stringify(r.body));
+    assert.equal(r.body.rows.length, 1);
+    assert.equal(r.body.rows[0].round_cost, 30000); // the shared 3,000.00 divides over the remaining 100 good pieces only
+  });
+
+  test('part-paid round keeps its full cost, and a payment on a line sets the round', async () => {
+    await pair('pay');
+    const id = await round('Part paid', [{ product_id: 'pay-black', planned: 300 }, { product_id: 'pay-white', planned: 200 }], restaurant('pay'));
+    const fabric = (await getRound(id)).costs.find((c) => c.label === 'Fabric');
+    const other = await round('Other round', [{ product_id: 'pay-white', planned: 1 }], [{ label: 'Other', amount: '1.00' }]);
+    const wrong = await owner.post('/transactions', { kind: 'expense', date: '2026-12-05', amount: '100.00', category_id: prodCat, account_id: bank, batch_id: other, batch_cost_id: fabric.id });
+    assert.equal(wrong.status, 400, JSON.stringify(wrong.body));
+    assert.match(wrong.body.error, /belongs to/);
+    const pay = await owner.post('/transactions', { kind: 'expense', date: '2026-12-05', amount: '10000.00', category_id: prodCat, account_id: bank, description: 'Fabric part payment', batch_cost_id: fabric.id });
+    assert.equal(pay.status, 200, JSON.stringify(pay.body));
+    assert.equal(pay.body.batch_id, id);
+    const g = await getRound(id);
+    const line = g.costs.find((c) => c.id === fabric.id);
+    assert.equal(line.paid, 1000000); assert.equal(line.owed, 2800000);
+    assert.equal(g.total_cost, 6100000);
+    assert.equal(g.paid, 1000000);
+  });
+
+  test('payments are not in P&L: inventory category, P&L unchanged', async () => {
+    const range = '?from=2026-12-01&to=2026-12-31';
+    const before = (await owner.get(`/reports/pnl${range}`)).body.pnl;
+    await pair('pl');
+    const id = await round('P&L check', [{ product_id: 'pl-black', planned: 10 }], [{ label: 'Fabric', amount: '500.00' }]);
+    const line = (await getRound(id)).costs[0];
+    assert.equal((await owner.post('/transactions', { kind: 'expense', date: '2026-12-06', amount: '500.00', category_id: prodCat, account_id: bank, batch_cost_id: line.id })).status, 200);
+    const after = (await owner.get(`/reports/pnl${range}`)).body.pnl;
+    assert.deepEqual(after, before);
+  });
+
+  test('owed per supplier sums lines across rounds', async () => {
+    await pair('sup');
+    const x = await round('Sup X', [{ product_id: 'sup-black', planned: 10 }], [{ label: 'Fabric', supplier: 'S11 Fabric', amount: '10000.00' }]);
+    await round('Sup Y', [{ product_id: 'sup-black', planned: 10 }], [{ label: 'Fabric', supplier: 'S11 Fabric', amount: '5000.00' }]);
+    const line = (await getRound(x)).costs[0];
+    assert.equal((await owner.post('/transactions', { kind: 'expense', date: '2026-12-06', amount: '2000.00', category_id: prodCat, account_id: bank, batch_cost_id: line.id })).status, 200);
+    const list = (await owner.get('/batches')).body;
+    const s = list.suppliers.find((x2) => x2.supplier === 'S11 Fabric');
+    assert.equal(s.owed, 1300000); assert.equal(s.total, 1500000); assert.equal(s.lines, 2);
+  });
+
+  test('same-day manual and batch: batch wins; manual still listed', async () => {
+    await pair('sd', { manual: { date: '2026-12-01', unit: '90.00' } });
+    const id = await round('Same day', [{ product_id: 'sd-black', planned: 100 }], [{ label: 'Fabric', amount: '12000.00' }]);
+    await receive(id, '2026-12-01', [{ product_id: 'sd-black', good: 100, before: 0 }]);
+    const hist = await rowsOf('sd-black');
+    assert.deepEqual(hist.map((x) => x.source).sort(), ['batch', 'manual']); // both listed
+    assert.equal(costAt(hist.map((x) => ({ ...x, effective_from: x.d })), '2026-12-05'), 12000);
+    // created_at decides between manual and shopify on the same day: the newer one wins
+    assert.equal(costAt([
+      { effective_from: '2026-12-01', unit_cost: 1, source: 'manual', created_at: '2026-01-01T00:00:00Z' },
+      { effective_from: '2026-12-01', unit_cost: 2, source: 'shopify', created_at: '2026-02-01T00:00:00Z' },
+    ], '2026-12-02'), 2);
+  });
+
+  test('legacy received round writes no cost rows until use-for-cost', async () => {
+    await seedProduct('leg-black', 'Legacy black');
+    const ins = await db.query("insert into batches(supplier, product_id, quantity, unit_cost, received_at, status, legacy, name) values ('Old Factory', 'leg-black', 100, 10000, '2026-10-01', 'received', true, 'Old run') returning id");
+    const id = ins.rows[0].id;
+    await db.query("insert into batch_costs(batch_id, label, supplier, amount, product_id, sort) values ($1, 'Factory', 'Old Factory', 1000000, null, 0)", [id]);
+    await db.query("insert into batch_outputs(batch_id, product_id, planned, good) values ($1, 'leg-black', 100, 100)", [id]);
+    const g = await getRound(id);
+    assert.equal(g.legacy, true); assert.equal(g.status, 'received');
+    assert.deepEqual(await batchRows('leg-black'), []);
+    const r = await owner.post(`/batches/${id}/use-for-cost`, { outputs: [{ product_id: 'leg-black', before: 0 }] });
+    assert.equal(r.status, 200, JSON.stringify(r.body));
+    assert.equal(r.body.rows[0].round_cost, 10000);
+    assert.equal((await getRound(id)).legacy, false);
+    assert.deepEqual((await batchRows('leg-black')).map((x) => x.unit_cost), [10000]);
+  });
+
+  test('old-style POST (supplier, product, quantity, unit cost) makes one line and one output', async () => {
+    await seedProduct('old-black', 'Old black');
+    const r = await owner.post('/batches', { supplier: 'Old Shop', product_id: 'old-black', quantity: 50, unit_cost: '100.00', status: 'ordered', ordered_at: '2026-11-20' });
+    assert.equal(r.status, 200, JSON.stringify(r.body));
+    const g = await getRound(r.body.id);
+    assert.equal(g.outputs.length, 1); assert.equal(g.outputs[0].planned, 50); assert.equal(g.outputs[0].title, 'Old black');
+    assert.equal(g.costs.length, 1); assert.equal(g.costs[0].amount, 500000); assert.equal(g.costs[0].label, 'Factory');
+  });
+
+  test('a received round cannot be deleted, cancelled, or received again', async () => {
+    await pair('ref');
+    const id = await round('Refused', [{ product_id: 'ref-black', planned: 10 }], [{ label: 'Fabric', amount: '100.00' }]);
+    await receive(id, '2026-12-15', [{ product_id: 'ref-black', good: 10, before: 0 }]);
+    const del = await owner.del(`/batches/${id}`);
+    assert.equal(del.status, 400); assert.match(del.body.error, /Un-receive it first/);
+    const cancel = await owner.patch(`/batches/${id}`, { status: 'cancelled' });
+    assert.equal(cancel.status, 400); assert.match(cancel.body.error, /Un-receive it first/);
+    const again = await receive(id, '2026-12-15', [{ product_id: 'ref-black', good: 10, before: 0 }]);
+    assert.equal(again.status, 400);
+    // the old edit form (quantity, unit cost) is refused, not saved without effect
+    const old = await owner.patch(`/batches/${id}`, { unit_cost: '5.00', expected_at: '2026-12-20' });
+    assert.equal(old.status, 400); assert.match(old.body.error, /cost lines/);
+    assert.equal((await getRound(id)).total_cost, 10000);
+  });
+
+  test('CLOSED MONTH (keep last): an edit touching December is refused and nothing changes', async () => {
+    await pair('cl', { manual: { date: '2026-11-01', unit: '110.00' } });
+    const id = await round('Closed', [{ product_id: 'cl-black', planned: 300 }, { product_id: 'cl-white', planned: 200 }], restaurant('cl'));
+    assert.equal((await receive(id, '2026-12-15', [{ product_id: 'cl-black', good: 296, before: 40 }, { product_id: 'cl-white', good: 200, before: 0 }])).status, 200);
+    const close = await owner.post('/locks', { month: '2026-12' });
+    assert.equal(close.status, 200, JSON.stringify(close.body));
+    const snap = async () => (await db.query("select product_id, effective_from::text d, unit_cost, source from product_costs where product_id like 'cl-%' order by 1,2,4")).rows;
+    const before = await snap();
+    const g = await getRound(id);
+    const fabric = g.costs.find((c) => c.label === 'Fabric');
+    const p = await owner.patch(`/batches/${id}`, { costs: g.costs.map((c) => ({ id: c.id, label: c.label, supplier: c.supplier, amount: c.id === fabric.id ? '40000.00' : c.amount / 100, product_id: c.product_id })) });
+    assert.equal(p.status, 409, JSON.stringify(p.body));
+    assert.match(p.body.error, /December 2026/);
+    assert.deepEqual(await snap(), before);
+    assert.equal((await getRound(id)).total_cost, 6100000);
   });
 });

@@ -11,9 +11,14 @@ export async function lockedMonths(q = db) {
 
 /** Throws 409 if any of the dates falls in a closed month. Null dates are ignored. */
 export async function assertOpen(...dates) {
+  return assertOpenIn(db, ...dates);
+}
+
+/** The same check through a given handle (a transaction client), so it sees that transaction's view. */
+export async function assertOpenIn(q, ...dates) {
   const ds = dates.filter(Boolean);
   if (!ds.length) return;
-  const locked = await lockedMonths();
+  const locked = await lockedMonths(q);
   for (const d of ds) {
     const m = monthOf(d);
     if (locked.has(m)) throw new HttpError(409, `${label(m)} is closed. An owner must reopen it in Reports → Month close before changing anything dated in it.`);

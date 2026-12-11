@@ -2,7 +2,7 @@ import { Router } from 'express';
 import { db } from '../db.js';
 import { h, need, bad, notFound, v, audit, range } from '../http.js';
 import { can } from '../auth.js';
-import { cairoDate, toPiastres } from '../money.js';
+import { cairoDate, toPiastres, costAt } from '../money.js';
 import { sqlValid } from '../purpose.js';
 import { GROUPS, shipmentBoard, defaultWindow } from '../shipments.js';
 import { allSettings, setSetting, setSecret, getSecret } from '../settings.js';
@@ -11,6 +11,7 @@ import * as meta from '../integrations/meta.js';
 import * as tiktok from '../integrations/tiktok.js';
 import { loadSample, clearSample } from '../sample.js';
 import { assertOpen } from '../locks.js';
+import { recomputeProductCosts, roundCostFor } from '../roundcost.js';
 
 const r = Router();
 
@@ -151,84 +152,354 @@ r.delete('/courier/:id', need('money:write'), h(async (req) => {
   return { ok: true };
 }));
 
-// ---------------- Production batches & factory payables ----------------
-const BATCH_STATUS = ['ordered', 'in_production', 'received', 'cancelled'];
-/** items: [{variant_id, quantity}] -> validated list; the batch quantity becomes their sum. */
-async function readBatchItems(b, productId) {
-  if (!Array.isArray(b.items)) return null;
+// ---------------- Production rounds (spec A) ----------------
+// A round: what it costs (cost lines: amount, supplier, applies to all outputs or one product) and what it makes
+// (outputs: product, planned, and on receiving the good pieces and the stock before). A received round feeds the
+// product costs through server/roundcost.js. Money fields are only returned to money:read.
+// Inside db.tx every read goes through the transaction handle `t`: PGlite runs one transaction at a time, so a
+// query on `db` from inside a transaction would wait for itself.
+const ROUND_STATUS = ['ordered', 'in_production', 'received', 'cancelled'];
+const DRY_RUN = Symbol('dry-run');
+const RECEIVED_MSG = 'This round is received. Un-receive it first.';
+
+/** Outputs of a round body: [{ product_id, planned, good?, before?, sizes? }]. sizes is only set when the key is sent. */
+async function readOutputs(list) {
+  if (!Array.isArray(list)) throw bad('outputs must be a list');
+  if (list.length > 50) throw bad('A round can make at most 50 products');
+  const seen = new Set();
   const out = [];
-  for (const it of b.items) {
-    const q = Number(it.quantity);
-    if (!q) continue;
-    if (!Number.isInteger(q) || q < 0) throw bad('Each size needs a whole quantity');
-    let label = it.label ? String(it.label).slice(0, 40) : null;
-    if (it.variant_id) {
-      const vr = await db.one('select id, title, product_id from variants where id = $1', [String(it.variant_id)]);
-      if (!vr) throw bad('Unknown size in this batch');
-      if (productId && vr.product_id !== productId) throw bad('A size belongs to a different product');
-      label = label || vr.title;
+  for (const [i, o] of list.entries()) {
+    const product_id = v.str(o, 'product_id', { required: true });
+    if (seen.has(product_id)) throw bad('A product appears twice in the outputs. Put its pieces together.');
+    seen.add(product_id);
+    if (!(await db.one('select id from products where id = $1', [product_id]))) throw bad(`Output ${i + 1}: unknown product`);
+    let sizes;
+    if (Array.isArray(o.sizes)) {
+      sizes = [];
+      for (const s of o.sizes) {
+        const quantity = Number(s.quantity ?? 0);
+        if (!Number.isInteger(quantity) || quantity < 0) throw bad('Each size needs a whole quantity');
+        if (!quantity) continue;
+        const vr = await db.one('select id, title, product_id from variants where id = $1', [String(s.variant_id || '')]);
+        if (!vr || vr.product_id !== product_id) throw bad('A size does not belong to this product');
+        sizes.push({ variant_id: vr.id, label: vr.title, quantity });
+      }
     }
-    out.push({ variant_id: it.variant_id ? String(it.variant_id) : null, label, quantity: q });
+    const sizeTotal = sizes ? sizes.reduce((s2, x) => s2 + x.quantity, 0) : null;
+    let planned = v.int(o, 'planned', { min: 0 });
+    if (planned == null) { if (sizeTotal == null) throw bad(`Output ${i + 1}: planned is required`); planned = sizeTotal; }
+    const good = o.good === undefined || o.good === '' ? undefined : v.int(o, 'good', { min: 0 });
+    const before = o.before === undefined || o.before === '' ? undefined : Math.max(0, v.int(o, 'before'));
+    out.push({ product_id, planned, good, before, sizes });
   }
   return out;
 }
-export async function batchesWithPayments() {
-  const [batches, items, paid] = await Promise.all([
-    db.rows('select b.*, p.title as product_title from batches b left join products p on p.id = b.product_id order by coalesce(b.ordered_at, b.created_at::date) desc, b.id desc'),
-    db.rows('select * from batch_items order by id'),
-    db.rows(`select batch_id, coalesce(sum(amount) filter (where status = 'approved'),0)::bigint paid, coalesce(sum(amount) filter (where status = 'pending'),0)::bigint pending, count(distinct coalesce(group_id, id::text))::int payments
-      from transactions where batch_id is not null and deleted_at is null and kind = 'expense' group by batch_id`),
-  ]);
-  const by = new Map(paid.map((x) => [x.batch_id, x]));
-  return batches.map((b) => {
-    const p = by.get(b.id) || { paid: 0, pending: 0, payments: 0 };
-    const total = b.status === 'cancelled' ? 0 : b.quantity * b.unit_cost;
-    return { ...b, items: items.filter((i) => i.batch_id === b.id), total, paid: p.paid, pending_payments: p.pending, payments: p.payments, owed: Math.max(0, total - p.paid), overpaid: Math.max(0, p.paid - total) };
+
+/** Cost lines of a round body. A line applies to one of the round's products, or to all of them (product_id null). */
+function readCosts(list, products) {
+  if (!Array.isArray(list)) throw bad('costs must be a list');
+  return list.map((c, i) => {
+    const label = v.str(c, 'label', { required: true, max: 60 });
+    const amount = v.money(c, 'amount', { required: true, allowZero: true });
+    const product_id = v.str(c, 'product_id');
+    if (product_id && !products.includes(product_id)) throw bad(`"${label}" applies to a product that is not an output of this round`);
+    let id = null;
+    if (c.id !== undefined && c.id !== null && c.id !== '') { id = Number(c.id); if (!Number.isInteger(id)) throw bad('Unknown cost line'); }
+    return { id, label, supplier: v.str(c, 'supplier', { max: 120 }), amount, product_id, sort: i };
   });
 }
-r.get('/batches', need('products:read'), h(async (req) => {
-  const list = await batchesWithPayments();
-  const money = can(req.user, 'money:read');
-  const batches = money ? list : list.map(({ paid, pending_payments, payments, owed, overpaid, ...b }) => b);
-  const suppliers = new Map();
-  if (money) for (const b of list) { const s = suppliers.get(b.supplier) || { supplier: b.supplier, batches: 0, total: 0, paid: 0, owed: 0 }; s.batches++; s.total += b.total; s.paid += b.paid; s.owed += b.owed; suppliers.set(b.supplier, s); }
-  return { batches, suppliers: money ? [...suppliers.values()].sort((a, b) => b.owed - a.owed) : null, owed_total: money ? list.reduce((s, b) => s + b.owed, 0) : null };
-}));
+
+/** Cost lines are updated by id, added when new, and removed only when they carry no payments (a payment keeps its line). */
+async function syncCosts(t, batchId, list) {
+  const existing = (await t.query('select id, label from batch_costs where batch_id = $1', [batchId])).rows;
+  for (const c of list) if (c.id != null && !existing.some((x) => x.id === c.id)) throw bad('Unknown cost line');
+  const keep = new Set(list.filter((c) => c.id != null).map((c) => c.id));
+  for (const x of existing) {
+    if (keep.has(x.id)) continue;
+    const paid = (await t.query('select 1 from transactions where batch_cost_id = $1 and deleted_at is null limit 1', [x.id])).rows[0];
+    if (paid) throw bad(`"${x.label}" has payments recorded. Move or delete them before removing this line.`);
+    await t.query('delete from batch_costs where id = $1', [x.id]);
+  }
+  for (const c of list) {
+    if (c.id != null) await t.query('update batch_costs set label=$1, supplier=$2, amount=$3, product_id=$4, sort=$5 where id=$6', [c.label, c.supplier, c.amount, c.product_id, c.sort, c.id]);
+    else await t.query('insert into batch_costs(batch_id, label, supplier, amount, product_id, sort) values ($1,$2,$3,$4,$5,$6)', [batchId, c.label, c.supplier, c.amount, c.product_id, c.sort]);
+  }
+}
+
+/** Outputs are upserted by product, so good pieces and stock before survive an edit that does not send them. */
+async function syncOutputs(t, batchId, list) {
+  const existing = (await t.query('select id, product_id, good, before_qty from batch_outputs where batch_id = $1', [batchId])).rows;
+  const want = new Set(list.map((o) => o.product_id));
+  const removed = existing.filter((x) => x.product_id != null && !want.has(x.product_id));
+  for (const x of removed) await t.query('delete from batch_outputs where id = $1', [x.id]);
+  for (const o of list) {
+    const cur = existing.find((x) => x.product_id === o.product_id);
+    if (cur) {
+      await t.query('update batch_outputs set planned=$1, good=$2, before_qty=$3 where id=$4',
+        [o.planned, o.good === undefined ? cur.good : o.good, o.before === undefined ? cur.before_qty : o.before, cur.id]);
+    } else {
+      await t.query('insert into batch_outputs(batch_id, product_id, planned, good, before_qty) values ($1,$2,$3,$4,$5)', [batchId, o.product_id, o.planned, o.good ?? null, o.before ?? null]);
+    }
+  }
+  // Sizes are replaced for the outputs that send them, and removed with a removed output. Other outputs keep theirs.
+  const sized = list.filter((o) => o.sizes !== undefined);
+  for (const pid of [...sized.map((o) => o.product_id), ...removed.map((x) => x.product_id)]) {
+    await t.query('delete from batch_items where batch_id = $1 and variant_id in (select id from variants where product_id = $2)', [batchId, pid]);
+  }
+  for (const o of sized) for (const s of o.sizes) {
+    await t.query('insert into batch_items(batch_id, variant_id, label, quantity) values ($1,$2,$3,$4)', [batchId, s.variant_id, s.label, s.quantity]);
+  }
+}
+
+async function insertRound(t, batchId, outputs, costs) {
+  for (const c of costs) await t.query('insert into batch_costs(batch_id, label, supplier, amount, product_id, sort) values ($1,$2,$3,$4,$5,$6)', [batchId, c.label, c.supplier, c.amount, c.product_id, c.sort]);
+  for (const o of outputs) {
+    await t.query('insert into batch_outputs(batch_id, product_id, planned, good, before_qty) values ($1,$2,$3,$4,$5)', [batchId, o.product_id, o.planned, o.good ?? null, o.before ?? null]);
+  }
+  for (const o of outputs) for (const s of o.sizes ?? []) {
+    await t.query('insert into batch_items(batch_id, variant_id, label, quantity) values ($1,$2,$3,$4)', [batchId, s.variant_id, s.label, s.quantity]);
+  }
+}
+
+/** Every round with its cost lines, outputs, payments and owed amounts. Money fields only when `money`. */
+export async function roundsView(money) {
+  const [rounds, outs, costs, items, pays] = await Promise.all([
+    db.rows('select * from batches order by coalesce(ordered_at, created_at::date) desc, id desc'),
+    db.rows('select o.*, p.title as product_title from batch_outputs o left join products p on p.id = o.product_id order by o.id'),
+    db.rows('select c.*, p.title as product_title from batch_costs c left join products p on p.id = c.product_id order by c.batch_id, c.sort, c.id'),
+    db.rows('select i.*, vr.product_id from batch_items i left join variants vr on vr.id = i.variant_id order by i.id'),
+    db.rows(`select batch_id, batch_cost_id, status, sum(amount)::bigint amount from transactions
+      where kind = 'expense' and deleted_at is null and batch_id is not null group by batch_id, batch_cost_id, status`),
+  ]);
+  // Only approved payments count as paid. A payment with no cost line is "unattached": it pays the round, not a line.
+  const paidLine = new Map(), paidRound = new Map(), unattached = new Map(), pendingRound = new Map();
+  const add = (m, k, x) => m.set(k, (m.get(k) ?? 0) + x);
+  for (const p of pays) {
+    if (p.status === 'pending') { add(pendingRound, p.batch_id, p.amount); continue; }
+    if (p.status !== 'approved') continue;
+    add(paidRound, p.batch_id, p.amount);
+    if (p.batch_cost_id == null) add(unattached, p.batch_id, p.amount); else add(paidLine, p.batch_cost_id, p.amount);
+  }
+  const list = rounds.map((b) => {
+    const live = b.status !== 'cancelled';
+    const lines = costs.filter((c) => c.batch_id === b.id).map((c) => ({ id: c.id, label: c.label, supplier: c.supplier, product_id: c.product_id,
+      product_title: c.product_title ?? null, amount: c.amount, paid: paidLine.get(c.id) ?? 0 }));
+    // Payments with no cost line pay the round's lines in order, oldest line first, up to what each line still owes.
+    let spare = unattached.get(b.id) ?? 0;
+    for (const l of lines) { const take = Math.min(spare, Math.max(0, l.amount - l.paid)); l.paid += take; spare -= take; }
+    for (const l of lines) { l.owed = Math.max(0, l.amount - l.paid); l.overpaid = Math.max(0, l.paid - l.amount); }
+    const outputs = outs.filter((o) => o.batch_id === b.id).map((o) => ({
+      id: o.id, product_id: o.product_id, title: o.product_id == null ? null : o.product_title, planned: o.planned, good: o.good, before_qty: o.before_qty,
+      round_cost: o.round_cost, new_avg: o.new_avg,
+      sizes: items.filter((i) => i.batch_id === b.id && o.product_id != null && i.product_id === o.product_id).map((i) => ({ variant_id: i.variant_id, label: i.label, quantity: i.quantity })),
+    }));
+    const total = lines.reduce((s, x) => s + x.amount, 0);
+    const owed = live ? lines.reduce((s2, x) => s2 + x.owed, 0) : 0;
+    const known = outputs.map((o) => o.round_cost).filter((x) => x != null);
+    const planned = outputs.reduce((s2, o) => s2 + o.planned, 0);
+    return { id: b.id, name: b.name, status: b.status, legacy: b.legacy, description: b.description, ordered_at: b.ordered_at, expected_at: b.expected_at,
+      received_at: b.received_at, notes: b.notes, outputs, costs: lines, total_cost: total,
+      cost_range: known.length ? [Math.min(...known), Math.max(...known)] : null,
+      paid: paidRound.get(b.id) ?? 0, owed, live,
+      overpaid: spare + lines.reduce((s2, x) => s2 + x.overpaid, 0),
+      // Aliases for the Products page until it is rewritten (old field names). Same numbers as the fields above.
+      total: total, pending_payments: pendingRound.get(b.id) ?? 0, quantity: planned,
+      supplier: lines[0]?.supplier ?? null, product_title: outputs[0]?.title ?? null,
+      items: items.filter((i) => i.batch_id === b.id).map((i) => ({ variant_id: i.variant_id, label: i.label, quantity: i.quantity })) };
+  });
+  const sup = new Map();
+  for (const r of list.filter((x) => x.live)) for (const c of r.costs) {
+    const key = c.supplier || '';
+    const s = sup.get(key) || { supplier: c.supplier || null, lines: 0, total: 0, paid: 0, owed: 0 };
+    s.lines++; s.total += c.amount; s.paid += c.paid; s.owed += c.owed;
+    sup.set(key, s);
+  }
+  const owed_total = list.reduce((s, r) => s + r.owed, 0);
+  const suppliers = [...sup.values()].sort((a, b) => b.owed - a.owed);
+  const batches = list.map(({ live, ...r }) => {
+    if (money) return r;
+    const { total_cost, cost_range, paid, owed, overpaid, total, pending_payments, ...rest } = r;
+    return { ...rest, outputs: r.outputs.map(({ round_cost, new_avg, ...o }) => o), costs: r.costs.map(({ amount, paid: p, owed: w, overpaid, ...c }) => c) };
+  });
+  return { batches, suppliers: money ? suppliers : null, owed_total: money ? owed_total : null };
+}
+/** Rounds with their owed amounts (used by the insights page). */
+export const batchesWithPayments = async () => (await roundsView(true)).batches;
+const roundView = async (id, money) => (await roundsView(money)).batches.find((b) => b.id === Number(id));
+
+r.get('/batches', need('products:read'), h(async (req) => roundsView(can(req.user, 'money:read'))));
+
 r.post('/batches', need('products:write'), h(async (req) => {
-  const b = req.body;
-  const product_id = v.str(b, 'product_id');
-  const items = await readBatchItems(b, product_id);
-  const quantity = items && items.length ? items.reduce((s, i) => s + i.quantity, 0) : v.int(b, 'quantity', { required: true, min: 1 });
-  const row = await db.tx(async (t) => {
-    const x = (await t.query(`insert into batches(supplier, product_id, description, quantity, unit_cost, ordered_at, expected_at, received_at, status, notes) values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) returning *`,
-      [v.str(b, 'supplier', { required: true }), product_id, v.str(b, 'description'), quantity, v.money(b, 'unit_cost', { required: true, allowZero: true }),
-        v.date(b, 'ordered_at'), v.date(b, 'expected_at'), v.date(b, 'received_at'), v.oneOf(b, 'status', BATCH_STATUS, { fallback: 'ordered' }), v.str(b, 'notes')])).rows[0];
-    for (const i of items || []) await t.query('insert into batch_items(batch_id, variant_id, label, quantity) values ($1,$2,$3,$4)', [x.id, i.variant_id, i.label, i.quantity]);
+  const b = req.body || {};
+  // The old one-line form (supplier, product_id, quantity, unit_cost) still works: one output and one "Factory" line.
+  let outputsIn = b.outputs, costsIn = b.costs;
+  if (!Array.isArray(outputsIn) && b.product_id) {
+    const qty = Array.isArray(b.items) && b.items.length ? b.items.reduce((s, i) => s + Number(i.quantity || 0), 0) : v.int(b, 'quantity', { required: true, min: 1 });
+    const unit = v.money(b, 'unit_cost', { required: true, allowZero: true });
+    outputsIn = [{ product_id: b.product_id, planned: qty, sizes: Array.isArray(b.items) ? b.items : undefined }];
+    costsIn = [{ label: 'Factory', supplier: b.supplier, amount: unit * qty, amount_unit: 'piastres' }];
+  }
+  const outputs = await readOutputs(outputsIn ?? []);
+  const costs = readCosts(costsIn ?? [], outputs.map((o) => o.product_id));
+  const ordered_at = v.date(b, 'ordered_at'), expected_at = v.date(b, 'expected_at');
+  const name = v.str(b, 'name', { max: 120 }) || v.str(b, 'description', { max: 120 }) || `${costs[0]?.supplier || 'Round'} · ${ordered_at || cairoDate()}`;
+  const status = v.oneOf(b, 'status', ROUND_STATUS, { fallback: 'ordered' });
+  if (status === 'received') throw bad('A round is marked received with Receive, which records the good pieces and the stock before.');
+  const notes = v.str(b, 'notes', { max: 2000 });
+  const id = await db.tx(async (t) => {
+    // batches.supplier, quantity and unit_cost are only kept because the old columns are NOT NULL. The money is in batch_costs.
+    const x = (await t.query(`insert into batches(name, supplier, quantity, unit_cost, status, ordered_at, expected_at, notes, legacy)
+      values ($1,$2,$3,0,$4,$5,$6,$7,false) returning id`,
+      [name, costs[0]?.supplier || '', outputs.reduce((s, o) => s + o.planned, 0), status, ordered_at, expected_at, notes])).rows[0].id;
+    await insertRound(t, x, outputs, costs);
     return x;
   });
-  await audit(req, 'create', 'batch', row.id, { ...row, items });
-  return row;
+  await audit(req, 'create', 'batch', id, { name, status, outputs, costs });
+  return roundView(id, can(req.user, 'money:read'));
 }));
+
 r.patch('/batches/:id', need('products:write'), h(async (req) => {
   const cur = await db.one('select * from batches where id = $1', [req.params.id]);
-  if (!cur) throw notFound('Batch not found');
-  const b = req.body;
-  const status = b.status === undefined ? cur.status : v.oneOf(b, 'status', BATCH_STATUS, { required: true });
-  const items = await readBatchItems(b, cur.product_id);
-  const quantity = items && items.length ? items.reduce((s, i) => s + i.quantity, 0) : b.quantity === undefined ? cur.quantity : v.int(b, 'quantity', { required: true, min: 1 });
-  const received_at = status === 'received' ? (v.date(b, 'received_at') || cur.received_at || cairoDate()) : cur.received_at;
-  const row = await db.tx(async (t) => {
-    const x = (await t.query(`update batches set status=$1, received_at=$2, quantity=$3, unit_cost=$4, supplier=$5, description=$6, expected_at=$7, notes=$8 where id=$9 returning *`,
-      [status, received_at, quantity, b.unit_cost === undefined ? cur.unit_cost : v.money(b, 'unit_cost', { required: true, allowZero: true }),
-        v.str(b, 'supplier') ?? cur.supplier, b.description === undefined ? cur.description : v.str(b, 'description'),
-        b.expected_at === undefined ? cur.expected_at : v.date(b, 'expected_at'), b.notes === undefined ? cur.notes : v.str(b, 'notes'), cur.id])).rows[0];
-    if (items) { await t.query('delete from batch_items where batch_id = $1', [cur.id]); for (const i of items) await t.query('insert into batch_items(batch_id, variant_id, label, quantity) values ($1,$2,$3,$4)', [cur.id, i.variant_id, i.label, i.quantity]); }
-    return x;
+  if (!cur) throw notFound('Round not found');
+  const b = req.body || {};
+  // The old edit form sent quantity / unit cost / supplier / sizes. Those now live in cost lines and outputs, so a
+  // request that sends them is refused instead of saved without effect.
+  if (!Array.isArray(b.costs) && !Array.isArray(b.outputs) && ['quantity', 'unit_cost', 'supplier', 'items', 'product_id'].some((k) => b[k] !== undefined)) {
+    throw bad('Costs and quantities are now edited as cost lines and outputs on the round. Open the round to change them.');
+  }
+  const status = b.status === undefined ? cur.status : v.oneOf(b, 'status', ROUND_STATUS, { required: true });
+  if (cur.status === 'received' && status !== 'received') throw bad(RECEIVED_MSG);
+  if (cur.status !== 'received' && status === 'received') throw bad('Mark a round received with Receive, which records the good pieces and the stock before.');
+  const oldProducts = (await db.rows('select product_id from batch_outputs where batch_id = $1 and product_id is not null', [cur.id])).map((x) => x.product_id);
+  const outputs = Array.isArray(b.outputs) ? await readOutputs(b.outputs) : null;
+  const products = outputs ? outputs.map((o) => o.product_id) : oldProducts;
+  const costs = Array.isArray(b.costs) ? readCosts(b.costs, products) : null;
+  const name = b.name === undefined ? cur.name : v.str(b, 'name', { required: true, max: 120 });
+  const ordered_at = b.ordered_at === undefined ? cur.ordered_at : v.date(b, 'ordered_at');
+  const expected_at = b.expected_at === undefined ? cur.expected_at : v.date(b, 'expected_at');
+  const notes = b.notes === undefined ? cur.notes : v.str(b, 'notes', { max: 2000 });
+  const counted = cur.status === 'received' && !cur.legacy;
+  await db.tx(async (t) => {
+    await t.query('update batches set name=$1, status=$2, ordered_at=$3, expected_at=$4, notes=$5 where id=$6', [name, status, ordered_at, expected_at, notes, cur.id]);
+    if (costs) await syncCosts(t, cur.id, costs);
+    if (outputs) await syncOutputs(t, cur.id, outputs);
+    // A received round changes the averages of its products from its receiving date on (spec A5).
+    if (counted && (costs || outputs)) await recomputeProductCosts(t, [...new Set([...oldProducts, ...products])], cur.received_at);
   });
-  await audit(req, 'update', 'batch', row.id, b);
-  return row;
+  await audit(req, 'update', 'batch', cur.id, b);
+  return roundView(cur.id, can(req.user, 'money:read'));
 }));
-r.delete('/batches/:id', need('products:write'), h(async (req) => { await db.query('delete from batches where id = $1', [req.params.id]); await audit(req, 'delete', 'batch', req.params.id); return { ok: true }; }));
+
+r.delete('/batches/:id', need('products:write'), h(async (req) => {
+  const cur = await db.one('select * from batches where id = $1', [req.params.id]);
+  if (!cur) throw notFound('Round not found');
+  if (cur.status === 'received' && !cur.legacy) throw bad(RECEIVED_MSG);
+  await db.query('delete from batches where id = $1', [cur.id]);
+  await audit(req, 'delete', 'batch', cur.id);
+  return { ok: true };
+}));
+
+/** What the Receive dialog needs per product: planned, stock now, the cost in effect (money only) and the prefilled "before". */
+r.get('/batches/:id/receive-preview', need('products:read'), h(async (req) => {
+  const b = await db.one('select id from batches where id = $1', [req.params.id]);
+  if (!b) throw notFound('Round not found');
+  const today = cairoDate();
+  const money = can(req.user, 'money:read');
+  const outs = await db.rows('select o.product_id, o.planned, p.title from batch_outputs o join products p on p.id = o.product_id where o.batch_id = $1 order by o.id', [b.id]);
+  const rows = [];
+  for (const o of outs) {
+    // Variants that Shopify does not track (tracked = false) are left out. Negative stock counts as 0 in the prefill.
+    const stock = (await db.one('select coalesce(sum(inventory), 0)::int as s from variants where product_id = $1 and inventory is not null and tracked is not false', [o.product_id])).s;
+    const row = { product_id: o.product_id, title: o.title, planned: o.planned, stock_now: stock, prefill_before: Math.max(0, stock) };
+    if (money) row.old_cost = costAt(await db.rows('select effective_from, unit_cost, source, created_at from product_costs where product_id = $1', [o.product_id]), today);
+    rows.push(row);
+  }
+  return rows;
+}));
+
+/** Outputs of a receive body: every real output of the round, with good and before. keepGood keeps the round's good count when it is not sent. */
+function readReceiveOutputs(body, roundOuts, { keepGood = false } = {}) {
+  if (!Array.isArray(body.outputs)) throw bad('outputs is required');
+  const sent = new Map();
+  for (const o of body.outputs) {
+    const pid = v.str(o, 'product_id', { required: true });
+    if (sent.has(pid)) throw bad('A product appears twice in the outputs.');
+    if (!roundOuts.some((x) => x.product_id === pid)) throw bad(`${pid} is not an output of this round`);
+    sent.set(pid, o);
+  }
+  // An output whose product was removed (product_id null) is skipped: it is not sent and not counted.
+  return roundOuts.filter((x) => x.product_id != null).map((ro) => {
+    const o = sent.get(ro.product_id);
+    if (!o) throw bad(`Enter the good pieces for ${ro.title || 'this product'}`);
+    const good = keepGood && (o.good === undefined || o.good === '') ? ro.good : v.int(o, 'good', { required: true, min: 0 });
+    if (good == null) throw bad(`Enter the good pieces for ${ro.title || 'this product'}`);
+    // The "before" is exactly what the owner sends, clamped to zero. It is never the prefill.
+    const before = Math.max(0, v.int(o, 'before', { required: true }));
+    return { product_id: ro.product_id, title: ro.title, good, before };
+  });
+}
+
+/** Writes a receipt: outputs get good and before, the round becomes received, and the chain is recomputed. */
+async function applyReceive(t, batch, outs, received_at, legacy) {
+  for (const o of outs) await t.query('update batch_outputs set good = $1, before_qty = $2 where batch_id = $3 and product_id = $4', [o.good, o.before, batch.id, o.product_id]);
+  await t.query("update batches set status = 'received', received_at = $1, legacy = $2 where id = $3", [received_at, legacy, batch.id]);
+  await recomputeProductCosts(t, outs.map((o) => o.product_id), received_at);
+  const after = (await t.query('select product_id, round_cost, new_avg from batch_outputs where batch_id = $1', [batch.id])).rows;
+  const steps = (await t.query("select product_id, breakdown from product_costs where source = 'batch' and effective_from = $1 and product_id = any($2::text[])", [received_at, outs.map((o) => o.product_id)])).rows;
+  return outs.map((o) => {
+    const a = after.find((x) => x.product_id === o.product_id);
+    const step = steps.find((x) => x.product_id === o.product_id);
+    return { product_id: o.product_id, round_cost: a?.round_cost ?? null, old: step?.breakdown?.old ?? null, new_avg: a?.new_avg ?? null };
+  });
+}
+
+/** Receive (real or dry) and use-for-cost. A dry run does the whole change inside a transaction and then rolls it back. */
+async function receiveRound(req, { dry = false, useForCost = false } = {}) {
+  const cur = await db.one('select * from batches where id = $1', [req.params.id]);
+  if (!cur) throw notFound('Round not found');
+  if (useForCost) {
+    if (!(cur.status === 'received' && cur.legacy)) throw bad('Only a received round from before the automatic cost can use it for cost.');
+  } else {
+    if (cur.status === 'received') throw bad('This round is already received.');
+    if (cur.status === 'cancelled') throw bad('A cancelled round cannot be received.');
+  }
+  const body = req.body || {};
+  const roundOuts = await db.rows('select o.product_id, o.good, o.planned, p.title from batch_outputs o left join products p on p.id = o.product_id where o.batch_id = $1 order by o.id', [cur.id]);
+  const received_at = useForCost ? cur.received_at : (v.date(body, 'received_at') || cairoDate());
+  const outs = readReceiveOutputs(body, roundOuts, { keepGood: useForCost });
+  const lines = await db.rows('select amount, product_id from batch_costs where batch_id = $1', [cur.id]);
+  const { problems } = roundCostFor(lines, outs.map((o) => ({ product_id: o.product_id, good: o.good })));
+  if (problems.length) {
+    if (dry) return { rows: [], problems };
+    throw bad(problems.join(' '));
+  }
+  let rows = null;
+  try {
+    await db.tx(async (t) => {
+      rows = await applyReceive(t, cur, outs, received_at, false);
+      if (dry) throw DRY_RUN;
+    });
+  } catch (e) {
+    if (e !== DRY_RUN) throw e;
+  }
+  if (!dry) await audit(req, useForCost ? 'use_for_cost' : 'receive', 'batch', cur.id, { received_at, outputs: outs });
+  return { rows, problems: [] };
+}
+r.post('/batches/:id/receive', need('products:write'), h(async (req) => receiveRound(req, { dry: req.body?.dry === true || req.body?.dry === 'true' })));
+r.post('/batches/:id/use-for-cost', need('products:write'), h(async (req) => receiveRound(req, { useForCost: true })));
+
+r.post('/batches/:id/unreceive', need('products:write'), h(async (req) => {
+  const cur = await db.one('select * from batches where id = $1', [req.params.id]);
+  if (!cur) throw notFound('Round not found');
+  if (cur.status !== 'received') throw bad('This round is not received.');
+  await db.tx(async (t) => {
+    const pids = (await t.query('select product_id from batch_outputs where batch_id = $1 and product_id is not null', [cur.id])).rows.map((x) => x.product_id);
+    await t.query("update batches set status = 'in_production', received_at = null where id = $1", [cur.id]);
+    if (!cur.legacy) await recomputeProductCosts(t, pids, cur.received_at);
+  });
+  await audit(req, 'unreceive', 'batch', cur.id, { received_at: cur.received_at });
+  return roundView(cur.id, can(req.user, 'money:read'));
+}));
 
 // ---------------- Tasks & calendar ----------------
 r.get('/tasks', need('tasks:read'), h(async () => ({ tasks: await db.rows('select t.*, p.name as assignee from tasks t left join partners p on p.id = t.assignee_partner_id order by (t.status = \'done\'), t.due nulls last, t.id') })));

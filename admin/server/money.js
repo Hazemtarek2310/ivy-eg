@@ -348,15 +348,18 @@ export function checkBooks({ transactions, accounts, plans, partners }) {
   return out;
 }
 
-/** Unit cost of a product on a date, from its cost history (null if no cost known). */
 /**
  * The cost of one item on a date: the latest cost entered on or before that date. Orders before the product's
  * first cost use that first cost (owners usually enter costs after the first sales; without this those sales
  * would count as free and profit would look too high). null only when the product has no cost at all.
+ * Same day: a round's cost (source 'batch') wins over a typed one; between typed (manual) and Shopify rows the
+ * newer created_at wins. Rows without source count as manual.
  */
+const costRank = (c) => (c.source === 'batch' ? 2 : 1);
+const createdMs = (c) => (c.created_at ? new Date(c.created_at).getTime() || 0 : 0);
 export function costAt(history, date) {
   if (!history || !history.length) return null;
-  const sorted = [...history].sort((a, b) => a.effective_from.localeCompare(b.effective_from));
+  const sorted = [...history].sort((a, b) => a.effective_from.localeCompare(b.effective_from) || costRank(a) - costRank(b) || createdMs(a) - createdMs(b));
   let chosen = sorted[0];
   for (const c of sorted) if (c.effective_from <= date) chosen = c;
   return chosen?.unit_cost ?? null;

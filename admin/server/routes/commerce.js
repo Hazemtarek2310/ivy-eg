@@ -8,6 +8,7 @@ import { assertOpen, assertNotBeforeClose, lockedMonths } from '../locks.js';
 import { PURPOSES, GIFT_PURPOSES, PURPOSE_LABELS, sqlValid, sqlSale, sqlGift } from '../purpose.js';
 import { creatorTotals, missingCostProducts } from '../creators.js';
 import { stuckWithCourier } from '../shipments.js';
+import { recomputeProductCosts } from '../roundcost.js';
 
 const r = Router();
 
@@ -280,17 +281,26 @@ r.post('/products/:id/costs', need('costs:write'), h(async (req) => {
     for (const [k, val] of Object.entries(req.body.breakdown)) { if (val === '' || val == null) continue; breakdown[String(k).slice(0, 40)] = v.money({ x: val }, 'x', { allowZero: true }); }
     unit_cost = Object.values(breakdown).reduce((s, x) => s + x, 0);
   } else unit_cost = v.money(req.body, 'unit_cost', { required: true, allowZero: true });
-  const row = await db.one(`insert into product_costs(product_id, effective_from, unit_cost, breakdown, note, source) values ($1,$2,$3,$4,$5,'manual')
-    on conflict (product_id, effective_from, source) do update set unit_cost = excluded.unit_cost, breakdown = excluded.breakdown, note = excluded.note returning *`,
-  [p.id, effective_from, unit_cost, breakdown ? JSON.stringify(breakdown) : null, v.str(req.body, 'note')]);
+  // A typed cost moves the averages of the rounds after it (spec A5), so the round rows are recomputed in the same transaction.
+  const row = await db.tx(async (t) => {
+    const x = (await t.query(`insert into product_costs(product_id, effective_from, unit_cost, breakdown, note, source) values ($1,$2,$3,$4,$5,'manual')
+      on conflict (product_id, effective_from, source) do update set unit_cost = excluded.unit_cost, breakdown = excluded.breakdown, note = excluded.note returning *`,
+    [p.id, effective_from, unit_cost, breakdown ? JSON.stringify(breakdown) : null, v.str(req.body, 'note')])).rows[0];
+    await recomputeProductCosts(t, [p.id], effective_from);
+    return x;
+  });
   await audit(req, 'set_cost', 'product', p.id, row);
   return row;
 }));
 
 r.delete('/product-costs/:id', need('costs:write'), h(async (req) => {
-  const c = await db.one('select effective_from from product_costs where id = $1', [req.params.id]);
+  const c = await db.one('select product_id, effective_from, source from product_costs where id = $1', [req.params.id]);
+  if (c?.source === 'batch') throw bad('This cost comes from a production round. Un-receive the round to remove it.');
   if (c) await assertNotBeforeClose(c.effective_from, 'Removing this cost');
-  await db.query('delete from product_costs where id = $1', [req.params.id]);
+  await db.tx(async (t) => {
+    await t.query('delete from product_costs where id = $1', [req.params.id]);
+    if (c) await recomputeProductCosts(t, [c.product_id], c.effective_from);
+  });
   await audit(req, 'delete', 'product_cost', req.params.id);
   return { ok: true };
 }));

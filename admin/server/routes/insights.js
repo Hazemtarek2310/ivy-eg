@@ -68,8 +68,9 @@ r.get('/restock', need('products:read'), h(async (req) => {
     db.rows('select id, title, status, image from products order by title'),
     db.rows('select id, product_id, title, inventory from variants'),
     piecesBetween(since, today),
-    db.rows('select id, product_id, quantity, status from batches'),
-    db.rows('select * from batch_items'),
+    // One row per round output (planned pieces on order), so a round with several products counts each one.
+    db.rows('select o.id, o.product_id, o.planned as quantity, b.status from batch_outputs o join batches b on b.id = o.batch_id'),
+    db.rows('select i.id, o.id as batch_id, i.variant_id, i.quantity from batch_items i join variants vr on vr.id = i.variant_id join batch_outputs o on o.batch_id = i.batch_id and o.product_id = vr.product_id'),
   ]);
   // Sales speed counts every piece, including pieces sold inside packs (Shopify does not count those against the real product).
   const byV = new Map();
