@@ -116,27 +116,106 @@ export function TimeChart({ dates, series, height = 240, format = money, axisFor
 }
 const fmtDate = (d) => new Date(`${d}T12:00:00Z`).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' });
 
-/** Ranked horizontal bars (one measure). rows: [{ label, value, sub? }] */
-export function HBars({ rows, format = money, max: maxIn, color = 'var(--series-1)', empty = 'No data in this period' }) {
-  const max = maxIn ?? Math.max(1, ...rows.map((r) => r.value));
-  if (!rows.length) return <div className="empty">{empty}</div>;
+/** Table / chart switch. Each chart has one; its table shows the same values as the chart. */
+export function TableToggle({ asTable, onToggle, label }) {
   return (
-    <div className="hbar">
-      {rows.map((r, i) => (
-        <div className="hbar-row" key={r.key ?? `${r.label}-${i}`} title={`${r.label}: ${format(r.value)}`}>
-          <span className="name">{r.label}{r.sub && <span className="faint"> · {r.sub}</span>}</span>
-          <span className="track"><span className="fill" style={{ display: 'block', width: `${Math.max(1.5, (r.value / max) * 100)}%`, background: r.color || color }} /></span>
-          <span className="num" style={{ fontWeight: 600 }}>{format(r.value)}</span>
+    <button type="button" className="btn ghost sm no-print chart-toggle" aria-pressed={asTable} onClick={onToggle}
+      aria-label={`${asTable ? 'Show chart' : 'Show as a table'}: ${label}`}>{asTable ? 'Chart' : 'Table'}</button>
+  );
+}
+
+/** The same values as a chart, as a plain table (stacked label over value on a phone). columns: [{ label, align? }] */
+export function ValueTable({ label, columns, rows }) {
+  return (
+    <div className="table-wrap chart-table">
+      <table className="t stack" aria-label={label}>
+        <thead><tr>{columns.map((c, i) => <th key={i} scope="col" className={c.align === 'r' ? 'r' : undefined}>{c.label}</th>)}</tr></thead>
+        <tbody>{rows.map((r, ri) => (
+          <tr key={ri}>{r.map((cell, i) => <td key={i} data-label={columns[i].label} className={columns[i].align === 'r' ? 'r' : undefined}>{cell}</td>)}</tr>
+        ))}</tbody>
+      </table>
+    </div>
+  );
+}
+
+/** Ranked horizontal bars (one measure). rows: [{ label, value, sub? }] */
+export function HBars({ rows, format = money, max: maxIn, color = 'var(--series-1)', empty = 'No data in this period', label = 'Bars' }) {
+  const [asTable, setAsTable] = useState(false);
+  if (!rows.length) return <div className="empty">{empty}</div>;
+  const max = maxIn ?? Math.max(1, ...rows.map((r) => r.value));
+  return (
+    <div>
+      <div className="chart-head"><TableToggle asTable={asTable} onToggle={() => setAsTable((x) => !x)} label={label} /></div>
+      {asTable ? (
+        <ValueTable label={label} columns={[{ label: 'Name' }, { label: 'Value', align: 'r' }]}
+          rows={rows.map((r) => [r.sub ? `${r.label} · ${r.sub}` : r.label, format(r.value)])} />
+      ) : (
+        <div className="hbar">
+          {rows.map((r, i) => (
+            <div className="hbar-row" key={r.key ?? `${r.label}-${i}`} title={`${r.label}: ${format(r.value)}`}>
+              <span className="name">{r.label}{r.sub && <span className="faint"> · {r.sub}</span>}</span>
+              <span className="track"><span className="fill" style={{ display: 'block', width: `${Math.max(1.5, (r.value / max) * 100)}%`, background: r.color || color }} /></span>
+              <span className="num" style={{ fontWeight: 600 }}>{format(r.value)}</span>
+            </div>
+          ))}
         </div>
-      ))}
+      )}
+    </div>
+  );
+}
+
+/** Short money with a sign on profits: "+12.7k", "−21.0k". */
+const signedShort = (v) => (v > 0 ? `+${moneyShort(v)}` : moneyShort(v));
+
+/** The steps of a profit and loss waterfall, one row each: floating bars, amount on the right, table view too. */
+export function Waterfall({ steps, label = 'Profit and loss waterfall' }) {
+  const [asTable, setAsTable] = useState(false);
+  // Every bar sits between two running totals; the axis covers zero and every running total.
+  const spans = steps.map((s) => (s.kind === 'total' ? [0, s.value] : [s.running, s.running - s.value]));
+  const all = spans.flat();
+  const lo = Math.min(0, ...all), hi = Math.max(0, ...all);
+  const span = hi - lo || 1;
+  const x = (v) => ((v - lo) / span) * 100;
+  const tone = (s) => (s.key !== 'net' ? undefined : s.value > 0 ? 'good' : s.value < 0 ? 'bad' : undefined);
+  const fill = (s) => (s.key === 'net' ? (s.value < 0 ? 'var(--loss)' : 'var(--profit)') : s.kind === 'total' ? 'var(--ink)' : 'var(--text-3)');
+  const amount = (s) => (s.key === 'net' ? money(s.value, { sign: true }) : money(s.value));
+  if (asTable) {
+    return (
+      <div>
+        <div className="chart-head"><TableToggle asTable={asTable} onToggle={() => setAsTable(false)} label={label} /></div>
+        <ValueTable label={label} columns={[{ label: 'Step' }, { label: 'Amount', align: 'r' }, { label: 'Running total', align: 'r' }]}
+          rows={steps.map((s) => [s.label, amount(s), money(s.running)])} />
+      </div>
+    );
+  }
+  return (
+    <div>
+      <div className="chart-head"><TableToggle asTable={asTable} onToggle={() => setAsTable(true)} label={label} /></div>
+      <ol className="wf" aria-label={label}>
+        {steps.map((s, i) => {
+          const [a, b] = spans[i];
+          const left = x(Math.min(a, b)), right = x(Math.max(a, b));
+          return (
+            <li key={s.key} className={`wf-row ${s.kind}`}>
+              <span className="wf-name">{s.label}</span>
+              <span className="wf-track" aria-hidden="true">
+                <span className="wf-zero" style={{ left: `${x(0)}%` }} />
+                <span className="wf-fill" style={{ left: `${left}%`, width: `${Math.max(0.6, right - left)}%`, background: fill(s) }} />
+              </span>
+              <span className={`wf-amt num ${tone(s) ?? ''}`}>{amount(s)}</span>
+            </li>
+          );
+        })}
+      </ol>
     </div>
   );
 }
 
 /** Monthly columns with positive/negative values (e.g. net profit). One axis, zero baseline. */
-export function MonthBars({ months, values, height = 220, format = money, label, posColor = 'var(--series-1)', negColor = 'var(--series-8)' }) {
+export function MonthBars({ months, values, height = 220, format = money, label = 'Monthly chart', posColor = 'var(--series-1)', negColor = 'var(--series-8)' }) {
   const [ref, width] = useWidth();
   const [hover, setHover] = useState(null);
+  const [asTable, setAsTable] = useState(false);
   const m = { t: 10, r: 8, b: 24, l: 46 };
   const iw = width - m.l - m.r, ih = height - m.t - m.b;
   const hi = niceMax(Math.max(0, ...values)), lo = -niceMax(Math.max(0, ...values.map((v) => -v)));
@@ -144,23 +223,40 @@ export function MonthBars({ months, values, height = 220, format = money, label,
   const y = (v) => m.t + ((hi - v) / span) * ih;
   const n = months.length, slot = iw / n, bw = Math.min(28, slot * 0.6);
   const ticks = useMemo(() => [...new Set([lo < 0 ? lo : null, 0, hi].filter((t) => t != null))], [lo, hi]);
+  // A value on each bar only where the bars are wide enough to hold it.
+  const showValues = slot >= 40;
+  const monthName = (k, opt) => new Date(`${k}-15T12:00:00Z`).toLocaleDateString('en-GB', { ...opt, timeZone: 'UTC' });
+  const toggle = <div className="chart-head"><TableToggle asTable={asTable} onToggle={() => setAsTable((x) => !x)} label={label} /></div>;
   if (!values.some((x) => x)) return <div className="chart" ref={ref}><div className="empty">Nothing recorded in this period yet</div></div>;
+  if (asTable) {
+    return (
+      <div>
+        {toggle}
+        <ValueTable label={label} columns={[{ label: 'Month' }, { label: label, align: 'r' }]}
+          rows={months.map((k, i) => [monthName(k, { month: 'long', year: 'numeric' }), format(values[i])])} />
+      </div>
+    );
+  }
   return (
-    <div className="chart" ref={ref}>
-      <svg height={height} viewBox={`0 0 ${width} ${height}`} role="img" aria-label={label} onMouseLeave={() => setHover(null)}>
-        {ticks.map((t) => <g key={t} className="axis"><line className={t === 0 ? 'baseline' : 'gridline'} x1={m.l} x2={width - m.r} y1={y(t)} y2={y(t)} /><text x={m.l - 8} y={y(t) + 4} textAnchor="end">{moneyShort(t)}</text></g>)}
-        {values.map((v, i) => {
-          const cx = m.l + slot * i + slot / 2, y0 = y(Math.max(0, v)), h = Math.abs(y(v) - y(0));
-          return (
-            <g key={months[i]} onMouseEnter={() => setHover(i)}>
-              <rect x={m.l + slot * i} y={m.t} width={slot} height={ih} fill="transparent" />
-              {v !== 0 && <rect className="grow-r" style={{ animationDelay: `${i * 30}ms`, transformOrigin: `${cx}px ${y(0)}px` }} x={cx - bw / 2} y={y0} width={bw} height={Math.max(1, h)} rx={Math.min(4, h / 2)} fill={v >= 0 ? posColor : negColor} opacity={hover == null || hover === i ? 1 : 0.45} />}
-              <text x={cx} y={height - 6} textAnchor="middle" style={{ fill: 'var(--text-3)', fontSize: 11 }}>{new Date(`${months[i]}-15T12:00:00Z`).toLocaleDateString('en-GB', { month: 'short', timeZone: 'UTC' })}</text>
-            </g>
-          );
-        })}
-      </svg>
-      {hover != null && <div className="tip" style={{ left: Math.min(Math.max(m.l + slot * hover + slot / 2, 80), width - 80), top: y(Math.max(0, values[hover])) }}><div className="tip-h">{new Date(`${months[hover]}-15T12:00:00Z`).toLocaleDateString('en-GB', { month: 'long', year: 'numeric', timeZone: 'UTC' })}</div><div className="tip-r"><span>{label}</span><b>{format(values[hover])}</b></div></div>}
+    <div>
+      {toggle}
+      <div className="chart" ref={ref}>
+        <svg height={height} viewBox={`0 0 ${width} ${height}`} role="img" aria-label={label} onMouseLeave={() => setHover(null)}>
+          {ticks.map((t) => <g key={t} className="axis"><line className={t === 0 ? 'baseline' : 'gridline'} x1={m.l} x2={width - m.r} y1={y(t)} y2={y(t)} /><text x={m.l - 8} y={y(t) + 4} textAnchor="end">{moneyShort(t)}</text></g>)}
+          {values.map((v, i) => {
+            const cx = m.l + slot * i + slot / 2, y0 = y(Math.max(0, v)), h = Math.abs(y(v) - y(0));
+            return (
+              <g key={months[i]} onMouseEnter={() => setHover(i)}>
+                <rect x={m.l + slot * i} y={m.t} width={slot} height={ih} fill="transparent" />
+                {v !== 0 && <rect className="grow-r" style={{ animationDelay: `${i * 30}ms`, transformOrigin: `${cx}px ${y(0)}px` }} x={cx - bw / 2} y={y0} width={bw} height={Math.max(1, h)} rx={Math.min(4, h / 2)} fill={v >= 0 ? posColor : negColor} opacity={hover == null || hover === i ? 1 : 0.45} />}
+                {showValues && <text className="bar-value" x={cx} y={v >= 0 ? y(v) - 5 : Math.min(y(v) + 13, m.t + ih - 3)} textAnchor="middle" style={{ fill: v < 0 ? 'var(--loss)' : 'var(--profit)', fontSize: 11, fontWeight: 600 }}>{v === 0 ? '' : signedShort(v)}</text>}
+                <text x={cx} y={height - 6} textAnchor="middle" style={{ fill: 'var(--text-3)', fontSize: 11 }}>{monthName(months[i], { month: 'short' })}</text>
+              </g>
+            );
+          })}
+        </svg>
+        {hover != null && <div className="tip" style={{ left: Math.min(Math.max(m.l + slot * hover + slot / 2, 80), width - 80), top: y(Math.max(0, values[hover])) }}><div className="tip-h">{monthName(months[hover], { month: 'long', year: 'numeric' })}</div><div className="tip-r"><span>{label}</span><b>{format(values[hover])}</b></div></div>}
+      </div>
     </div>
   );
 }
@@ -197,7 +293,21 @@ export function Heatmap({ rows, columns, format = (x) => String(x), empty = 'No 
 }
 
 /** Vertical columns for a short ordered category (weekdays, hours). One measure, one axis, hover tooltip. */
-export function Columns({ rows, height = 180, format = money, axisFormat = moneyShort, label, highlightMax = true }) {
+export function Columns({ rows, height = 180, format = money, axisFormat = moneyShort, label = 'Columns', highlightMax = true }) {
+  const [asTable, setAsTable] = useState(false);
+  if (!rows.length) return <div className="empty">No data in this period</div>;
+  return (
+    <div>
+      <div className="chart-head"><TableToggle asTable={asTable} onToggle={() => setAsTable((x) => !x)} label={label} /></div>
+      {asTable
+        ? <ValueTable label={label} columns={[{ label: 'Day or hour' }, { label: label, align: 'r' }, { label: 'Detail' }]}
+          rows={rows.map((r) => [r.title || r.label, format(r.value), r.sub || ''])} />
+        : <ColumnsSvg rows={rows} height={height} format={format} axisFormat={axisFormat} label={label} highlightMax={highlightMax} />}
+    </div>
+  );
+}
+
+function ColumnsSvg({ rows, height, format, axisFormat, label, highlightMax }) {
   const [ref, width] = useWidth();
   const [hover, setHover] = useState(null);
   const m = { t: 10, r: 6, b: 24, l: 42 };
@@ -207,6 +317,8 @@ export function Columns({ rows, height = 180, format = money, axisFormat = money
   const y = (v) => m.t + ih - (v / max) * ih;
   const top = Math.max(...rows.map((r) => r.value));
   const every = Math.ceil(n / Math.max(2, Math.floor(iw / 34)));
+  // A value on each column only where there are few columns (seven days, not twenty-four hours).
+  const showValues = n <= 12;
   return (
     <div className="chart" ref={ref}>
       <svg height={height} viewBox={`0 0 ${width} ${height}`} role="img" aria-label={label} onMouseLeave={() => setHover(null)}>
@@ -220,6 +332,7 @@ export function Columns({ rows, height = 180, format = money, axisFormat = money
               <rect x={m.l + slot * i} y={m.t} width={slot} height={ih} fill="transparent" />
               {r.value > 0 && <path className="grow" style={{ animationDelay: `${i * 18}ms` }} fill={fill} opacity={hover == null || hover === i ? 1 : 0.4}
                 d={`M${x0},${y0 + h} V${y0 + rad} Q${x0},${y0} ${x0 + rad},${y0} H${x0 + bw - rad} Q${x0 + bw},${y0} ${x0 + bw},${y0 + rad} V${y0 + h} Z`} />}
+              {showValues && r.value > 0 && <text className="bar-value" x={cx} y={y0 - 5} textAnchor="middle" style={{ fill: 'var(--text)', fontSize: 11, fontWeight: 600 }}>{format(r.value).replace(' EGP', '')}</text>}
               {(i % every === 0 || i === n - 1) && <text x={cx} y={height - 6} textAnchor="middle" className="axis-x">{r.label}</text>}
             </g>
           );
@@ -249,13 +362,22 @@ export function Progress({ value, target, projected, format = money, label, inve
 }
 
 /** Part-to-whole for 2–4 parts as one bar (shares). parts: [{ key, label, value }] */
-export function ShareBar({ parts, format = num0, label }) {
+export function ShareBar({ parts, format = num0, label = 'Share' }) {
+  const [asTable, setAsTable] = useState(false);
   const total = parts.reduce((s, p) => s + p.value, 0);
   if (!total) return <div className="empty">No data in this period</div>;
   return (
-    <div className="sharebar" role="img" aria-label={`${label}: ${parts.map((p) => `${p.label} ${Math.round((p.value / total) * 100)}%`).join(', ')}`}>
-      <div className="sharebar-track">{parts.map((p, i) => p.value > 0 && <span key={p.key ?? p.label} className={`sb-${i + 1}`} style={{ width: `${(p.value / total) * 100}%` }} title={`${p.label}: ${format(p.value)}`} />)}</div>
-      <div className="legend">{parts.map((p, i) => <span key={p.key ?? p.label}><span className={`swatch sb-${i + 1}`} />{p.label} <b className="num">{Math.round((p.value / total) * 100)}%</b> <span className="faint num">{format(p.value)}</span></span>)}</div>
+    <div>
+      <div className="chart-head"><TableToggle asTable={asTable} onToggle={() => setAsTable((x) => !x)} label={label} /></div>
+      {asTable ? (
+        <ValueTable label={label} columns={[{ label: 'Part' }, { label: 'Value', align: 'r' }, { label: 'Share', align: 'r' }]}
+          rows={parts.map((p) => [p.label, format(p.value), `${Math.round((p.value / total) * 100)}%`])} />
+      ) : (
+        <div className="sharebar" role="img" aria-label={`${label}: ${parts.map((p) => `${p.label} ${Math.round((p.value / total) * 100)}%`).join(', ')}`}>
+          <div className="sharebar-track">{parts.map((p, i) => p.value > 0 && <span key={p.key ?? p.label} className={`sb-${i + 1}`} style={{ width: `${(p.value / total) * 100}%` }} title={`${p.label}: ${format(p.value)}`} />)}</div>
+          <div className="legend">{parts.map((p, i) => <span key={p.key ?? p.label}><span className={`swatch sb-${i + 1}`} />{p.label} <b className="num">{Math.round((p.value / total) * 100)}%</b> <span className="faint num">{format(p.value)}</span></span>)}</div>
+        </div>
+      )}
     </div>
   );
 }

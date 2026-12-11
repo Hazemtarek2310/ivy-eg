@@ -444,6 +444,7 @@ export function profitAndLoss({ orders, items, costs, transactions, categories, 
 
   const catBy = new Map(categories.map((c) => [c.id, c]));
   const byCat = new Map();
+  const directBy = new Map(); // the direct costs (cogs categories), one line each: they add up to direct_costs
   for (const t of transactions) {
     if (t.kind !== 'expense' || t.deleted_at || t.status !== 'approved' || !inRange(t.date)) continue;
     const cat = catBy.get(t.category_id);
@@ -459,7 +460,12 @@ export function profitAndLoss({ orders, items, costs, transactions, categories, 
       giftFeesByStatement.set(Number(m[1]), giftFee - moved); // a second expense for the same statement moves only what is left
     }
     if (!amount) continue;
-    if (type === 'cogs') { r.direct_costs += amount; continue; }
+    if (type === 'cogs') {
+      r.direct_costs += amount;
+      const d = directBy.get(cat.id) || { category_id: cat.id, name: cat.name, color: cat.color || '#6b7280', amount: 0 };
+      d.amount += amount; directBy.set(cat.id, d);
+      continue;
+    }
     r.opex += amount;
     const key = cat?.id ?? 0;
     byCat.set(key, { category_id: key, name: cat?.name || 'Uncategorised', color: cat?.color || '#6b7280', amount: (byCat.get(key)?.amount || 0) + amount });
@@ -470,6 +476,7 @@ export function profitAndLoss({ orders, items, costs, transactions, categories, 
     byCat.set('gifts', { category_id: 'gifts', name: 'Gifts & seeding', color: '#111111', amount: r.gifts_cost });
   }
   r.opex_by_category = [...byCat.values()].sort((a, b) => b.amount - a.amount);
+  r.direct_by_category = [...directBy.values()].sort((a, b) => b.amount - a.amount);
   r.gross_profit = r.revenue - r.cogs - r.direct_costs;
   r.net_profit = r.gross_profit - r.opex;
   // AOV is per normal sale, so friends & family revenue does not change it.

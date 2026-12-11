@@ -1,7 +1,8 @@
 import { useCallback, useState } from 'react';
 import { useApi, get, post, del, money, num, pct, fmtDate, fmtTime, monthName, qs, today, addDays, usePref, navigate, notifyChanged } from '../lib.js';
-import { toneOf, Card, Stat, Btn, Banner, Empty, Loading, ErrorBox, Field, Input, Select, Tabs, Icon, RangePicker, resolveRange, PageActions, Table, Badge, Money, useToast, useConfirm, useSession, Modal, Sheet, usePrint } from '../ui.jsx';
-import { MonthBars, HBars, Columns, Heatmap, ShareBar } from '../charts.jsx';
+import { toneOf, Card, Stat, Btn, Banner, Empty, Loading, ErrorBox, Field, Input, Select, Tabs, Icon, RangePicker, resolveRange, PageActions, Table, Badge, useToast, useConfirm, useSession, Modal, Sheet, usePrint } from '../ui.jsx';
+import { MonthBars, HBars, Columns, Heatmap, ShareBar, Waterfall, ValueTable, TableToggle } from '../charts.jsx';
+import { pnlSteps } from '../pnlSteps.js';
 
 const TABS = [
   { value: 'pnl', label: 'Profit & loss' },
@@ -26,7 +27,16 @@ const pastMonths = (n) => {
 };
 const cap = (s) => (s ? s.charAt(0).toUpperCase() + s.slice(1) : s);
 // Hours in 12-hour form for the "best hours" chart: 12a, 1a … 11p.
+// Hour labels every third hour only (the chart is too narrow for all twenty-four).
 const hourLabel = (h) => (h === 0 ? '12a' : h < 12 ? `${h}a` : h === 12 ? '12p' : `${h - 12}p`);
+const everyThirdHour = (h) => (h % 3 === 0 ? hourLabel(h) : '');
+// Profits always carry a plus sign; losses a minus sign (one minus everywhere on this page).
+const sgn = (x) => money(x, { sign: true });
+const pctSigned = (x) => pct(x).replace('-', '−');
+// A month with nothing in it (no sales, costs or cash) is left out of the tables and charts.
+const hasActivity = (m, keys) => keys.some((k) => m[k]);
+// The months left out, as one plain line: "No activity in Jan, Feb, Mar."
+const quietNote = (quiet) => (quiet.length ? `No activity in ${quiet.map((m) => monthName(m).slice(0, 3)).join(', ')}. Those months are left out.` : null);
 
 export default function Reports({ sub }) {
   const { can } = useSession();
@@ -49,8 +59,12 @@ export default function Reports({ sub }) {
 }
 
 function PnlTab({ range, setRange }) {
+  const { can } = useSession();
   const r = resolveRange(range);
   const { data, error, loading, reload } = useApi(`/reports/pnl${qs(r)}`);
+  // Shipping profit comes from the same calculation as the Couriers page. Only people who can see money get it.
+  const canMoney = can('money:read');
+  const shipping = useApi(canMoney ? `/couriers/shipping-profit${qs(r)}` : null);
   return (
     <>
       <PageActions>
@@ -59,15 +73,18 @@ function PnlTab({ range, setRange }) {
       </PageActions>
       <ErrorBox error={error} onRetry={reload} />
       {loading && !data && <Loading rows={6} />}
-      {data && <PnlStatement from={data.from} to={data.to} p={data.pnl} />}
+      {data && <PnlStatement from={data.from} to={data.to} p={data.pnl} shipping={canMoney ? shipping.data?.totals : null} />}
     </>
   );
 }
 
-function PnlStatement({ from, to, p }) {
+function PnlStatement({ from, to, p, shipping }) {
+  const w = pnlSteps(p);
+  // The split of direct costs (packaging, courier fees) is new; the combined line is the fallback if it is missing.
+  const direct = p.direct_by_category?.length ? p.direct_by_category : [{ category_id: 'direct', name: 'Packaging & delivery', amount: p.direct_costs }];
   return (
     <>
-      <div className="grid g3">
+      <div className="grid g3 tiles3">
         <Stat label="Orders" value={num(p.orders)} />
         <Stat label="Items sold" value={num(p.units)} />
         <Stat label="Average order" value={money(p.aov)} />
@@ -79,6 +96,10 @@ function PnlStatement({ from, to, p }) {
           <a className="tap-link" href="#/products">Add product costs</a>
         </Banner>
       )}
+
+      <Card title="Where the money goes" sub={`${fmtDate(from)} – ${fmtDate(to)}. Starts at revenue, ends at net profit.`}>
+        <Waterfall steps={w.steps} label="Profit and loss waterfall" />
+      </Card>
 
       <Card title="Profit and loss" sub={`${fmtDate(from)} – ${fmtDate(to)}`}>
         <table className="pnl">
@@ -92,20 +113,22 @@ function PnlStatement({ from, to, p }) {
             {p.friends_family_revenue > 0 && <tr className="sub"><td>of which friends & family</td><td>{money(p.friends_family_revenue)}</td></tr>}
             <tr className="sub">
               <td>
-                less Product cost of items sold (COGS)
+                less Product cost (from production rounds)
                 <div className="faint" style={{ fontSize: 12, padding: '2px 0 0' }}>What the sold items cost us, from the cost entered for each product.</div>
               </td>
               <td>{less(p.cogs)}</td>
             </tr>
-            <tr className="sub"><td>less Packaging & delivery</td><td>{less(p.direct_costs)}</td></tr>
+            {direct.map((d) => (
+              <tr key={d.category_id} className="sub"><td>less {d.name}</td><td>{less(d.amount)}</td></tr>
+            ))}
             <tr className="total">
               <td>= Gross profit <span className="faint" style={{ fontWeight: 500, fontSize: 13 }}>{pct(p.gross_margin)} margin</span></td>
-              <td className={toneOf(p.gross_profit)}>{money(p.gross_profit)}</td>
+              <td className={toneOf(p.gross_profit)}>{sgn(p.gross_profit)}</td>
             </tr>
             {p.opex_by_category.map((c) => (
               <tr key={c.category_id} className="sub">
                 <td>
-                  <span className="dot" style={{ background: c.color, marginRight: 8 }} />{c.name}
+                  <span className="dot" style={{ marginRight: 8 }} />{c.name}
                   {c.category_id === 'gifts' && p.gifts_missing_units > 0 && <div className="faint" style={{ fontSize: 12, padding: '2px 0 0' }}>{num(p.gifts_missing_units)} gifted pieces have no product cost</div>}
                 </td>
                 <td>{less(c.amount)}</td>
@@ -116,14 +139,23 @@ function PnlStatement({ from, to, p }) {
             )}
             <tr className="total"><td>= Operating expenses</td><td>{less(p.opex)}</td></tr>
             <tr className="grand">
-              <td>= Net profit <span className="faint" style={{ fontWeight: 500, fontSize: 13 }}>{pct(p.net_margin)} margin</span></td>
-              <td className={toneOf(p.net_profit)}>{money(p.net_profit)}</td>
+              <td>= Net profit <span className="faint" style={{ fontWeight: 500, fontSize: 13 }}>{pctSigned(p.net_margin)} margin</span></td>
+              <td className={toneOf(p.net_profit)}>{sgn(p.net_profit)}</td>
             </tr>
+            {shipping && (
+              <tr className="info">
+                <td>
+                  Shipping profit <span className="faint" style={{ fontSize: 12.5 }}>(from Couriers &amp; rates. For information: it is not added to net profit.)</span>
+                  <div style={{ padding: '4px 0 0', fontSize: 13 }}><a className="tap-link" href="#/couriers">See Couriers & rates</a></div>
+                </td>
+                <td className={toneOf(shipping.profit)}>{sgn(shipping.profit)}</td>
+              </tr>
+            )}
           </tbody>
         </table>
       </Card>
 
-      <Banner tone="info">Stock purchases (Production category) are not counted here when paid. They count when the items are sold, as COGS.</Banner>
+      <Banner tone="info">Stock purchases (Production category) are not counted here when paid. They count when the items are sold, as product cost.</Banner>
     </>
   );
 }
@@ -133,7 +165,10 @@ function MonthlyTab() {
   const { data, error, loading, reload } = useApi(`/reports/monthly${qs({ year })}`);
   const nowKey = today().slice(0, 7);
   // Future months of the current year have no data yet, so they are hidden.
-  const months = (data?.months || []).filter((m) => m.month <= nowKey);
+  const all = (data?.months || []).filter((m) => m.month <= nowKey);
+  // Months with nothing in them are left out (the note says which).
+  const months = all.filter((m) => hasActivity(m, ['revenue', 'cogs', 'opex', 'direct_costs', 'net_profit']));
+  const quiet = all.filter((m) => !months.includes(m)).map((m) => m.month);
   const rows = months.map((m) => ({
     month: m.month,
     label: monthName(m.month),
@@ -159,9 +194,10 @@ function MonthlyTab() {
       {loading && !data && <Loading rows={5} />}
       {data && rows.length > 0 && (
         <Card title="Net profit by month" sub={String(year)}>
-          <MonthBars label="Net profit" months={months.map((m) => m.month)} values={months.map((m) => m.net_profit)} posColor="var(--profit)" negColor="var(--loss)" />
+          <MonthBars label="Net profit" format={sgn} months={months.map((m) => m.month)} values={months.map((m) => m.net_profit)} posColor="var(--profit)" negColor="var(--loss)" />
         </Card>
       )}
+      {quietNote(quiet) && <p className="faint" style={{ fontSize: 13, margin: '0 0 12px' }}>{quietNote(quiet)}</p>}
       {data && (
         <Card title="Month by month" sub="All amounts in EGP">
           <Table
@@ -171,13 +207,13 @@ function MonthlyTab() {
             columns={[
               { key: 'label', label: 'Month', nosort: true },
               { key: 'revenue', label: 'Revenue', align: 'r', nosort: true, render: (r) => money(r.revenue) },
-              { key: 'cogs', label: 'COGS', align: 'r', nosort: true, render: (r) => money(r.cogs) },
-              { key: 'gross', label: 'Gross profit', align: 'r', nosort: true, render: (r) => <span className={toneOf(r.gross)}>{money(r.gross)}</span> },
+              { key: 'cogs', label: 'Product cost', align: 'r', nosort: true, render: (r) => money(r.cogs) },
+              { key: 'gross', label: 'Gross profit', align: 'r', nosort: true, render: (r) => <span className={toneOf(r.gross)}>{sgn(r.gross)}</span> },
               { key: 'expenses', label: 'Expenses', align: 'r', nosort: true, render: (r) => money(r.expenses) },
-              { key: 'net', label: 'Net profit', align: 'r', nosort: true, render: (r) => <span className={toneOf(r.net)}>{money(r.net)}</span> },
-              { key: 'margin', label: 'Net margin', align: 'r', nosort: true, render: (r) => pct(r.margin) },
+              { key: 'net', label: 'Net profit', align: 'r', nosort: true, render: (r) => <span className={toneOf(r.net)}>{sgn(r.net)}</span> },
+              { key: 'margin', label: 'Net margin', align: 'r', nosort: true, render: (r) => pctSigned(r.margin) },
             ]}
-            footer={['Total', money(totRevenue), money(sum('cogs')), money(sum('gross')), money(sum('expenses')), <span className={toneOf(totNet)}>{money(totNet)}</span>, pct(totRevenue ? totNet / totRevenue : null)]}
+            footer={['Total', money(totRevenue), money(sum('cogs')), money(sum('gross')), money(sum('expenses')), <span className={toneOf(totNet)}>{sgn(totNet)}</span>, pctSigned(totRevenue ? totNet / totRevenue : null)]}
           />
         </Card>
       )}
@@ -200,6 +236,35 @@ function SalesTab() {
       <ErrorBox error={cohorts.error} onRetry={cohorts.reload} />
       {cohorts.loading && !cohorts.data && <Loading rows={4} />}
       {cohorts.data && <CohortsCard list={cohorts.data.cohorts || []} />}
+      {sales.data && <WhenBlock s={sales.data} />}
+    </>
+  );
+}
+
+// "When they bought": best days and best hours, last so the page reads what sold, who bought, then when.
+function WhenBlock({ s }) {
+  return (
+    <>
+      <h2 className="group-h">When they bought</h2>
+      <div className="grid g2">
+        <Card title="Best days" sub="orders">
+          <Columns
+            label="Orders by day"
+            format={num}
+            axisFormat={num}
+            rows={s.by_weekday.map((d) => ({ key: d.key, label: d.key, value: d.orders, sub: `${money(d.revenue)} revenue` }))}
+          />
+        </Card>
+        <Card title="Best hours (Cairo time)" sub="orders">
+          <p className="faint" style={{ fontSize: 13, margin: '0 0 12px' }}>Use this to time posts and ads.</p>
+          <Columns
+            label="Orders by hour"
+            format={num}
+            axisFormat={num}
+            rows={s.by_hour.map((h) => ({ key: h.key, label: everyThirdHour(h.key), title: hourLabel(h.key), value: h.orders, sub: `${money(h.revenue)} revenue` }))}
+          />
+        </Card>
+      </div>
     </>
   );
 }
@@ -218,7 +283,7 @@ function SalesBody({ s }) {
 
   return (
     <>
-      <div className="grid g3">
+      <div className="grid g3 tiles3">
         <Stat label="Orders" value={num(s.orders)} title="Orders placed in this period" />
         <Stat label="Refund rate" value={pct(s.returns.refund_rate)} foot={`${money(s.returns.refunded_amount)} refunded`} title="Share of orders that were refunded" />
         <Stat label="Cancellation rate" value={pct(s.cancellations.rate)} foot={`${num(s.cancellations.count)} cancelled`} title="Share of orders that were cancelled" />
@@ -226,6 +291,7 @@ function SalesBody({ s }) {
         <Stat label="Returning customers" value={pct(totalOrders ? c.returning / totalOrders : null)} foot={`${num(c.returning)} of ${num(totalOrders)} orders`} title="Share of orders placed by customers who had ordered before" />
       </div>
 
+      <h2 className="group-h">What sold</h2>
       <div className="grid g2">
         <Card title="Sales by size" sub="units">
           <HBars
@@ -255,19 +321,12 @@ function SalesBody({ s }) {
         <Heatmap label="Units sold by size and product" rows={heatRows} columns={sizes} format={num} cellLabel="units" />
       </Card>
 
-      <div className="grid g3">
+      <div className="grid g2">
         <Card title="Packs vs single items" sub="revenue">
           <ShareBar
             label="Packs vs single items"
             format={money}
             parts={s.by_type.map((t) => ({ key: t.key, label: t.title || t.key, value: t.revenue }))}
-          />
-        </Card>
-        <Card title="New vs returning customers" sub="orders">
-          <ShareBar
-            label="New vs returning customers"
-            format={num}
-            parts={[{ key: 'new', label: 'New', value: c.new }, { key: 'returning', label: 'Returning', value: c.returning }]}
           />
         </Card>
         <Card title="Colours" sub="units">
@@ -279,26 +338,7 @@ function SalesBody({ s }) {
         </Card>
       </div>
 
-      <div className="grid g2">
-        <Card title="Best days" sub="orders">
-          <Columns
-            label="Orders"
-            format={num}
-            axisFormat={num}
-            rows={s.by_weekday.map((d) => ({ key: d.key, label: d.key, value: d.orders, sub: `${money(d.revenue)} revenue` }))}
-          />
-        </Card>
-        <Card title="Best hours (Cairo time)" sub="orders">
-          <p className="faint" style={{ fontSize: 13, margin: '0 0 12px' }}>Use this to time posts and ads.</p>
-          <Columns
-            label="Orders"
-            format={num}
-            axisFormat={num}
-            rows={s.by_hour.map((h) => ({ key: h.key, label: hourLabel(h.key), title: hourLabel(h.key), value: h.orders, sub: `${money(h.revenue)} revenue` }))}
-          />
-        </Card>
-      </div>
-
+      <h2 className="group-h">Who bought</h2>
       <Card title="Governorates">
         <Table
           rowKey={(r) => r.key}
@@ -315,6 +355,13 @@ function SalesBody({ s }) {
       </Card>
 
       <div className="grid g2">
+        <Card title="New vs returning customers" sub="orders">
+          <ShareBar
+            label="New vs returning customers"
+            format={num}
+            parts={[{ key: 'new', label: 'New', value: c.new }, { key: 'returning', label: 'Returning', value: c.returning }]}
+          />
+        </Card>
         <Card title="Discount codes" sub="average order">
           <div className="grid g2">
             <Stat label="With a code" value={money(dc.with_code.aov)} foot={`${num(dc.with_code.orders)} orders`} />
@@ -356,6 +403,8 @@ function CohortsCard({ list }) {
 // Hours as "x h" under two days, then "x.x days".
 const shipTime = (h) => (h == null ? '—' : h < 48 ? `${h < 10 ? h.toFixed(1) : Math.round(h)} h` : `${(h / 24).toFixed(1)} days`);
 const dayCount = (d) => (d == null ? '—' : `${d.toFixed(1)} days`);
+// One unit per table column: ship times are always hours, delivery times always days.
+const hoursCell = (h) => (h == null ? '—' : `${h < 10 ? h.toFixed(1) : Math.round(h)} h`);
 
 function DeliveryTab() {
   const [range, setRange] = usePref('reports-delivery-range', { preset: '30d' });
@@ -379,14 +428,10 @@ function DeliveryBody({ d }) {
     { key: 'key', label: first },
     { key: 'orders', label: 'Orders', align: 'r', render: (r) => num(r.orders) },
     { key: 'shipped', label: 'Shipped', align: 'r', render: (r) => num(r.shipped) },
-    { key: 'ship_hours', label: 'Median ship time', align: 'r', render: (r) => shipTime(r.ship_hours) },
+    { key: 'ship_hours', label: 'Median ship time (hours)', align: 'r', render: (r) => hoursCell(r.ship_hours) },
     { key: 'delivered', label: 'Delivered', align: 'r', render: (r) => num(r.delivered) },
-    { key: 'delivery_days', label: 'Median delivery', align: 'r', render: (r) => dayCount(r.delivery_days) },
+    { key: 'delivery_days', label: 'Median delivery (days)', align: 'r', render: (r) => dayCount(r.delivery_days) },
   ];
-  const govBars = d.by_governorate
-    .filter((g) => g.delivery_days != null)
-    .map((g) => ({ key: g.key, label: g.key, value: g.delivery_days }))
-    .sort((a, b) => b.value - a.value);
 
   return (
     <>
@@ -399,10 +444,6 @@ function DeliveryBody({ d }) {
 
       <Card title="By governorate">
         <Table rowKey={(r) => r.key} empty="No orders in this period" rows={d.by_governorate} columns={timeColumns('Governorate')} />
-      </Card>
-
-      <Card title="Median delivery by governorate" sub="days">
-        <HBars rows={govBars} format={(x) => `${x.toFixed(1)} days`} empty="No delivered orders in this period" />
       </Card>
 
       <Card title="By courier">
@@ -434,10 +475,12 @@ function ChannelsBody({ c }) {
   const byRevenue = [...c.channels].sort((a, b) => b.revenue - a.revenue);
   const top = byRevenue[0];
   const campaigns = c.campaigns.map((x) => ({ ...x, avg: x.orders ? Math.round(x.revenue / x.orders) : null }));
+  const channelTotal = c.channels.reduce((s, x) => s + x.revenue, 0);
+  const campaignTotal = c.campaigns.reduce((s, x) => s + x.revenue, 0);
 
   return (
     <>
-      <div className="grid g3">
+      <div className="grid g3 tiles3">
         <Stat label="Orders with source data" value={`${num(c.with_data)} of ${num(c.orders)}`} title="Orders that Shopify recorded a visit for" />
         <Stat label="Top channel by revenue" value={top ? orDefault(top.key, 'Unknown') : '—'} foot={top ? money(top.revenue) : undefined} />
         <Stat label="Average days from first visit to order" value={dayCount(c.days_to_convert)} title="Average time from a buyer's first visit to their order" />
@@ -447,14 +490,13 @@ function ChannelsBody({ c }) {
         <Empty title="No visit data yet">Shopify adds where each buyer came from to new orders once the store is connected (it needs the read_orders permission).</Empty>
       ) : (
         <>
-          <Card title="Revenue by channel">
+          <Card title="Revenue by channel" sub="with each channel's share">
             <HBars
+              label="Revenue by channel"
               empty="No sales in this period"
-              rows={byRevenue.map((x) => ({ key: x.key, label: orDefault(x.key, 'Unknown'), value: x.revenue, sub: `${num(x.orders)} orders` }))}
+              rows={byRevenue.map((x) => ({ key: x.key, label: orDefault(x.key, 'Unknown'), value: x.revenue, sub: `${num(x.orders)} orders · ${pct(channelTotal ? x.revenue / channelTotal : null, 0)} of revenue` }))}
             />
-          </Card>
-
-          <Card title="Campaigns (UTM)">
+            <h3 style={{ fontSize: 15, margin: '18px 0 8px' }}>Campaigns (UTM)</h3>
             <Table
               rowKey={(r) => r.key ?? 'none'}
               empty="No campaign tags in this period"
@@ -463,6 +505,7 @@ function ChannelsBody({ c }) {
                 { key: 'key', label: 'Campaign', render: (r) => orDefault(r.key, 'No campaign tag') },
                 { key: 'orders', label: 'Orders', align: 'r', render: (r) => num(r.orders) },
                 { key: 'revenue', label: 'Revenue', align: 'r', render: (r) => money(r.revenue) },
+                { key: 'share', label: 'Share', align: 'r', render: (r) => pct(campaignTotal ? r.revenue / campaignTotal : null, 0) },
                 { key: 'avg', label: 'Average order', align: 'r', render: (r) => money(r.avg) },
               ]}
             />
@@ -491,55 +534,91 @@ function ChannelsBody({ c }) {
 // ---------- Cash flow ----------
 function CashTab() {
   const [year, setYear] = useState(YEAR_NOW);
+  const [open, setOpen] = useState(null); // the month whose details are showing
   const cf = useApi(`/reports/cashflow${qs({ year })}`);
   const fc = useApi('/reports/forecast');
   const nowKey = today().slice(0, 7);
-  // Future months have no data yet, so they are hidden (same as the monthly tab).
-  const months = (cf.data?.months || []).filter((m) => m.month <= nowKey);
-  const sum = (k) => months.reduce((s, m) => s + m[k], 0);
+  // Future months have no data yet, so they are hidden (same as the monthly tab). Quiet months are left out too.
+  const all = (cf.data?.months || []).filter((m) => m.month <= nowKey);
+  const months = all.filter((m) => hasActivity(m, ['sales', 'other_income', 'capital_in', 'expenses', 'stock_purchases', 'withdrawals', 'net']));
+  const quiet = all.filter((m) => !months.includes(m)).map((m) => m.month);
+  const cashIn = (m) => m.sales + m.other_income + m.capital_in;
+  const cashOut = (m) => m.expenses + m.stock_purchases + m.withdrawals;
+  const sum = (fn) => months.reduce((s, m) => s + fn(m), 0);
+  const h90 = fc.data?.horizons.find((x) => x.days === 90);
+  const det = months.find((m) => m.month === open);
 
   return (
     <>
       <p style={{ margin: 0 }}>Cash flow is money that actually moved in or out of your accounts. Expenses a partner paid personally are not here (they are in Partners).</p>
 
       <ErrorBox error={fc.error} onRetry={fc.reload} />
-      {fc.loading && !fc.data && <Loading rows={4} />}
-      {fc.data && <Forecast f={fc.data} />}
+      {fc.loading && !fc.data && <Loading rows={3} />}
+      {fc.data && (
+        <div className="grid g3 tiles3">
+          <Stat label="Cash in accounts" tone={fc.data.cash < 0 ? 'bad' : undefined} value={money(fc.data.cash)} title="Balance of all accounts except the courier" />
+          <Stat label="Owed to factories" value={money(fc.data.factory_owed)} title="Stock payments still owed to factories" />
+          <Stat label="Expected cash in 90 days" value={money(h90?.known)} title="Cash we can count on by the date, after what is owed" />
+        </div>
+      )}
 
       <div style={{ maxWidth: 160 }}>
         <Field label="Year">
-          <Select value={year} onChange={(e) => setYear(Number(e.target.value))} options={YEARS} />
+          <Select value={year} onChange={(e) => { setYear(Number(e.target.value)); setOpen(null); }} options={YEARS} />
         </Field>
       </div>
       <ErrorBox error={cf.error} onRetry={cf.reload} />
       {cf.loading && !cf.data && <Loading rows={5} />}
       {cf.data && months.length > 0 && (
         <Card title="Net cash flow" sub={String(year)}>
-          <MonthBars label="Net cash flow" months={months.map((m) => m.month)} values={months.map((m) => m.net)} posColor="var(--profit)" negColor="var(--loss)" />
+          <MonthBars label="Net cash flow" format={sgn} months={months.map((m) => m.month)} values={months.map((m) => m.net)} posColor="var(--profit)" negColor="var(--loss)" />
         </Card>
       )}
+      {quietNote(quiet) && <p className="faint" style={{ fontSize: 13, margin: '0 0 12px' }}>{quietNote(quiet)}</p>}
       {cf.data && (
-        <Card title="Month by month" sub="All amounts in EGP">
+        <Card title="Month by month" sub="All amounts in EGP. Cash in includes sales, other income and partner money.">
           <Table
             rowKey={(r) => r.month}
             empty="No months to show yet"
             rows={months}
             columns={[
               { key: 'month', label: 'Month', render: (r) => monthName(r.month) },
-              { key: 'opening', label: 'Opening', align: 'r', render: (r) => money(r.opening) },
-              { key: 'sales', label: 'Sales in', align: 'r', render: (r) => money(r.sales) },
-              { key: 'other_income', label: 'Other income', align: 'r', render: (r) => money(r.other_income) },
-              { key: 'capital_in', label: 'Partner money in', align: 'r', render: (r) => money(r.capital_in) },
-              { key: 'expenses', label: 'Expenses', align: 'r', render: (r) => money(r.expenses) },
-              { key: 'stock_purchases', label: 'Stock purchases', align: 'r', render: (r) => money(r.stock_purchases) },
-              { key: 'withdrawals', label: 'Partner withdrawals', align: 'r', render: (r) => money(r.withdrawals) },
-              { key: 'net', label: 'Net', align: 'r', render: (r) => <Money v={r.net} tone /> },
-              { key: 'closing', label: 'Closing', align: 'r', render: (r) => money(r.closing) },
+              { key: 'in', label: 'Cash in', align: 'r', nosort: true, render: (r) => money(cashIn(r)) },
+              { key: 'out', label: 'Cash out', align: 'r', nosort: true, render: (r) => money(cashOut(r)) },
+              { key: 'net', label: 'Net', align: 'r', nosort: true, render: (r) => <span className={toneOf(r.net)}>{sgn(r.net)}</span> },
+              { key: 'closing', label: 'Closing', align: 'r', nosort: true, render: (r) => money(r.closing) },
+              { key: 'more', label: 'Details', align: 'r', nosort: true, render: (r) => (
+                <button type="button" className="btn ghost sm" aria-expanded={open === r.month} onClick={() => setOpen(open === r.month ? null : r.month)}>
+                  {open === r.month ? 'Hide' : 'Show'}<span className="sr-only"> details for {monthName(r.month)}</span>
+                </button>
+              ) },
             ]}
-            footer={['Total', '', money(sum('sales')), money(sum('other_income')), money(sum('capital_in')), money(sum('expenses')), money(sum('stock_purchases')), money(sum('withdrawals')), money(sum('net')), '']}
+            footer={['Total', money(sum(cashIn)), money(sum(cashOut)), <span className={toneOf(sum((m) => m.net))}>{sgn(sum((m) => m.net))}</span>, '', '']}
           />
         </Card>
       )}
+      {det && (
+        <Card title={`Details: ${monthName(det.month)}`} sub="All amounts in EGP">
+          <Table
+            rowKey={(r) => r.key}
+            rows={[
+              { key: 'open', label: 'Opening balance', value: det.opening },
+              { key: 'sales', label: 'Sales in', value: det.sales },
+              { key: 'other', label: 'Other income', value: det.other_income },
+              { key: 'capital', label: 'Partner money in', value: det.capital_in },
+              { key: 'exp', label: 'Expenses', value: det.expenses },
+              { key: 'stock', label: 'Stock purchases', value: det.stock_purchases },
+              { key: 'wd', label: 'Partner withdrawals', value: det.withdrawals },
+              { key: 'close', label: 'Closing balance', value: det.closing },
+            ]}
+            columns={[
+              { key: 'label', label: 'Item', nosort: true },
+              { key: 'value', label: 'Amount', align: 'r', nosort: true, render: (r) => money(r.value) },
+            ]}
+          />
+        </Card>
+      )}
+      {fc.data && <Forecast f={fc.data} />}
     </>
   );
 }
@@ -567,12 +646,9 @@ function Forecast({ f }) {
 
   return (
     <Card title="Forecast" sub={`as of ${fmtDate(f.today)}`}>
-      <div className="grid g4">
-        <Stat label="Cash in accounts" tone={f.cash < 0 ? 'bad' : undefined} value={money(f.cash)} title="Balance of all accounts except the courier" />
-        <Stat label="Held by courier" value={money(f.courier_held)} title="Cash collected by couriers and not yet paid to us" />
-        <Stat label="COD not yet collected" value={money(f.pending_cod)} foot={`${num(f.pending_cod_orders)} orders`} title="Cash on delivery for orders that have not been paid yet" />
-        <Stat label="Owed to factories" value={money(f.factory_owed)} title="Stock payments still owed to factories" />
-      </div>
+      <p className="faint" style={{ fontSize: 13, margin: '0 0 12px' }}>
+        Held by courier: {money(f.courier_held)}. COD not yet collected: {money(f.pending_cod)} ({num(f.pending_cod_orders)} orders).
+      </p>
 
       <div style={{ marginTop: 16 }}>
         <Table rowKey={(r) => r.key} empty="No forecast yet" rows={lines} columns={columns} />
@@ -678,7 +754,7 @@ function CloseTab() {
             <div style={{ marginTop: 16, display: 'grid', gap: 14 }}>
               <div className="grid g3">
                 <Stat label="Revenue" value={money(current.pnl.revenue)} />
-                <Stat label="Net profit" tone={toneOf(current.pnl.net_profit)} value={money(current.pnl.net_profit)} foot={`${pct(current.pnl.net_margin)} margin`} />
+                <Stat label="Net profit" tone={toneOf(current.pnl.net_profit)} value={sgn(current.pnl.net_profit)} foot={`${pctSigned(current.pnl.net_margin)} margin`} />
                 <Stat label="Orders" value={num(current.pnl.orders)} />
               </div>
 
@@ -735,8 +811,8 @@ function CloseTab() {
               { key: 'month', label: 'Month', nosort: true, render: (r) => monthName(r.month) },
               { key: 'locked_by_name', label: 'Closed by', nosort: true, render: (r) => r.locked_by_name || '—' },
               { key: 'locked_at', label: 'When', nosort: true, render: (r) => fmtTime(r.locked_at) },
-              { key: 'net', label: 'Net profit at close', align: 'r', nosort: true, render: (r) => <Money v={r.snapshot?.net_profit} tone /> },
-              { key: 'now', label: 'Net profit now', align: 'r', nosort: true, render: (r) => (r.current_net_profit == null ? '—' : r.current_net_profit === r.snapshot?.net_profit ? <span className="faint">Unchanged</span> : <span><Badge tone="warn">Changed</Badge> <Money v={r.current_net_profit} tone /></span>) },
+              { key: 'net', label: 'Net profit at close', align: 'r', nosort: true, render: (r) => <span className={toneOf(r.snapshot?.net_profit)}>{sgn(r.snapshot?.net_profit)}</span> },
+              { key: 'now', label: 'Net profit now', align: 'r', nosort: true, render: (r) => (r.current_net_profit == null ? '—' : r.current_net_profit === r.snapshot?.net_profit ? <span className="faint">Unchanged</span> : <span><Badge tone="warn">Changed</Badge> <span className={toneOf(r.current_net_profit)}>{sgn(r.current_net_profit)}</span></span>) },
               { key: 'note', label: 'Note', nosort: true, render: (r) => r.note || '—' },
               ...(can('books:reopen') ? [{ key: 'reopen', label: 'Action', nosort: true, render: (r) => <Btn size="sm" disabled={busy} onClick={() => reopen(r)}>Reopen</Btn> }] : []),
             ]}
