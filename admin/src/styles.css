@@ -158,9 +158,13 @@ body.menu-open { overflow: hidden; }
 }
 
 /* ---------- Stat tile ---------- */
-.stat { display: flex; flex-direction: column; gap: 4px; }
+.stat { display: flex; flex-direction: column; gap: 4px; min-width: 0; container-type: inline-size; }
+/* Values stay on one line on wider screens; on phones they may wrap so a 7-digit amount never widens the column. */
+@media (min-width: 641px) { .stat .value { white-space: nowrap; } }
+/* A narrow tile (under 260 px) uses a smaller value and lets it wrap at a space, so a 7-digit amount stays inside the tile. */
+@container (max-width: 260px) { .stat .value { font-size: 22px; white-space: normal; } }
 .stat .label { color: var(--text-3); font-size: 10.5px; font-weight: 500; text-transform: uppercase; letter-spacing: .14em; }
-.stat .value { font-size: 30px; font-weight: 300; letter-spacing: -.04em; line-height: 1.1; font-variant-numeric: tabular-nums; display: inline-block; white-space: nowrap; animation: t-digit-pop-in var(--d-very-slow) var(--ease-pop) both; }
+.stat .value { font-size: 30px; font-weight: 300; letter-spacing: -.04em; line-height: 1.1; font-variant-numeric: tabular-nums; display: inline-block; overflow-wrap: anywhere; animation: t-digit-pop-in var(--d-very-slow) var(--ease-pop) both; }
 .stat .foot { font-size: 12.5px; color: var(--text-3); display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
 .delta { font-weight: 700; font-size: 11.5px; padding: 1px 7px; border-radius: 99px; }
 .delta.up { color: var(--good); background: var(--good-bg); }
@@ -238,8 +242,9 @@ table.t tfoot td { font-weight: 700; border-top: 1px solid var(--border-strong);
   textarea.input { min-height: 44px; }
   .tabs button, .seg button { min-height: 44px; }
   .seg button { min-width: 44px; }
-  .banner a, .page p a, .page .faint a, .page li a { display: inline-block; padding: 14px 0; margin: -14px 0; }
-  .courier-card .btn { height: auto; min-height: 44px; white-space: normal; text-align: left; overflow-wrap: anywhere; }
+  /* Text links: a 44 x 44 hit area. The padding is cancelled by negative margins, so the text does not move. */
+  .banner a, .page a:not(.btn) { display: inline-block; box-sizing: border-box; min-width: 44px; min-height: 44px; padding: 12px 4px; margin: -12px -4px; text-align: center; }
+  .courier-card .btn { min-height: 44px; }
   label:has(> input[type=checkbox]), label:has(> input[type=radio]) { min-height: 44px; display: inline-flex; align-items: center; }
 }
 
