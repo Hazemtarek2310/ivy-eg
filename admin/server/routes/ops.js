@@ -288,6 +288,15 @@ export async function roundsView(money) {
       return { id: c.id, label: c.label, supplier: c.supplier, product_id: c.product_id, product_title: c.product_title ?? null, amount: c.amount,
         paid, owed: Math.max(0, c.amount - paid), overpaid: Math.max(0, paid - c.amount) };
     });
+    // R11: on a round with exactly one cost line, a payment with no line can only be that line's, so it counts against it.
+    // On 0 or 2+ lines it stays at round level (unlinked_paid) and the lines do not change.
+    const unlinkedHere = unlinked.get(b.id) ?? 0;
+    const single = lines.length === 1;
+    if (single && unlinkedHere) {
+      lines[0].paid += unlinkedHere;
+      lines[0].owed = Math.max(0, lines[0].amount - lines[0].paid);
+      lines[0].overpaid = Math.max(0, lines[0].paid - lines[0].amount);
+    }
     const outputs = outs.filter((o) => o.batch_id === b.id).map((o) => ({
       id: o.id, product_id: o.product_id, title: o.product_id == null ? null : o.product_title, planned: o.planned, good: o.good, before_qty: o.before_qty,
       round_cost: o.round_cost, new_avg: o.new_avg,
@@ -302,7 +311,7 @@ export async function roundsView(money) {
       received_at: b.received_at, notes: b.notes, outputs, costs: lines, total_cost: total,
       cost_range: known.length ? [Math.min(...known), Math.max(...known)] : null,
       paid: allPaid, owed, live,
-      unlinked_paid: unlinked.get(b.id) ?? 0, overpaid: Math.max(0, allPaid - total),
+      unlinked_paid: single ? 0 : unlinkedHere, overpaid: Math.max(0, allPaid - total),
       // Aliases for the Products page until it is rewritten (old field names). Same numbers as the fields above.
       total: total, pending_payments: pendingRound.get(b.id) ?? 0, quantity: planned,
       supplier: lines[0]?.supplier ?? null, product_title: outputs[0]?.title ?? null,

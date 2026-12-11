@@ -438,17 +438,26 @@ describe('rounds API', () => {
     assert.equal((await getRound(id)).costs[0].paid, 0);
   });
 
-  test('a payment with no cost line shows at round level only (R8)', async () => {
+  test('R11: one line takes a round payment with no line; two lines keep it at round level (R8)', async () => {
     await pair('unl');
-    const id = await round('Unlinked', [{ product_id: 'unl-black', planned: 10 }], [{ label: 'Fabric', supplier: 'Unlinked Shop', amount: '1000.00' }]);
-    assert.equal((await owner.post('/transactions', { kind: 'expense', date: '2026-12-06', amount: '300.00', category_id: prodCat, account_id: bank, batch_id: id })).status, 200);
-    let g = await getRound(id);
-    assert.equal(g.costs[0].paid, 0); assert.equal(g.costs[0].owed, 100000);
-    assert.equal(g.unlinked_paid, 30000); assert.equal(g.paid, 30000); assert.equal(g.owed, 70000); assert.equal(g.overpaid, 0);
-    assert.equal((await owner.get('/batches')).body.suppliers.find((x2) => x2.supplier === 'Unlinked Shop').owed, 100000);
-    assert.equal((await owner.post('/transactions', { kind: 'expense', date: '2026-12-06', amount: '900.00', category_id: prodCat, account_id: bank, batch_id: id })).status, 200);
-    g = await getRound(id);
-    assert.equal(g.paid, 120000); assert.equal(g.owed, 0); assert.equal(g.overpaid, 20000);
+    // one line: the payment is the line's
+    const one = await round('Unlinked one line', [{ product_id: 'unl-black', planned: 10 }], [{ label: 'Fabric', supplier: 'Unlinked Shop', amount: '1000.00' }]);
+    assert.equal((await owner.post('/transactions', { kind: 'expense', date: '2026-12-06', amount: '300.00', category_id: prodCat, account_id: bank, batch_id: one })).status, 200);
+    let g = await getRound(one);
+    assert.equal(g.costs[0].paid, 30000); assert.equal(g.costs[0].owed, 70000);
+    assert.equal(g.unlinked_paid, 0); assert.equal(g.paid, 30000); assert.equal(g.owed, 70000);
+    assert.equal((await owner.get('/batches')).body.suppliers.find((x2) => x2.supplier === 'Unlinked Shop').owed, 70000);
+    assert.equal((await owner.post('/transactions', { kind: 'expense', date: '2026-12-06', amount: '900.00', category_id: prodCat, account_id: bank, batch_id: one })).status, 200);
+    g = await getRound(one);
+    assert.equal(g.costs[0].owed, 0); assert.equal(g.costs[0].overpaid, 20000); assert.equal(g.owed, 0); assert.equal(g.overpaid, 20000);
+    // two lines: the lines are unchanged, the payment is unlinked at round level and reduces the round's owed
+    const two = await round('Unlinked two lines', [{ product_id: 'unl-black', planned: 10 }],
+      [{ label: 'Fabric', supplier: 'Two Lines Shop', amount: '1000.00' }, { label: 'Sewing', amount: '500.00' }]);
+    assert.equal((await owner.post('/transactions', { kind: 'expense', date: '2026-12-06', amount: '300.00', category_id: prodCat, account_id: bank, batch_id: two })).status, 200);
+    g = await getRound(two);
+    assert.deepEqual(g.costs.map((c) => [c.paid, c.owed]), [[0, 100000], [0, 50000]]);
+    assert.equal(g.unlinked_paid, 30000); assert.equal(g.paid, 30000); assert.equal(g.owed, 120000);
+    assert.equal((await owner.get('/batches')).body.suppliers.find((x2) => x2.supplier === 'Two Lines Shop').owed, 100000);
   });
 
   test('CLOSED MONTH (keep last): an edit touching December is refused and nothing changes', async () => {
