@@ -2,8 +2,10 @@
 // (docs/superpowers/specs/2026-12-11-production-rounds-and-couriers-design.md, C1-C2). Pure except where a name says db or q.
 import { db, withLock } from './db.js';
 import { cairoDate } from './money.js';
-import { OTHER, govOf, norm } from './governorates.js';
+import { GOVERNORATES, OTHER, govOf, norm } from './governorates.js';
 import { getSetting } from './settings.js';
+import { sqlSale, sqlValid } from './purpose.js';
+import { LATEST_COURIER_JOIN, courierRow, defaultWindow, shipmentGroup } from './shipments.js';
 
 export const ACCURATE = 'Accurate';
 export const BOSTA = 'Bosta';
@@ -125,4 +127,149 @@ export async function migrateCouriersOnce(loadSettings) {
     return true;
   });
   return r === true;
+}
+
+/**
+ * Pure: the shipping profit of one order (spec C3). feeResult is orderFee's result; outcome 'delivered', or 'returned' for
+ * a returned parcel and for a lost one (lost is treated as returned: the customer paid nothing, the courier's return fee is
+ * the cost). paid = shipping_paid, else shipping. A missing paid or fee is unknown, never 0: { unknown: true }.
+ */
+export function shippingProfit(order, feeResult, outcome) {
+  const paidRaw = order.shipping_paid ?? order.shipping;
+  if (paidRaw == null || feeResult?.fee == null) return { unknown: true };
+  const cost = Number(feeResult.fee);
+  if (outcome === 'delivered') {
+    const paid = Number(paidRaw);
+    return { paid, cost, profit: paid - cost };
+  }
+  return { paid: 0, cost, profit: -cost };
+}
+
+/**
+ * Pure: what customers pay for shipping per governorate key: the most common shipping_paid (else shipping) over the sales
+ * of the last 60 days ending at `today` (see defaultWindow). A tie goes to the higher value. Governorates that do not
+ * match are left out. rows: { governorate, province_code, local_date, shipping_paid, shipping }.
+ */
+export function customersPay(rows, aliases, today) {
+  const { from, to } = defaultWindow(today);
+  const counts = new Map();
+  for (const o of rows) {
+    const date = String(o.local_date).slice(0, 10);
+    const paid = o.shipping_paid ?? o.shipping;
+    const gov = govOf(o.governorate, o.province_code, aliases);
+    if (!gov || paid == null || date < from || date > to) continue;
+    if (!counts.has(gov)) counts.set(gov, new Map());
+    const m = counts.get(gov);
+    m.set(Number(paid), (m.get(Number(paid)) || 0) + 1);
+  }
+  const out = {};
+  for (const [gov, m] of counts) {
+    let best = null; let bestN = -1;
+    for (const [value, n] of m) if (n > bestN || (n === bestN && value > best)) { best = value; bestN = n; }
+    out[gov] = best;
+  }
+  return out;
+}
+
+const OVERCHARGE = 100; // piastres: a statement fee more than the rate by over 1.00 EGP is listed
+const GOV_NAME = Object.fromEntries(GOVERNORATES.map((g) => [g.key, g]));
+
+/**
+ * The shipping profit for sales orders placed in [from, to] (Cairo dates). Each order's outcome comes from shipmentGroup
+ * with LATEST_COURIER_JOIN. Its statement fee is the latest courier statement row's fee (courier_shipments.fee; for a
+ * returned or lost parcel fee + return_fee, spec C2.1), passed to orderFee as order.statement_fee. An order whose fee is
+ * unknown is left out of every total and counted in unknown_orders / unknown_paid. Lost parcels (a Bosta 'lost' statement
+ * row that decides the group) count as returned for the money and are listed apart as `lost`.
+ */
+export async function shippingProfitReport({ from, to }) {
+  const data = await loadCourierData();
+  const rows = await db.rows(`select o.id, o.name, o.local_date, o.governorate, o.province_code, o.shipping, o.shipping_paid, o.total, o.refunded,
+      o.fulfilled_at, o.fulfillment_status, o.delivered_at, o.cancelled_at, o.financial_status, o.shipment_status, o.shipment_status_at, o.created_at,
+      ls.statement_date, ls.status as statement_status, ls.courier_at, pc.parcel_courier, sc.statement_courier, sf.fee as sf_fee, sf.return_fee as sf_return_fee
+    from orders o
+    ${LATEST_COURIER_JOIN}
+    left join lateral (select p.courier as parcel_courier from courier_parcels p where p.order_id = o.id and p.forward
+      order by p.event_at desc, p.id desc limit 1) pc on true
+    left join lateral (select st.courier as statement_courier from courier_shipments cs join courier_statements st on st.id = cs.statement_id
+      where cs.order_id = o.id order by st.statement_date desc, cs.id desc limit 1) sc on true
+    left join lateral (select cs.fee, cs.return_fee from courier_shipments cs join courier_statements st on st.id = cs.statement_id
+      where cs.order_id = o.id order by st.statement_date desc, cs.id desc limit 1) sf on true
+    where ${sqlSale('o')} and o.local_date between $1 and $2`, [from, to]);
+  const totals = { delivered: 0, returned: 0, paid: 0, cost: 0, profit: 0, unknown_orders: 0, unknown_paid: 0 };
+  const byGov = new Map(); const orders = []; const overcharged = [];
+  let lost = 0; let withCourier = 0;
+  for (const o of rows) {
+    const ship = shipmentGroup(o, courierRow(o));
+    const isLost = ship.group === 'with_courier' && ship.source === 'statement' && o.statement_status === 'lost';
+    let outcome;
+    if (ship.group === 'delivered') outcome = 'delivered';
+    else if (ship.group === 'returned' || isLost) outcome = 'returned';
+    else { if (ship.group === 'with_courier') withCourier++; continue; } // not delivered yet: listed as still with the courier
+    if (isLost) lost++;
+    let statementFee = null;
+    if (o.sf_fee != null) {
+      if (outcome === 'delivered') statementFee = Number(o.sf_fee);
+      else if (o.sf_return_fee != null) statementFee = Number(o.sf_fee) + Number(o.sf_return_fee);
+    }
+    const fr = orderFee({ ...o, statement_fee: statementFee }, data, { outcome });
+    const sp = shippingProfit(o, fr, outcome);
+    if (sp.unknown) {
+      totals.unknown_orders++;
+      totals.unknown_paid += Number(o.shipping_paid ?? o.shipping ?? 0);
+      continue;
+    }
+    if (outcome === 'delivered') totals.delivered++;
+    else if (!isLost) totals.returned++;
+    totals.paid += sp.paid; totals.cost += sp.cost; totals.profit += sp.profit;
+    const key = fr.gov ?? '';
+    const g = byGov.get(key) || { gov: fr.gov, en: GOV_NAME[fr.gov]?.en ?? null, ar: GOV_NAME[fr.gov]?.ar ?? null, orders: 0, paid: 0, cost: 0, profit: 0 };
+    g.orders++; g.paid += sp.paid; g.cost += sp.cost; g.profit += sp.profit;
+    byGov.set(key, g);
+    const courier = data.couriers.find((c) => c.id === fr.courier_id)?.name ?? null;
+    orders.push({ id: o.id, name: o.name, local_date: String(o.local_date).slice(0, 10), gov: fr.gov, courier, outcome: isLost ? 'lost' : outcome, paid: sp.paid, cost: sp.cost, profit: sp.profit });
+    if (statementFee != null) {
+      const agreed = orderFee({ ...o, statement_fee: null }, data, { outcome }).fee;
+      if (agreed != null && statementFee - agreed > OVERCHARGE) overcharged.push({ order: { id: o.id, name: o.name, local_date: String(o.local_date).slice(0, 10), gov: fr.gov }, charged: statementFee, agreed });
+    }
+  }
+  orders.sort((a, b) => a.profit - b.profit || String(a.id).localeCompare(String(b.id)));
+  overcharged.sort((a, b) => b.charged - b.agreed - (a.charged - a.agreed));
+  return {
+    from, to, totals, with_courier: withCourier, lost, overcharged,
+    by_gov: [...byGov.values()].sort((a, b) => a.profit - b.profit),
+    orders,
+  };
+}
+
+/**
+ * The Couriers page data: couriers, their in-use dates, the rates grid (every governorate and the 'other' row, per courier:
+ * the price in force on `today`, and its history, newest first), what customers pay, and the governorate texts that
+ * match nothing (with their order counts).
+ */
+export async function couriersOverview(today = cairoDate()) {
+  const data = await loadCourierData();
+  const name = (id) => data.couriers.find((c) => c.id === id)?.name ?? null;
+  const couriers = data.couriers.map((c) => ({ id: c.id, name: c.name, active: c.active, cod_fee_pct: Number(c.cod_fee_bp) / 100, cod_fee_bp: Number(c.cod_fee_bp), notes: c.notes ?? null }));
+  const in_use = data.inUse.map((u) => ({ courier_id: u.courier_id, name: name(u.courier_id), from_date: String(u.from_date).slice(0, 10) }));
+  const perCourier = (courierId, gov) => {
+    const history = data.rates.filter((r) => r.courier_id === courierId && r.gov === gov)
+      .sort((a, b) => String(b.effective_from).localeCompare(String(a.effective_from)))
+      .map((r) => ({ delivery_fee: r.delivery_fee == null ? null : Number(r.delivery_fee), return_fee: r.return_fee == null ? null : Number(r.return_fee), effective_from: String(r.effective_from).slice(0, 10) }));
+    const now = history.find((h) => h.effective_from <= today) ?? null;
+    return { delivery_fee: now?.delivery_fee ?? null, return_fee: now?.return_fee ?? null, effective_from: now?.effective_from ?? null, history };
+  };
+  const govRows = [...GOVERNORATES.map((g) => ({ gov: g.key, en: g.en, ar: g.ar })), { gov: OTHER, en: 'Other governorates', ar: null }];
+  const rates = govRows.map((row) => ({ ...row, per_courier: Object.fromEntries(data.couriers.map((c) => [String(c.id), perCourier(c.id, row.gov)])) }));
+  const sales = await db.rows(`select o.governorate, o.province_code, o.local_date, o.shipping, o.shipping_paid from orders o
+    where ${sqlSale('o')} and o.local_date >= $1`, [defaultWindow(today).from]);
+  const customers_pay = customersPay(sales, data.aliases, today);
+  const texts = await db.rows(`select o.governorate, o.province_code, count(*)::int as orders from orders o
+    where ${sqlValid('o')} and nullif(trim(o.governorate), '') is not null group by o.governorate, o.province_code`);
+  const unmatchedCounts = new Map();
+  for (const t of texts) {
+    if (govOf(t.governorate, t.province_code, data.aliases)) continue;
+    unmatchedCounts.set(t.governorate, (unmatchedCounts.get(t.governorate) || 0) + t.orders);
+  }
+  const unmatched = [...unmatchedCounts].map(([governorate, orders]) => ({ governorate, orders })).sort((a, b) => b.orders - a.orders);
+  return { couriers, in_use, rates, customers_pay, unmatched };
 }

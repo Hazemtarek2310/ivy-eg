@@ -1,5 +1,5 @@
 // Couriers: governorates, dated prices per courier, the one fee function (spec C1-C2), and the Shopify fields it reads.
-import { test, before, after } from 'node:test';
+import { test, describe, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -11,7 +11,7 @@ process.env.ADMIN_EMAIL = 'owner@test.local';
 process.env.ADMIN_PASSWORD = 'owner-password-123';
 const { connect, db } = await import('../server/db.js');
 const { setSetting } = await import('../server/settings.js');
-const { bootstrap } = await import('../server/app.js');
+const { bootstrap, createApp } = await import('../server/app.js');
 const { govOf } = await import('../server/governorates.js');
 const { loadCourierData, courierFor, orderFee, migrateCouriersOnce } = await import('../server/couriers.js');
 const { govKey } = await import('../server/ordermoney.js');
@@ -173,3 +173,154 @@ test('Shopify mapping reads the shipping paid after discounts and the province c
   assert.equal(noField.shipping_paid, null, 'no value from Shopify: null, not 0');
 });
 
+
+// ---- Shipping profit (spec C3) and the Couriers API (C4) ----
+const couriers = await import('../server/couriers.js');
+const { defaultWindow } = await import('../server/shipments.js');
+
+test('shippingProfit: +30.00 (paid 10500, Accurate Cairo 7500)', () => {
+  assert.deepEqual(couriers.shippingProfit({ shipping_paid: 10500 }, { fee: 7500 }, 'delivered'), { paid: 10500, cost: 7500, profit: 3000 });
+});
+
+test('shippingProfit: +28.95 (Bosta 6500 + 1% of 110500 = 7605, paid 10500)', () => {
+  assert.equal(couriers.shippingProfit({ shipping_paid: 10500 }, { fee: 6500 + 1105 }, 'delivered').profit, 2895);
+});
+
+test('shippingProfit: −75.00 for free shipping (paid 0, Cairo Accurate)', () => {
+  assert.equal(couriers.shippingProfit({ shipping_paid: 0 }, { fee: 7500 }, 'delivered').profit, -7500);
+});
+
+test('shippingProfit: −75.00 for a returned parcel with return fee 7500 (paid counts as 0)', () => {
+  assert.deepEqual(couriers.shippingProfit({ shipping_paid: 10500 }, { fee: 7500 }, 'returned'), { paid: 0, cost: 7500, profit: -7500 });
+});
+
+test('shippingProfit: a null shipping_paid falls back to shipping; an unknown fee is unknown, never 0', () => {
+  assert.equal(couriers.shippingProfit({ shipping_paid: null, shipping: 10500 }, { fee: 7500 }, 'delivered').profit, 3000);
+  assert.deepEqual(couriers.shippingProfit({ shipping_paid: 10500 }, { fee: null }, 'delivered'), { unknown: true });
+  assert.deepEqual(couriers.shippingProfit({ shipping_paid: 10500 }, { fee: null }, 'returned'), { unknown: true });
+});
+
+test('customersPay: the most common shipping paid per governorate over the last 60 days; ties go to the higher value', () => {
+  const today = '2026-12-11';
+  const o = (governorate, local_date, shipping_paid, shipping = 0) => ({ governorate, province_code: null, local_date, shipping_paid, shipping });
+  const rows = [
+    o('Cairo', '2026-12-01', 10500), o('Cairo', '2026-12-02', 10500), o('Cairo', '2026-12-03', 10500), o('Cairo', '2026-12-04', 0), o('Cairo', '2026-12-05', 0),
+    o('Cairo', '2026-09-01', 2000), // older than 60 days: not counted
+    o('Giza', '2026-12-01', 5000), o('Giza', '2026-12-02', 5000), o('Giza', '2026-12-03', 7500), o('Giza', '2026-12-04', 7500),
+    o('Alexandria', '2026-12-01', null, 6000), // no shipping_paid: the shipping charge
+    o('Narnia', '2026-12-01', 1000), // unknown governorate: no key
+  ];
+  const cp = couriers.customersPay(rows, new Map(), today);
+  assert.equal(cp.cairo, 10500);
+  assert.equal(cp.giza, 7500, 'a tie goes to the higher value');
+  assert.equal(cp.alexandria, 6000);
+  assert.equal(cp.narnia, undefined);
+  assert.equal(defaultWindow(today).from, '2026-10-12');
+});
+
+// The API: real routes on the same in-memory database. Order money is off here, so rate changes only write the rows.
+describe('Couriers API', () => {
+  let server, base;
+  const api = () => {
+    let cookie = '';
+    const call = async (method, url, body) => {
+      const res = await fetch(base + url, {
+        method, headers: { 'Content-Type': 'application/json', 'X-IVY-Admin': '1', ...(cookie ? { Cookie: cookie } : {}) },
+        body: body == null ? undefined : JSON.stringify(body),
+      });
+      const set = res.headers.get('set-cookie'); if (set) cookie = set.split(';')[0];
+      return { status: res.status, body: await res.json().catch(() => null) };
+    };
+    return { get: (u) => call('GET', u), post: (u, b) => call('POST', u, b), patch: (u, b) => call('PATCH', u, b), put: (u, b) => call('PUT', u, b) };
+  };
+  const owner = api();
+  const put = (o) => {
+    const row = { id: o.id, name: o.id, created_at: `${o.local_date}T08:00:00Z`, local_date: o.local_date, subtotal: 110500, total: 110500, shipping: o.shipping ?? 10500,
+      shipping_paid: o.shipping_paid, governorate: o.governorate, fulfilled_at: o.fulfilled_at ?? null, fulfillment_status: o.fulfillment_status ?? null,
+      delivered_at: o.delivered_at ?? null, shipment_status: o.shipment_status ?? null, shipment_status_at: o.shipment_status_at ?? null,
+      financial_status: 'paid', source: 'shopify', purpose: 'sale' };
+    const cols = Object.keys(row);
+    return db.query(`insert into orders(${cols.join(', ')}) values (${cols.map((_, i) => `$${i + 1}`).join(', ')})`, Object.values(row));
+  };
+  const idOf = async (name) => (await db.one('select id from couriers where name = $1', [name])).id;
+
+  before(async () => {
+    server = createApp().listen(0);
+    base = `http://127.0.0.1:${server.address().port}/api`;
+    assert.equal((await owner.post('/auth/login', { email: 'owner@test.local', password: 'owner-password-123' })).status, 200);
+  });
+  after(() => { server.close(); });
+
+  test('the Couriers API needs a sign-in', async () => {
+    const anon = await fetch(`${base}/couriers`, { headers: { 'X-IVY-Admin': '1' } });
+    assert.equal(anon.status, 401);
+  });
+
+  test('rates: Accurate Cairo 75 (delivery) and 75 (return) from 2000; Bosta on from 5 Dec at 1% cash fee', async () => {
+    const acc = await idOf('Accurate');
+    const bos = await idOf('Bosta');
+    assert.equal((await owner.put(`/couriers/${acc}/rates`, { gov: 'cairo', delivery_fee: 75, return_fee: 75, effective_from: '2000-01-01' })).status, 200);
+    assert.equal((await owner.patch(`/couriers/${bos}`, { cod_fee_pct: 1 })).status, 200);
+    assert.equal((await owner.post(`/couriers/${bos}/in-use`, { from_date: '2026-12-05' })).status, 200);
+    assert.equal((await owner.put(`/couriers/${bos}/rates`, { gov: 'cairo', delivery_fee: 65, return_fee: null, effective_from: '2026-12-05' })).status, 200);
+    const created = await owner.post('/couriers', { name: 'Test Courier', cod_fee_pct: 0 });
+    assert.equal(created.status, 200);
+    assert.equal(created.body.courier.name, 'Test Courier');
+  });
+
+  test('shipping profit for a range: totals, unknown excluded and counted, lost, with courier, overcharge', async () => {
+    await put({ id: 'a-plus30', local_date: '2026-11-20', governorate: 'Cairo', shipping_paid: 10500, fulfilled_at: '2026-11-20T10:00:00Z', fulfillment_status: 'fulfilled', delivered_at: '2026-11-21T12:00:00Z' });
+    await put({ id: 'b-bosta', local_date: '2026-12-09', governorate: 'Cairo', shipping_paid: 10500, fulfilled_at: '2026-12-09T10:00:00Z', fulfillment_status: 'fulfilled', delivered_at: '2026-12-10T10:00:00Z' });
+    await put({ id: 'c-free', local_date: '2026-11-20', governorate: 'Cairo', shipping_paid: 0, fulfilled_at: '2026-11-20T10:00:00Z', fulfillment_status: 'fulfilled', delivered_at: '2026-11-21T12:00:00Z' });
+    await put({ id: 'd-returned', local_date: '2026-11-20', governorate: 'Cairo', shipping_paid: 10500, fulfilled_at: '2026-11-20T10:00:00Z', fulfillment_status: 'fulfilled', shipment_status: 'not_delivered', shipment_status_at: '2026-11-22T10:00:00Z' });
+    await put({ id: 'e-unknown', local_date: '2026-11-20', governorate: 'Atlantis', shipping_paid: 10500, fulfilled_at: '2026-11-20T10:00:00Z', fulfillment_status: 'fulfilled', delivered_at: '2026-11-21T12:00:00Z' });
+    await put({ id: 'f-overcharge', local_date: '2026-11-20', governorate: 'Cairo', shipping_paid: 10500, fulfilled_at: '2026-11-20T10:00:00Z', fulfillment_status: 'fulfilled' });
+    await put({ id: 'g-lost', local_date: '2026-11-20', governorate: 'Cairo', shipping_paid: 10500, fulfilled_at: '2026-11-20T10:00:00Z', fulfillment_status: 'fulfilled' });
+    await put({ id: 'h-with-courier', local_date: '2026-12-10', governorate: 'Cairo', shipping_paid: 10500, fulfilled_at: '2026-12-10T10:00:00Z', fulfillment_status: 'fulfilled' });
+    // the statement says 90 for f (the rate is 75): an overcharge; g is lost, the statement's return fee is 75
+    const st1 = await db.one("insert into courier_statements(courier, statement_date) values ('Accurate', '2026-11-25') returning id");
+    await db.query("insert into courier_shipments(statement_id, order_id, order_name, status, fee, return_fee) values ($1, 'f-overcharge', 'f-overcharge', 'delivered', 9000, 0)", [st1.id]);
+    const st2 = await db.one("insert into courier_statements(courier, statement_date) values ('Accurate', '2026-11-26') returning id");
+    await db.query("insert into courier_shipments(statement_id, order_id, order_name, status, fee, return_fee) values ($1, 'g-lost', 'g-lost', 'lost', 0, 7500)", [st2.id]);
+
+    const r = await owner.get('/couriers/shipping-profit?from=2026-11-01&to=2026-12-31');
+    assert.equal(r.status, 200);
+    assert.deepEqual(r.body.totals, { delivered: 4, returned: 1, paid: 31500, cost: 46605, profit: -15105, unknown_orders: 1, unknown_paid: 10500 });
+    assert.equal(r.body.lost, 1);
+    assert.equal(r.body.with_courier, 1);
+    assert.equal(r.body.orders.find((o) => o.id === 'a-plus30').profit, 3000);
+    assert.equal(r.body.orders.find((o) => o.id === 'b-bosta').profit, 2895);
+    assert.equal(r.body.orders.find((o) => o.id === 'c-free').profit, -7500);
+    assert.equal(r.body.orders.find((o) => o.id === 'd-returned').profit, -7500);
+    assert.equal(r.body.orders.some((o) => o.id === 'e-unknown'), false, 'the unknown order is not in the list');
+    assert.deepEqual(r.body.overcharged.map((x) => [x.order.id, x.charged, x.agreed]), [['f-overcharge', 9000, 7500]]);
+    const profits = r.body.orders.map((o) => o.profit);
+    assert.deepEqual(profits, [...profits].sort((a, b) => a - b), 'worst first');
+  });
+
+  test('rate PUT in a closed month is refused and nothing is saved', async () => {
+    await db.query("insert into period_locks(month) values ('2026-09') on conflict do nothing");
+    const acc = await idOf('Accurate');
+    const r = await owner.put(`/couriers/${acc}/rates`, { gov: 'cairo', delivery_fee: 99, return_fee: null, effective_from: '2026-09-15' });
+    assert.equal(r.status, 409);
+    assert.equal(await db.one("select count(*)::int n from courier_rates where effective_from = '2026-09-15'").then((x) => x.n), 0);
+  });
+
+  test('GET /couriers: couriers, in-use, the rates grid, customers pay and unmatched governorates', async () => {
+    const r = await owner.get('/couriers');
+    assert.equal(r.status, 200);
+    assert.ok(r.body.couriers.some((c) => c.name === 'Bosta' && c.cod_fee_pct === 1));
+    assert.ok(r.body.in_use.some((u) => u.name === 'Bosta' && u.from_date === '2026-12-05'));
+    const cairo = r.body.rates.find((g) => g.gov === 'cairo');
+    assert.equal(cairo.en, 'Cairo');
+    assert.ok(cairo.per_courier[String(await idOf('Accurate'))].history.length >= 1);
+    assert.ok(r.body.rates.some((g) => g.gov === 'other'));
+    assert.deepEqual(r.body.unmatched, [{ governorate: 'Atlantis', orders: 1 }]);
+  });
+
+  test('POST /governorate-aliases: the gov must be a known key or other', async () => {
+    assert.equal((await owner.post('/governorate-aliases', { text: 'Atlantis', gov: 'narnia' })).status, 400);
+    assert.equal((await owner.post('/governorate-aliases', { text: 'Atlantis', gov: 'other' })).status, 200);
+    assert.equal(await db.one("select gov from governorate_aliases where text = 'Atlantis'").then((x) => x.gov), 'other');
+  });
+});
