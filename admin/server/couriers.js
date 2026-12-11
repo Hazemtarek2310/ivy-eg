@@ -1,6 +1,6 @@
 // Couriers: who carries an order, what they charge per governorate and day, and the one fee function used everywhere
 // (docs/superpowers/specs/2026-12-11-production-rounds-and-couriers-design.md, C1-C2). Pure except where a name says db or q.
-import { db } from './db.js';
+import { db, withLock } from './db.js';
 import { cairoDate } from './money.js';
 import { OTHER, govOf, norm } from './governorates.js';
 import { getSetting } from './settings.js';
@@ -104,20 +104,25 @@ export async function copyOrderMoneyToCouriers(s, q = db, { accurate = true, bos
     await q.query('delete from courier_in_use where courier_id = $1', [ids[BOSTA]]);
     if (b.from) {
       const from = String(b.from).slice(0, 10);
-      await q.query('insert into courier_in_use(courier_id, from_date) values ($1,$2)', [ids[BOSTA], from]);
+      await q.query('insert into courier_in_use(courier_id, from_date) values ($1,$2) on conflict (from_date) do update set courier_id = excluded.courier_id', [ids[BOSTA], from]);
       for (const k of FEE_KEYS) await put(ids[BOSTA], k, b.fees?.[k], from);
       await put(ids[BOSTA], OTHER, b.other_fee, from);
     }
   }
 }
 
-/** The one-time copy of the live order money settings into the courier tables, guarded by the couriers_migrated setting. */
-export async function migrateCouriersOnce(s) {
-  if (await getSetting(COURIERS_FLAG, null)) return false;
-  await db.tx(async (q) => {
-    await copyOrderMoneyToCouriers(s, q);
-    await q.query(`insert into settings(key, value, updated_at) values ($1, $2, now())
-      on conflict (key) do update set value = excluded.value, updated_at = now()`, [COURIERS_FLAG, JSON.stringify(true)]);
+/** The one-time copy of the live order money settings into the courier tables. Runs under the bootstrap lock (so two
+ *  instances never copy at once) and re-reads the couriers_migrated flag inside it. loadSettings: orderMoneySettings. */
+export async function migrateCouriersOnce(loadSettings) {
+  const r = await withLock('bootstrap', async () => {
+    if (await getSetting(COURIERS_FLAG, null)) return false;
+    const s = await loadSettings();
+    await db.tx(async (q) => {
+      await copyOrderMoneyToCouriers(s, q);
+      await q.query(`insert into settings(key, value, updated_at) values ($1, $2, now())
+        on conflict (key) do update set value = excluded.value, updated_at = now()`, [COURIERS_FLAG, JSON.stringify(true)]);
+    });
+    return true;
   });
-  return true;
+  return r === true;
 }

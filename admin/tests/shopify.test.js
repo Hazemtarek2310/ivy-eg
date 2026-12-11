@@ -16,6 +16,7 @@ const { connect, db } = await import('../server/db.js');
 const { createApp, bootstrap } = await import('../server/app.js');
 const { setSecret, setSetting } = await import('../server/settings.js');
 const { cairoDate } = await import('../server/money.js');
+const { mapOrder } = await import('../server/integrations/shopify.js');
 
 // Calls to *.myshopify.com go to this fake; everything else (the test client) goes to the real fetch.
 const realFetch = globalThis.fetch;
@@ -245,4 +246,14 @@ test('clearing sample data removes sample abandoned checkouts and pack contents'
   assert.equal((await owner.post('/sample', { action: 'clear' })).status, 200);
   assert.equal((await db.one("select count(*)::int n from abandoned_checkouts where source = 'sample'")).n, 0);
   assert.equal((await db.one("select count(*)::int n from pack_components")).n, 0);
+});
+
+test('shipping paid after discounts: null when Shopify sends no amount; 0 only for real free shipping', () => {
+  const base = { id: 'gid://shopify/Order/9', name: '#9', createdAt: '2026-12-01T10:00:00Z', totalShippingPriceSet: { shopMoney: { amount: '75.0' } }, totalPriceSet: { shopMoney: { amount: '100.0' } } };
+  assert.equal(mapOrder({ ...base }).order.shipping_paid, null, 'field absent');
+  assert.equal(mapOrder({ ...base, currentShippingPriceSet: {} }).order.shipping_paid, null, 'no shop money');
+  assert.equal(mapOrder({ ...base, currentShippingPriceSet: { shopMoney: {} } }).order.shipping_paid, null, 'no amount');
+  assert.equal(mapOrder({ ...base, currentShippingPriceSet: { shopMoney: { amount: '' } } }).order.shipping_paid, null, 'empty amount');
+  assert.equal(mapOrder({ ...base, currentShippingPriceSet: { shopMoney: { amount: '0.0' } } }).order.shipping_paid, 0, 'real free shipping');
+  assert.equal(mapOrder({ ...base, currentShippingPriceSet: { shopMoney: { amount: '60.0' } } }).order.shipping_paid, 6000);
 });

@@ -76,5 +76,10 @@ export function govOf(text, code, aliases) {
   const t = norm(text);
   if (!t) return null;
   const alias = aliases instanceof Map ? aliases.get(t) : null;
-  return alias ?? BY_TEXT.get(t) ?? null;
+  const exact = alias ?? BY_TEXT.get(t);
+  if (exact) return exact;
+  // A governorate name as a whole word or phrase inside the text ("New Cairo", "Cairo, Egypt"). Two or more: ambiguous, null.
+  const padded = ` ${t} `;
+  const inside = new Set([...BY_TEXT].filter(([w]) => padded.includes(` ${w} `)).map(([, key]) => key));
+  return inside.size === 1 ? [...inside][0] : null;
 }

@@ -105,7 +105,7 @@ export function mapOrder(n) {
     financial_status: n.displayFinancialStatus?.toLowerCase() || null, fulfillment_status: n.displayFulfillmentStatus?.toLowerCase() || null,
     cancelled_at: n.cancelledAt || null, cancel_reason: n.cancelReason || null, test: !!n.test,
     subtotal, discounts: money(n.totalDiscountsSet), shipping: money(n.totalShippingPriceSet), tax: money(n.totalTaxSet),
-    shipping_paid: n.currentShippingPriceSet ? money(n.currentShippingPriceSet) : null, // after shipping discounts and refunds
+    shipping_paid: n.currentShippingPriceSet?.shopMoney?.amount != null && n.currentShippingPriceSet.shopMoney.amount !== '' ? money(n.currentShippingPriceSet) : null, // after shipping discounts and refunds; null when Shopify sends no amount
     province_code: n.shippingAddress?.provinceCode || null,
     total: money(n.totalPriceSet), refunded: money(n.totalRefundedSet), discount_codes: n.discountCodes || [],
     customer_id: gid(n.customer?.id), customer_name: n.customer?.displayName || null,

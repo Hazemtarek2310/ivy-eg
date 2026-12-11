@@ -15,6 +15,7 @@ const { bootstrap } = await import('../server/app.js');
 const { govOf } = await import('../server/governorates.js');
 const { loadCourierData, courierFor, orderFee, migrateCouriersOnce } = await import('../server/couriers.js');
 const { govKey } = await import('../server/ordermoney.js');
+const { copyOrderMoneyToCouriers } = await import('../server/couriers.js');
 const { mapOrder } = await import('../server/integrations/shopify.js');
 
 const fixtures = JSON.parse(fs.readFileSync(new URL('./fixtures/shopify.json', import.meta.url)));
@@ -51,9 +52,18 @@ test('govOf: names in English and Arabic, codes, and aliases; unknown text is nu
 });
 
 test('govOf covers every text the old govKey matched (same key)', () => {
-  for (const t of ['Cairo', 'Giza', 'Al Jizah', 'Alexandria', 'دمياط', 'القاهرة', 'الجيزة', 'الإسكندرية']) {
+  const old = ['Cairo', 'Giza', 'Al Jizah', 'Alexandria', 'دمياط', 'القاهرة', 'الجيزة', 'الإسكندرية', 'New Cairo', 'Cairo, Egypt',
+    'Alexandria City', 'Alex', 'Giza Governorate', 'Jiza', 'الاسكندرية', 'دمياط الجديدة', 'القاهرة الجديدة', 'Damiet', 'Alexandria Governorate'];
+  for (const t of old) {
+    assert.ok(govKey(t), `the old regex matches ${t}`);
     assert.equal(govOf(t, null, new Map()), govKey(t), t);
   }
+});
+
+test('govOf: a text naming two governorates is ambiguous and maps to null', () => {
+  assert.equal(govOf('Cairo Giza', null, new Map()), null);
+  assert.equal(govOf('Alexandria, Damietta', null, new Map()), null);
+  assert.equal(govOf('Narnia', null, new Map()), null, 'nothing named');
 });
 
 const ACC = 1, BOS = 2;
@@ -134,7 +144,14 @@ test('migration copies the settings into the courier tables (Cairo at 80 EGP her
   assert.equal(d.inUse.find((u) => u.courier_id === acc.id).from_date, '2000-01-01');
   assert.equal(d.inUse.some((u) => u.courier_id === bos.id), false, 'Bosta is not in use (no switch date)');
   assert.equal(bos.cod_fee_bp, 0);
-  assert.equal(await migrateCouriersOnce({}), false, 'runs once: the flag is set');
+  assert.equal(await migrateCouriersOnce(async () => ({})), false, 'runs once: the flag is set');
+  // two instances at once: both calls finish, and the in-use row for a date is not duplicated
+  const ss = { fees: { cairo: 8000 }, bosta: { from: '2026-12-05', fees: { cairo: 6500 }, cod_fee_bp: 100 } };
+  await copyOrderMoneyToCouriers(ss, db);
+  await copyOrderMoneyToCouriers(ss, db);
+  const inUse = await db.rows("select from_date::text d from courier_in_use where from_date = '2026-12-05'");
+  assert.equal(inUse.length, 1, 'copying again changes nothing duplicated');
+  assert.equal(Number((await db.one("select delivery_fee from courier_rates r join couriers c on c.id = r.courier_id where c.name = 'Bosta' and r.gov = 'cairo' and r.effective_from = '2026-12-05'")).delivery_fee), 6500);
 });
 
 test('Shopify mapping reads the shipping paid after discounts and the province code', () => {
