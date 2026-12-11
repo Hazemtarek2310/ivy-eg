@@ -11,6 +11,7 @@ import { PURPOSES, GIFT_PURPOSES, PURPOSE_LABELS, sqlValid, sqlSale, sqlGift } f
 import { creatorTotals } from '../creators.js';
 import { stuckWithCourier } from '../shipments.js';
 import { recomputeProductCosts } from '../roundcost.js';
+import { orderMoneySettings } from '../ordermoney.js';
 
 const r = Router();
 
@@ -152,8 +153,12 @@ r.get('/dashboard', need('dashboard:read'), h(async (req) => {
     cash = { total: accts.reduce((s, a) => s + a.balance, 0), accounts: accts.map(({ id, name, kind, balance }) => ({ id, name, kind, balance })) };
   }
   const sample = (await db.one("select count(*)::int n from orders where source = 'sample'")).n > 0;
+  // Automatic order money status for the Overview line: on/off, the Cairo day it was switched on, the last run that worked.
+  const om = await orderMoneySettings();
+  const lastRun = await db.one("select started_at from sync_runs where integration = 'order_money' and ok order by started_at desc limit 1");
+  const order_money = { on: !!om.on, from: om.from ? cairoDate(om.from) : null, last_run_at: lastRun?.started_at ?? null };
   return {
-    from, to, prev: { from: prevFrom, to: prevTo }, kpis: cur, prev_kpis: prev, days,
+    from, to, prev: { from: prevFrom, to: prevTo }, kpis: cur, prev_kpis: prev, days, order_money,
     top_products: [...prod.values()].sort((a, b) => b.revenue - a.revenue).slice(0, 8),
     governorates: [...gov.values()].sort((a, b) => b.orders - a.orders),
     unfulfilled, to_classify: toClassify, stuck_with_courier: stuckCourier, alerts, cash, sample,

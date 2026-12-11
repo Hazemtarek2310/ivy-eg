@@ -115,9 +115,25 @@ async function candidateOrders(s) {
       or exists (select 1 from transactions t where t.order_id = o.id and t.reference like 'auto:%' and t.deleted_at is null)`, [since]);
 }
 
-/** Bring the automatic rows in line with the orders. Returns counts, what the courier holds, and flagged orders. */
-/** dry: work out what would change (and what the courier holds) without writing anything. */
+/**
+ * Bring the automatic rows in line with the orders. Returns counts, what the courier holds, and flagged orders.
+ * dry: work out what would change (and what the courier holds) without writing anything, and without a sync_runs row.
+ * A real run while on is logged in sync_runs (integration 'order_money'); the dashboard shows the last one that worked.
+ */
 export async function syncOrderMoney({ today = cairoDate(), dry = false } = {}) {
+  if (dry || !(await orderMoneySettings()).on) return runOrderMoney({ today, dry });
+  const run = await db.one("insert into sync_runs(integration) values ('order_money') returning id");
+  try {
+    const res = await runOrderMoney({ today, dry });
+    await db.query('update sync_runs set finished_at = now(), ok = true, stats = $1 where id = $2', [JSON.stringify({ added: res.added, changed: res.changed, removed: res.removed }), run.id]);
+    return res;
+  } catch (e) {
+    await db.query('update sync_runs set finished_at = now(), ok = false, error = $1 where id = $2', [e.message, run.id]);
+    throw e;
+  }
+}
+
+async function runOrderMoney({ today, dry }) {
   const s = await orderMoneySettings();
   const res = { added: 0, changed: 0, removed: 0, skipped_closed: 0, holding: [], flagged: [] };
   if (!s.on) return { ...res, off: true };

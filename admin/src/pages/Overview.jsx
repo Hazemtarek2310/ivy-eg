@@ -1,5 +1,5 @@
 import { useCallback, useState } from 'react';
-import { useApi, put, money, num, pct, ratio, qs, usePref, fmtDate, today, addDays, toEgp } from '../lib.js';
+import { useApi, put, money, num, pct, ratio, qs, usePref, fmtDate, fmtTime, today, addDays, toEgp } from '../lib.js';
 import { toneOf, Card, Stat, Btn, Empty, Loading, ErrorBox, RangePicker, resolveRange, PageActions, Icon, Banner, Modal, Field, Input, MoneyInput, useToast, useSession } from '../ui.jsx';
 import { TimeChart, HBars, Progress } from '../charts.jsx';
 
@@ -46,6 +46,13 @@ function Body({ d, can }) {
         <Banner tone="warn">You are looking at <strong>sample data</strong>. Connect Shopify in <a href="#/settings/integrations">Settings → Integrations</a> to see your real orders, then clear the sample data there.</Banner>
       )}
 
+      {d.order_money && can('money:read') && (
+        <p className="muted" style={{ margin: '0 0 12px', fontSize: 13.5 }}>
+          Automatic order money: {d.order_money.on
+            ? <>on since {fmtDate(d.order_money.from)} · last run {d.order_money.last_run_at ? fmtTime(d.order_money.last_run_at) : 'not yet'}</>
+            : <>off · <a href="#/accounts">Switch it on in Cash &amp; accounts</a></>}
+        </p>
+      )}
       <div className="grid g4">
         <Stat label="Revenue" value={money(k.revenue)} delta={change(k.revenue, p.revenue)} foot={prevLabel} title="Net sales after discounts and refunds, plus shipping charged" spark={d.days.map((x) => x.revenue)} />
         <Stat label="Orders" value={num(k.orders)} delta={change(k.orders, p.orders)} foot={`${num(k.units)} items`} spark={d.days.map((x) => x.orders)} />

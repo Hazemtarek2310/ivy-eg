@@ -13,6 +13,7 @@ const PAGES = {
   accounts: lazy(() => import('./pages/Accounts.jsx')),
   partners: lazy(() => import('./pages/Partners.jsx')),
   courier: lazy(() => import('./pages/Courier.jsx')),
+  couriers: lazy(() => import('./pages/Couriers.jsx')),
   marketing: lazy(() => import('./pages/Marketing.jsx')),
   reports: lazy(() => import('./pages/Reports.jsx')),
   planning: lazy(() => import('./pages/Planning.jsx')),
@@ -31,7 +32,8 @@ const NAV = [
     { id: 'expenses', label: 'Expenses', icon: 'receipt', perm: 'expenses:read', badge: 'pending' },
     { id: 'accounts', label: 'Cash & accounts', icon: 'wallet', perm: 'money:read' },
     { id: 'partners', label: 'Partners', icon: 'users', perm: 'money:read' },
-    { id: 'courier', label: 'Courier & COD', icon: 'truck', perm: 'money:read' },
+    { id: 'courier', label: 'Shipments & COD', icon: 'truck', perm: 'money:read' },
+    { id: 'couriers', label: 'Couriers & rates', icon: 'truck', perm: 'money:read' },
     { id: 'reports', label: 'Reports & P&L', icon: 'chart', perm: 'reports:read' },
   ] },
   { group: 'Grow', items: [

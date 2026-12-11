@@ -1,10 +1,8 @@
 // Cash & accounts → Automatic order money: InstaPay orders into the InstaPay account, COD orders through the courier
 // (collected on delivery, delivery fee, transfer N working days later). Settings, what the courier holds now, flags.
 import { useState } from 'react';
-import { useApi, put, post, money, num, fmtDate, toEgp, notifyChanged } from '../lib.js';
-import { Card, Stat, Btn, Badge, Banner, Loading, ErrorBox, Field, Input, Select, MoneyInput, Table, useToast, useConfirm, useSession } from '../ui.jsx';
-
-const GOVS = [['cairo', 'Cairo'], ['giza', 'Giza'], ['alexandria', 'Alexandria'], ['damietta', 'Damietta']];
+import { useApi, put, post, money, num, fmtDate, notifyChanged } from '../lib.js';
+import { Card, Stat, Btn, Badge, Banner, Loading, ErrorBox, Field, Input, Select, Table, useToast, useConfirm, useSession } from '../ui.jsx';
 
 export default function OrderMoneyCard({ onChanged }) {
   const { can } = useSession();
@@ -55,7 +53,7 @@ export default function OrderMoneyCard({ onChanged }) {
       {flagged.length > 0 && (
         <div style={{ marginTop: 12 }}>
           <Banner tone="warn">
-            {flagged.length} delivered order{flagged.length > 1 ? 's are' : ' is'} in a governorate with no courier fee set ({[...new Set(flagged.map((f) => f.governorate || 'unknown'))].join(', ')}), so no fee was taken off. Set its price in Settings below.
+            {flagged.length} delivered order{flagged.length > 1 ? 's are' : ' is'} in a governorate with no courier fee set ({[...new Set(flagged.map((f) => f.governorate || 'unknown'))].join(', ')}), so no fee was taken off. Set its price on <a href="#/couriers">Couriers &amp; rates</a>.
           </Banner>
         </div>
       )}
@@ -64,9 +62,8 @@ export default function OrderMoneyCard({ onChanged }) {
         <div className="row" style={{ gap: 18, flexWrap: 'wrap', fontSize: 13.5 }}>
           <span><span className="faint">InstaPay account:</span> {acc(s.instapay_account_id)}</span>
           <span><span className="faint">Courier account:</span> {acc(s.courier_account_id)}</span>
-          <span><span className="faint">Fees:</span> {GOVS.map(([k, l]) => `${l} ${s.fees[k] == null ? '—' : money(s.fees[k])}`).join(' · ')} · Other {s.other_fee == null ? 'not set' : money(s.other_fee)}</span>
           <span><span className="faint">Transfer after:</span> {s.working_days} working days (Fri and Sat off)</span>
-          {s.bosta?.from && <span><span className="faint">Bosta from {fmtDate(s.bosta.from)}:</span> {GOVS.map(([k, l]) => `${l} ${s.bosta.fees?.[k] == null ? '—' : money(s.bosta.fees[k])}`).join(' · ')} · Other {s.bosta.other_fee == null ? 'not set' : money(s.bosta.other_fee)}{s.bosta.cod_fee_bp ? ` + ${s.bosta.cod_fee_bp / 100}% of the cash` : ''}</span>}
+          <span><a href="#/couriers">Courier prices: Couriers &amp; rates</a></span>
           {s.on && s.from && <span><span className="faint">Since:</span> {fmtDate(s.from)}</span>}
         </div>
       </dl>
@@ -111,23 +108,15 @@ function SettingsForm({ s, accounts, onSaved }) {
   const [f, setF] = useState({
     instapay_account_id: s.instapay_account_id ? String(s.instapay_account_id) : String(accounts.find((a) => a.kind === 'instapay')?.id || ''),
     courier_account_id: s.courier_account_id ? String(s.courier_account_id) : String(accounts.find((a) => a.kind === 'courier')?.id || ''),
-    fees: Object.fromEntries(GOVS.map(([k]) => [k, toEgp(s.fees[k])])),
-    other_fee: toEgp(s.other_fee),
     working_days: String(s.working_days ?? 3),
-    bosta: {
-      from: s.bosta?.from || '',
-      fees: Object.fromEntries(GOVS.map(([k]) => [k, toEgp(s.bosta?.fees?.[k])])),
-      other_fee: toEgp(s.bosta?.other_fee),
-      cod_fee_pct: s.bosta?.cod_fee_bp ? String(s.bosta.cod_fee_bp / 100) : '',
-    },
   });
-  const setB = (k, val) => setF((x) => ({ ...x, bosta: { ...x.bosta, [k]: val } }));
   const [busy, setBusy] = useState(false);
   async function submit(e) {
     e.preventDefault();
     setBusy(true);
     try {
-      await put('/order-money/settings', { ...f, instapay_account_id: Number(f.instapay_account_id) || null, courier_account_id: Number(f.courier_account_id) || null });
+      // Only accounts and working days are sent. Courier prices live on Couriers & rates, so saving here never touches them.
+      await put('/order-money/settings', { instapay_account_id: Number(f.instapay_account_id) || null, courier_account_id: Number(f.courier_account_id) || null, working_days: f.working_days });
       toast('Saved');
       onSaved();
     } catch (err) { toast(err.message, 'bad'); setBusy(false); }
@@ -140,38 +129,14 @@ function SettingsForm({ s, accounts, onSaved }) {
       <Field label="Courier account" hint="The account for cash the courier holds (Courier (COD held)).">
         <Select required placeholder="Choose" options={opts} value={f.courier_account_id} onChange={(e) => setF((x) => ({ ...x, courier_account_id: e.target.value }))} />
       </Field>
-      {GOVS.map(([k, l]) => (
-        <Field key={k} label={`Courier fee: ${l} (EGP)`}>
-          <MoneyInput value={f.fees[k]} onChange={(e) => setF((x) => ({ ...x, fees: { ...x.fees, [k]: e.target.value } }))} />
-        </Field>
-      ))}
-      <Field label="Courier fee: other governorates (EGP)" hint="Leave empty if you don't know it yet; those orders are flagged.">
-        <MoneyInput value={f.other_fee} onChange={(e) => setF((x) => ({ ...x, other_fee: e.target.value }))} />
-      </Field>
       <Field label="Transfer after (working days)" hint="Friday and Saturday are not counted.">
         <Input type="number" min="0" max="30" inputMode="numeric" value={f.working_days} onChange={(e) => setF((x) => ({ ...x, working_days: e.target.value }))} />
       </Field>
       <div className="full" style={{ borderTop: '1px solid var(--border)', paddingTop: 14 }}>
-        <h3 style={{ margin: '0 0 4px', fontSize: 14 }}>Moving to Bosta</h3>
         <p className="faint" style={{ margin: 0, fontSize: 13 }}>
-          Orders handed to the courier on or after this date use Bosta's prices below; earlier orders keep the fees above. Leave the date empty until you start shipping with Bosta.
-          A governorate with no Bosta price is flagged, never guessed.
+          Courier fees, Bosta prices, return fees and the cash-collection % are set on <a href="#/couriers">Couriers &amp; rates</a>, with the day each price starts.
         </p>
       </div>
-      <Field label="First day with Bosta">
-        <Input type="date" value={f.bosta.from} onChange={(e) => setB('from', e.target.value)} />
-      </Field>
-      <Field label="Bosta cash-collection fee (%)" hint="Bosta's fee on the cash it collects, if your contract has one. Example: 1">
-        <Input inputMode="decimal" value={f.bosta.cod_fee_pct} onChange={(e) => setB('cod_fee_pct', e.target.value)} />
-      </Field>
-      {GOVS.map(([k, l]) => (
-        <Field key={`b-${k}`} label={`Bosta price: ${l} (EGP)`}>
-          <MoneyInput value={f.bosta.fees[k]} onChange={(e) => setB('fees', { ...f.bosta.fees, [k]: e.target.value })} />
-        </Field>
-      ))}
-      <Field label="Bosta price: other governorates (EGP)">
-        <MoneyInput value={f.bosta.other_fee} onChange={(e) => setB('other_fee', e.target.value)} />
-      </Field>
       <div className="full row end"><Btn kind="primary" type="submit" disabled={busy}>{busy ? 'Saving…' : 'Save settings'}</Btn></div>
     </form>
   );
