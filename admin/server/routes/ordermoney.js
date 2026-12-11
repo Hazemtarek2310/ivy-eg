@@ -49,7 +49,8 @@ r.put('/order-money/settings', need('money:write'), h(async (req) => {
     next.on = on;
   }
   await saveOrderMoneySettings(next);
-  // Until the Couriers page edits the prices: the fee fields and the Bosta block also go into the courier tables.
+  // Kept for old API callers and tests (bosta.test.js sends the fee fields here): the fee and Bosta blocks still go into
+  // the courier tables when sent. The settings screen no longer sends them; Couriers & rates edits the prices.
   await db.tx((q) => copyOrderMoneyToCouriers(next, q, { accurate: !!b.fees || b.other_fee !== undefined, bosta: !!b.bosta }));
   await audit(req, 'update', 'settings', 'order_money', { before: cur, after: next });
   const status = next.on ? await syncOrderMoney().catch((e) => ({ error: e.message })) : null;

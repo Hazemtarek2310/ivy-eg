@@ -201,13 +201,21 @@ export async function shippingProfitReport({ from, to }) {
   const totals = { delivered: 0, returned: 0, paid: 0, cost: 0, profit: 0, unknown_orders: 0, unknown_paid: 0 };
   const byGov = new Map(); const orders = []; const overcharged = [];
   let lost = 0; let withCourier = 0;
+  const waiting = []; // still with the courier: listed, no profit counted yet (spec C3)
   for (const o of rows) {
     const ship = shipmentGroup(o, courierRow(o));
     const isLost = ship.group === 'with_courier' && ship.source === 'statement' && o.statement_status === 'lost';
     let outcome;
     if (ship.group === 'delivered') outcome = 'delivered';
     else if (ship.group === 'returned' || isLost) outcome = 'returned';
-    else { if (ship.group === 'with_courier') withCourier++; continue; } // not delivered yet: listed as still with the courier
+    else {
+      if (ship.group === 'with_courier') {
+        withCourier++;
+        const fw = orderFee({ ...o, statement_fee: null }, data, { outcome: 'delivered' }); // only the governorate and courier are needed here
+        waiting.push({ id: o.id, name: o.name, handed_over: handoverOf(o), gov: fw.gov, courier: data.couriers.find((c) => c.id === fw.courier_id)?.name ?? null });
+      }
+      continue;
+    }
     if (isLost) lost++;
     let statementFee = null;
     if (o.sf_fee != null) {
@@ -243,7 +251,7 @@ export async function shippingProfitReport({ from, to }) {
   orders.sort((a, b) => (a.unknown - b.unknown) || ((a.profit ?? 0) - (b.profit ?? 0)) || String(a.id).localeCompare(String(b.id)));
   overcharged.sort((a, b) => b.charged - b.agreed - (a.charged - a.agreed));
   return {
-    from, to, totals, with_courier: withCourier, lost, overcharged,
+    from, to, totals, with_courier: withCourier, waiting: waiting.sort((a, b) => String(a.handed_over).localeCompare(String(b.handed_over)) || String(a.id).localeCompare(String(b.id))), lost, overcharged,
     // avg_paid / avg_cost: over the known orders of the governorate, rounded half up (null with no known order).
     by_gov: [...byGov.values()].map((g) => ({ ...g, avg_paid: g.orders ? Math.round(g.paid / g.orders) : null, avg_cost: g.orders ? Math.round(g.cost / g.orders) : null }))
       .sort((a, b) => a.profit - b.profit),

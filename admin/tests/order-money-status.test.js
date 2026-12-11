@@ -12,7 +12,7 @@ process.env.ADMIN_EMAIL = 'owner@test.local';
 process.env.ADMIN_PASSWORD = 'owner-password-123';
 const { connect, db } = await import('../server/db.js');
 const { createApp, bootstrap } = await import('../server/app.js');
-const { syncOrderMoney } = await import('../server/ordermoney.js');
+const { syncOrderMoney, orderMoneySettings, saveOrderMoneySettings } = await import('../server/ordermoney.js');
 const { cairoDate } = await import('../server/money.js');
 
 let server, base, cookie = '';
@@ -62,11 +62,21 @@ test('switching on logs one real run; the dashboard shows on, the Cairo day and 
   assert.ok(last.finished_at);
 });
 
-test('a failed run is logged as not ok and does not count as the last run', async () => {
+test('a failed run is logged as not ok with its error, and does not count as the last run', async () => {
   const before = (await call('GET', '/dashboard')).body.order_money.last_run_at;
-  await db.query("insert into sync_runs(integration, started_at, finished_at, ok, error) values ('order_money', now() + interval '1 hour', now(), false, 'boom')");
-  assert.equal((await call('GET', '/dashboard')).body.order_money.last_run_at, before);
-  await db.query("delete from sync_runs where error = 'boom'");
+  const good = await orderMoneySettings();
+  // Point the courier account at a missing id: the real run throws (ordermoney.js catch), so the row must record it.
+  await saveOrderMoneySettings({ ...good, courier_account_id: 999999 });
+  try {
+    await assert.rejects(syncOrderMoney(), /Choose the InstaPay and courier accounts/);
+  } finally {
+    await saveOrderMoneySettings(good);
+  }
+  const failed = await db.one("select ok, error, finished_at from sync_runs where integration = 'order_money' order by started_at desc, id desc limit 1");
+  assert.equal(failed.ok, false);
+  assert.match(failed.error, /Choose the InstaPay and courier accounts/);
+  assert.ok(failed.finished_at);
+  assert.equal((await call('GET', '/dashboard')).body.order_money.last_run_at, before, 'the failed run is not the last run');
 });
 
 test('saving the settings screen with working days only leaves courier prices and in-use days unchanged', async () => {

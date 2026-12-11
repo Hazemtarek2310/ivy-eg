@@ -288,6 +288,8 @@ describe('Couriers API', () => {
     assert.deepEqual(r.body.totals, { delivered: 4, returned: 1, paid: 31500, cost: 46605, profit: -15105, unknown_orders: 1, unknown_paid: 10500 });
     assert.equal(r.body.lost, 1);
     assert.equal(r.body.with_courier, 1);
+    assert.deepEqual(r.body.waiting.map((w) => [w.id, w.handed_over, w.gov, w.courier]), [['h-with-courier', '2026-12-10', 'cairo', 'Bosta']], 'still with the courier: listed, no profit');
+    assert.equal('profit' in r.body.waiting[0], false);
     assert.equal(r.body.orders.find((o) => o.id === 'a-plus30').profit, 3000);
     assert.equal(r.body.orders.find((o) => o.id === 'b-bosta').profit, 2895);
     assert.equal(r.body.orders.find((o) => o.id === 'c-free').profit, -7500);

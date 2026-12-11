@@ -216,7 +216,7 @@ function RateModal({ courier, gov, rates, onClose, onSaved }) {
       <form className="form" onSubmit={save} style={{ display: 'grid', gap: 12 }}>
         {err && <Banner tone="bad">{err}</Banner>}
         <p className="faint" style={{ margin: 0, fontSize: 13 }}>
-          Price in force today: delivery {egp(cur.delivery_fee)}, return {egp(cur.return_fee)}.
+          Price now: delivery {egp(cur.delivery_fee)}, return {egp(cur.return_fee)}.
           Orders handed to the courier on or after the day you choose use the new price; earlier orders keep the old one.
         </p>
         <Field label="Delivery fee (EGP)"><Input inputMode="decimal" value={f.delivery} onChange={(e) => setF((x) => ({ ...x, delivery: e.target.value }))} /></Field>
@@ -301,11 +301,12 @@ function ProfitCard({ version }) {
       {loading && !data && <Loading rows={3} />}
       {data && (
         <>
-          <div className="grid g4">
+          <div style={{ display: 'grid', gap: 14, gridTemplateColumns: 'repeat(auto-fit, minmax(170px, 1fr))' }}>
             <Stat label="Delivered" value={num(t.delivered)} foot={`${num(t.returned)} returned · ${num(data.lost)} lost · ${num(data.with_courier)} still with the courier`} />
             <Stat label="Shipping paid" value={money(t.paid, { cents: true })} />
             <Stat label="Courier cost" value={money(t.cost, { cents: true })} />
             <Stat label="Shipping profit" tone={toneOf(t.profit)} value={profitText(t.profit)} foot={t.profit < 0 ? 'loss' : t.profit > 0 ? 'profit' : null} />
+            <Stat label="Fee unknown" value={num(t.unknown_orders)} foot={t.unknown_orders ? `${money(t.unknown_paid, { cents: true })} paid by customers · not counted` : 'every order has a fee'} />
           </div>
           {t.unknown_orders > 0 && (
             <div style={{ marginTop: 12 }}>
@@ -347,6 +348,20 @@ function ProfitCard({ version }) {
               ]}
             />
           </div>
+
+          <h3 style={{ margin: '18px 0 4px', fontSize: 14 }}>Still with the courier</h3>
+          <p className="faint" style={{ margin: '0 0 8px', fontSize: 13 }}>Handed over, not delivered or returned yet. No profit is counted until they are.</p>
+          <Table
+            rowKey={(w) => w.id}
+            rows={data.waiting}
+            empty="Nothing with the courier in this range"
+            columns={[
+              { key: 'name', label: 'Order', render: (w) => <strong>{w.name}</strong> },
+              { key: 'handed_over', label: 'Handed over', render: (w) => fmtDate(w.handed_over) },
+              { key: 'gov', label: 'Governorate', render: (w) => w.gov || '—' },
+              { key: 'courier', label: 'Courier', render: (w) => w.courier || '—' },
+            ]}
+          />
 
           <h3 style={{ margin: '18px 0 4px', fontSize: 14 }}>Overcharges</h3>
           <p className="faint" style={{ margin: '0 0 8px', fontSize: 13 }}>The courier's statement charged more than the agreed price, by over 1.00 EGP.</p>
