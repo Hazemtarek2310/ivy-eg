@@ -224,7 +224,7 @@ export function MonthBars({ months, values, height = 220, format = money, label 
   const n = months.length, slot = iw / n, bw = Math.min(28, slot * 0.6);
   const ticks = useMemo(() => [...new Set([lo < 0 ? lo : null, 0, hi].filter((t) => t != null))], [lo, hi]);
   // A value on each bar only where the bars are wide enough to hold it.
-  const showValues = slot >= 40;
+  const showValues = n <= 8 || slot >= 40;
   const monthName = (k, opt) => new Date(`${k}-15T12:00:00Z`).toLocaleDateString('en-GB', { ...opt, timeZone: 'UTC' });
   const toggle = <div className="chart-head"><TableToggle asTable={asTable} onToggle={() => setAsTable((x) => !x)} label={label} /></div>;
   if (!values.some((x) => x)) return <div className="chart" ref={ref}><div className="empty">Nothing recorded in this period yet</div></div>;
@@ -266,13 +266,26 @@ export function MonthBars({ months, values, height = 220, format = money, label 
  * every cell, so colour is never the only way to read it.
  * rows: [{ key, label, values: (number|null)[] }], columns: string[]
  */
-export function Heatmap({ rows, columns, format = (x) => String(x), empty = 'No data in this period', label, cellLabel }) {
+export function Heatmap({ rows, columns, format = (x) => String(x), empty = 'No data in this period', label = 'Heatmap', cellLabel }) {
   const [hover, setHover] = useState(null);
+  const [asTable, setAsTable] = useState(false);
   const all = rows.flatMap((r) => r.values.filter((x) => x != null));
   if (!rows.length || !all.length) return <div className="empty">{empty}</div>;
   const max = Math.max(...all, 0) || 1;
   const step = (v) => (v == null ? null : Math.min(5, Math.ceil((v / max) * 5)));
+  const toggle = <div className="chart-head"><TableToggle asTable={asTable} onToggle={() => setAsTable((x) => !x)} label={label} /></div>;
+  if (asTable) {
+    return (
+      <div>
+        {toggle}
+        <ValueTable label={label} columns={[{ label: 'Row' }, ...columns.map((c) => ({ label: c, align: 'r' }))]}
+          rows={rows.map((r) => [r.label, ...r.values.map((v) => (v == null ? '—' : format(v)))])} />
+      </div>
+    );
+  }
   return (
+    <div>
+      {toggle}
     <div className="table-wrap heat-wrap">
       <table className="heat" aria-label={label}>
         <thead><tr><th />{columns.map((c) => <th key={c} scope="col">{c}</th>)}</tr></thead>
@@ -288,6 +301,7 @@ export function Heatmap({ rows, columns, format = (x) => String(x), empty = 'No 
         ))}</tbody>
       </table>
       <div className="heat-scale" aria-hidden="true"><span>Low</span>{[1, 2, 3, 4, 5].map((s) => <i key={s} className={`heat-c s${s}`} />)}<span>High</span></div>
+    </div>
     </div>
   );
 }

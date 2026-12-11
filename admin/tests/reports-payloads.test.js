@@ -17,7 +17,7 @@ const { createApp, bootstrap } = await import('../server/app.js');
 const { seedReportsDataset, RANGE } = await import('./helpers/reports-dataset.js');
 
 const baseline = JSON.parse(fs.readFileSync(new URL('./fixtures/reports-payloads.json', import.meta.url)));
-let server, api, cur;
+let server, api, cur, sessionCookie = "";
 
 before(async () => {
   await connect({ memory: true });
@@ -27,7 +27,7 @@ before(async () => {
   let cookie = '';
   const call = async (method, p, body) => {
     const res = await fetch(base + p, { method, headers: { 'Content-Type': 'application/json', 'X-IVY-Admin': '1', ...(cookie ? { Cookie: cookie } : {}) }, body: body == null ? undefined : JSON.stringify(body) });
-    const set = res.headers.get('set-cookie'); if (set) cookie = set.split(';')[0];
+    const set = res.headers.get("set-cookie"); if (set) { cookie = set.split(";")[0]; sessionCookie = cookie; }
     return { status: res.status, body: await res.json().catch(() => null) };
   };
   api = { get: (p) => call('GET', p), post: (p, b) => call('POST', p, b), put: (p, b) => call('PUT', p, b) };
@@ -97,4 +97,26 @@ test('shipping profit is informational: it is not part of the P&L net profit', (
 
 test('the August payload is the loss month (the Monthly and Cash flow charts have a negative bar)', () => {
   assert.ok(cur.pnl_aug.pnl.net_profit < 0);
+});
+
+// The Exports tab's files (CSV and JSON) must be byte-for-byte the same as before the change.
+// tests/fixtures/reports-exports.json was recorded at HEAD d610b9f on the same dataset.
+test('every Reports export (CSV and JSON) is byte-for-byte unchanged', async () => {
+  const exp = JSON.parse(fs.readFileSync(new URL('./fixtures/reports-exports.json', import.meta.url)));
+  const q = `from=${RANGE.from}&to=${RANGE.to}`;
+  const jun = 'from=2026-06-01&to=2026-06-30';
+  const paths = {
+    'pnl-2026.csv': '/export/pnl?year=2026',
+    'pnl-2026.json': '/export/pnl?year=2026&format=json',
+    'transactions-all.csv': `/export/transactions?${q}`,
+    'transactions-all.json': `/export/transactions?${q}&format=json`,
+    'transactions-june.csv': `/export/transactions?${jun}`,
+    'orders-all.csv': `/export/orders?${q}`,
+    'orders-all.json': `/export/orders?${q}&format=json`,
+  };
+  for (const [name, p] of Object.entries(paths)) {
+    const res = await fetch(`http://127.0.0.1:${server.address().port}/api${p}`, { headers: { 'X-IVY-Admin': '1', Cookie: sessionCookie } });
+    assert.equal(res.status, 200, `${name} status`);
+    assert.equal(await res.text(), exp[name], `${name} changed`);
+  }
 });

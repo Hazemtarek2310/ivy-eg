@@ -178,9 +178,11 @@ export function Tabs({ value, onChange, tabs }) {
   }, [value, tabs.length]);
   const onScroll = (e) => { const r = e.currentTarget; r.classList.toggle('more-right', r.scrollLeft + r.clientWidth < r.scrollWidth - 2); r.classList.toggle('more-left', r.scrollLeft > 2); };
   return (
-    <div className="tabs" role="tablist" ref={ref} onScroll={onScroll}>
-      {tabs.map((t) => <button key={t.value} role="tab" aria-selected={value === t.value} onClick={() => onChange(t.value)}>{t.label}</button>)}
-      <span className="tabs-pill" ref={pill} aria-hidden="true" />
+    <div className="tabs-wrap">
+      <div className="tabs" role="tablist" ref={ref} onScroll={onScroll}>
+        {tabs.map((t) => <button key={t.value} role="tab" aria-selected={value === t.value} onClick={() => onChange(t.value)}>{t.label}</button>)}
+        <span className="tabs-pill" ref={pill} aria-hidden="true" />
+      </div>
     </div>
   );
 }
