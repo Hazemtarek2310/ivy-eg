@@ -42,7 +42,7 @@ export async function loadChain(t, productIds) {
     }
   }
   const manual = (await t.query(
-    `select product_id, effective_from, unit_cost, created_at from product_costs
+    `select product_id, effective_from, unit_cost, source, created_at from product_costs
      where source <> 'batch' and product_id = any($1::text[]) order by effective_from, created_at, id`, [productIds])).rows
     .map((m) => ({ product_id: m.product_id, effective_from: m.effective_from, unit_cost: Number(m.unit_cost) }));
   return { steps: costChain({ manual, receipts }), receipts, names };

@@ -1,3 +1,4 @@
+import { costContext, lineCost } from './costs.js';
 // Pure money logic. No database access here, so every rule is unit-tested in tests/money.test.js.
 // Amounts are integer piastres. Shares are basis points (10000 = 100%).
 
@@ -388,10 +389,9 @@ export const countsInAnalytics = countsAsSale;
  * income form the operating line "Gifts & seeding". `shipments` rows are { order_id, fee, return_fee, statement_date };
  * a shipment for a gift order moves its fees out of direct costs into that line.
  */
-export function profitAndLoss({ orders, items, costs, transactions, categories, shipments = [], from, to }) {
+export function profitAndLoss({ orders, items, costs, transactions, categories, shipments = [], from, to, ctx = null }) {
   const inRange = (d) => d >= from && d <= to;
-  const costsBy = new Map();
-  for (const c of costs) { if (!costsBy.has(c.product_id)) costsBy.set(c.product_id, []); costsBy.get(c.product_id).push(c); }
+  const cx = ctx ?? costContext({ costs });
   const itemsBy = new Map();
   for (const it of items) { if (!itemsBy.has(it.order_id)) itemsBy.set(it.order_id, []); itemsBy.get(it.order_id).push(it); }
   const ordersById = new Map(orders.map((o) => [o.id, o]));
@@ -407,10 +407,10 @@ export function profitAndLoss({ orders, items, costs, transactions, categories, 
       r.gifts_orders += 1;
       r.gifts_shipping_income += o.shipping;
       for (const it of itemsBy.get(o.id) || []) {
-        const units = it.quantity - (it.refunded_quantity || 0);
-        if (units <= 0) continue;
-        const unit = it.product_id ? costAt(costsBy.get(it.product_id), o.local_date) : null;
-        if (unit == null) r.gifts_missing_units += units; else r.gifts_product_cost += unit * units;
+        const lc = lineCost(it, o.local_date, cx);
+        if (lc.units <= 0) continue;
+        r.gifts_product_cost += lc.cost;
+        r.gifts_missing_units += lc.missingUnits;
       }
       continue;
     }
@@ -423,11 +423,11 @@ export function profitAndLoss({ orders, items, costs, transactions, categories, 
     r.shipping_income += o.shipping;
     r.refunds += o.refunded;
     for (const it of itemsBy.get(o.id) || []) {
-      const units = it.quantity - (it.refunded_quantity || 0);
-      if (units <= 0) continue;
-      if (!friends) r.units += units;
-      const unit = it.product_id ? costAt(costsBy.get(it.product_id), o.local_date) : null;
-      if (unit == null) r.cogs_missing_units += units; else r.cogs += unit * units;
+      const lc = lineCost(it, o.local_date, cx);
+      if (lc.units <= 0) continue;
+      if (!friends) r.units += lc.units;
+      r.cogs += lc.cost;
+      r.cogs_missing_units += lc.missingUnits;
     }
   }
   r.net_sales = r.gross_sales - r.discounts - r.refunds;

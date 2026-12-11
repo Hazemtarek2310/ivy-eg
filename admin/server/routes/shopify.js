@@ -5,6 +5,8 @@ import { db } from '../db.js';
 import { h, need, bad, notFound, v, audit, range } from '../http.js';
 import { cairoDate, costAt } from '../money.js';
 import { setSetting, getSetting } from '../settings.js';
+import { costContext, displayCost, SWITCH_KEY } from '../costs.js';
+import { recomputeProductCosts } from '../roundcost.js';
 import { packMix } from '../analytics.js';
 import { catalog, piecesBetween } from '../pieces.js';
 import { sqlSale, sqlValid } from '../purpose.js';
@@ -31,8 +33,9 @@ r.get('/packs', need('products:read'), h(async (req) => {
   const { products, variants, components } = await catalog();
   const byoIds = new Set((await db.rows(`select distinct product_id from order_items where product_id is not null and properties is not null
     and exists (select 1 from jsonb_object_keys(properties) k where k ~* '^item\\s*[0-9]+$')`)).map((x) => x.product_id));
-  const costs = await db.rows('select product_id, effective_from, unit_cost from product_costs');
+  const costs = await db.rows('select product_id, effective_from, unit_cost, source, created_at from product_costs');
   const costBy = new Map(); for (const c of costs) { if (!costBy.has(c.product_id)) costBy.set(c.product_id, []); costBy.get(c.product_id).push(c); }
+  const cx = costContext({ costs, switchDate: await getSetting(SWITCH_KEY, null) });
   const pieces = await piecesBetween(from, to, { purpose: 'sale' });
   const mix = packMix(pieces);
   const packs = products.filter((p) => byoIds.has(p.id) || PACK_RE.test(p.title)).map((p) => {
@@ -51,7 +54,8 @@ r.get('/packs', need('products:read'), h(async (req) => {
       if (lines.size && known.length === mine.length) suggested = Math.round(known.reduce((s, x) => s + x, 0) / lines.size);
     }
     const sold = pieces.filter((x) => x.pack_product_id === p.id);
-    return { id: p.id, title: p.title, kind, variants: vs.map((x) => ({ id: x.id, title: x.title })), components: comps, current_cost: costAt(costBy.get(p.id), today),
+    const current = displayCost({ productId: p.id, pack: kind, components: comps, ctx: cx, date: today });
+    return { id: p.id, title: p.title, kind, variants: vs.map((x) => ({ id: x.id, title: x.title })), components: comps, current_cost: current.unit_cost, ...(current.cost_note ? { cost_note: current.cost_note } : {}),
       suggested_cost: suggested, packs_sold: new Set(sold.map((x) => x.item_id)).size, pieces_sold: sold.reduce((s, x) => s + Math.max(0, x.units), 0) };
   });
   // Stock that Shopify still shows for pieces that already left inside packs (Shopify never deducted them).
@@ -115,7 +119,7 @@ r.delete('/packs/aliases', need('products:write'), h(async (req) => {
 // ---------------- Costs from Shopify ("Cost per item") ----------------
 r.get('/products/shopify-costs', need('costs:read'), h(async () => {
   const today = cairoDate();
-  const [products, variants, costs] = await Promise.all([db.rows('select id, title from products order by title'), db.rows('select product_id, title, shopify_cost from variants'), db.rows('select product_id, effective_from, unit_cost from product_costs')]);
+  const [products, variants, costs] = await Promise.all([db.rows('select id, title from products order by title'), db.rows('select product_id, title, shopify_cost from variants'), db.rows('select product_id, effective_from, unit_cost, source, created_at from product_costs')]);
   const rows = products.map((p) => {
     const vs = variants.filter((x) => x.product_id === p.id && x.shopify_cost != null);
     if (!vs.length) return null;
@@ -130,15 +134,19 @@ r.post('/products/import-shopify-costs', need('costs:write'), h(async (req) => {
   await assertNotBeforeClose(effective_from, 'Product costs');
   const only = Array.isArray(req.body.product_ids) ? req.body.product_ids.map(String) : null;
   const rows = await db.rows('select product_id, max(shopify_cost)::bigint cost from variants where shopify_cost is not null group by product_id');
-  let n = 0;
-  for (const x of rows) {
-    if (only && !only.includes(x.product_id)) continue;
-    await db.query(`insert into product_costs(product_id, effective_from, unit_cost, note, source) values ($1,$2,$3,'From Shopify cost per item','shopify')
-      on conflict (product_id, effective_from, source) do update set unit_cost = excluded.unit_cost, note = excluded.note`, [x.product_id, effective_from, x.cost]);
-    n++;
-  }
-  await audit(req, 'import_costs', 'product_costs', null, { effective_from, products: n });
-  return { imported: n };
+  // Imported costs move the averages of the rounds after them (spec A5), so the round rows are recomputed in the same transaction.
+  const ids = [];
+  await db.tx(async (t) => {
+    for (const x of rows) {
+      if (only && !only.includes(x.product_id)) continue;
+      await t.query(`insert into product_costs(product_id, effective_from, unit_cost, note, source) values ($1,$2,$3,'From Shopify cost per item','shopify')
+        on conflict (product_id, effective_from, source) do update set unit_cost = excluded.unit_cost, note = excluded.note`, [x.product_id, effective_from, x.cost]);
+      ids.push(x.product_id);
+    }
+    await recomputeProductCosts(t, ids, effective_from);
+  });
+  await audit(req, 'import_costs', 'product_costs', null, { effective_from, products: ids.length });
+  return { imported: ids.length };
 }));
 
 // ---------------- Connection check ("what your store sends") ----------------

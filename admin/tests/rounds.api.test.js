@@ -467,6 +467,42 @@ describe('rounds API', () => {
     assert.equal((await owner.get('/batches')).body.suppliers.find((x2) => x2.supplier === 'Two Lines Shop').owed, 100000);
   });
 
+  test('one pack order costs 36642 in the P&L, the order list and a creator\'s totals (spec B)', async () => {
+    const { setSetting } = await import('../server/settings.js');
+    await setSetting('cost_packs_from_pieces_from', '2026-12-01'); // explicit: never today's date
+    await db.query("insert into products(id, title, status, source) values ('cs-black','Cs Black boxer','active','manual'), ('cs-white','Cs White boxer','active','manual'), ('cs-pack','Build Your Own Pack (3 Pack)','active','manual')");
+    await db.query("insert into variants(id, product_id, title, price, source) values ('cs-black:m','cs-black','Black / M',80000,'manual'), ('cs-white:m','cs-white','White / M',80000,'manual'), ('cs-pack:d','cs-pack','Default Title',90000,'manual')");
+    await db.query("insert into product_costs(product_id, effective_from, unit_cost, source) values ('cs-black','2026-11-01',12321,'manual'), ('cs-white','2026-11-01',12000,'manual'), ('cs-pack','2026-11-01',30000,'manual')");
+    const inf = (await db.query("insert into influencers(name) values ('Cs Creator') returning id")).rows[0].id;
+    await db.query("insert into orders(id, name, created_at, local_date, subtotal, total, source, purpose, influencer_id) values ('cs-o1', '#cs1', '2026-12-20T10:00:00Z', '2026-12-20', 90000, 90000, 'shopify', 'ugc', $1)", [inf]);
+    await db.query("insert into order_items(id, order_id, product_id, variant_id, title, variant_title, quantity, price, refunded_quantity, properties) values ('cs-l1','cs-o1','cs-pack','cs-pack:d','Build Your Own Pack (3 Pack)', null, 1, 90000, 0, $1::jsonb)",
+      [JSON.stringify({ 'Item 1': 'Cs Black boxer (Black / M)', 'Item 2': 'Cs Black boxer (Black / M)', 'Item 3': 'Cs White boxer (White / M)' })]);
+
+    const pnl = (await owner.get('/reports/pnl?from=2026-12-20&to=2026-12-20')).body.pnl;
+    assert.equal(pnl.gifts_product_cost, 36642);
+    assert.equal(pnl.gifts_missing_units, 0);
+    const line = (await owner.get('/orders?from=2026-12-20&to=2026-12-20')).body.orders.find((o) => o.id === 'cs-o1');
+    assert.equal(line.cogs, 36642);
+    assert.equal(line.cogs_missing, false);
+    const creator = (await owner.get('/influencers')).body.influencers.find((i) => i.id === inf);
+    assert.equal(creator.product_cost, 36642);
+  });
+
+  test('R6: importing Shopify costs recomputes the rounds from its date (the round average moves to 12440)', async () => {
+    await pair('sh', { blackVariants: [['sh-black:d', null]], manual: { date: '2026-11-01', unit: '110.00' } });
+    await db.query("update variants set shopify_cost = 12000 where id = 'sh-black:d'");
+    const id = await round('Shopify import', [{ product_id: 'sh-black', planned: 300 }, { product_id: 'sh-white', planned: 200 }], restaurant('sh'));
+    assert.equal((await receive(id, '2026-12-15', [{ product_id: 'sh-black', good: 296, before: 40 }, { product_id: 'sh-white', good: 200, before: 0 }])).status, 200);
+    assert.deepEqual((await batchRows('sh-black')).map((x) => x.unit_cost), [12321]);
+    const imp = await owner.post('/products/import-shopify-costs', { effective_from: '2026-11-15', product_ids: ['sh-black'] });
+    assert.equal(imp.status, 200, JSON.stringify(imp.body));
+    assert.equal(imp.body.imported, 1);
+    assert.deepEqual((await batchRows('sh-black')).map((x) => x.unit_cost), [12440]);
+    assert.equal((await getRound(id)).costs.length, 5);
+    const out = (await db.query("select new_avg from batch_outputs where batch_id = $1 and product_id = 'sh-black'", [id])).rows[0];
+    assert.equal(Number(out.new_avg), 12440);
+  });
+
   test('CLOSED MONTH (keep last): an edit touching December is refused and nothing changes', async () => {
     await pair('cl', { manual: { date: '2026-11-01', unit: '110.00' } });
     const id = await round('Closed', [{ product_id: 'cl-black', planned: 300 }, { product_id: 'cl-white', planned: 200 }], restaurant('cl'));

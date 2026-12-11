@@ -2,11 +2,13 @@ import { Router } from 'express';
 import { db } from '../db.js';
 import { h, need, bad, notFound, v, audit, range, HttpError } from '../http.js';
 import { can } from '../auth.js';
-import { cairoDate, profitAndLoss, countsAsSale, countsInRevenue, costAt, accountBalances, monthRange } from '../money.js';
-import { getSetting } from '../settings.js';
+import { cairoDate, profitAndLoss, countsAsSale, countsInRevenue, accountBalances, monthRange, monthOf } from '../money.js';
+import { getSetting, setSetting } from '../settings.js';
+import { costContext, lineCost, displayCost, missingCostProducts, SWITCH_KEY } from '../costs.js';
+import { catalog } from '../pieces.js';
 import { assertOpen, assertNotBeforeClose, lockedMonths } from '../locks.js';
 import { PURPOSES, GIFT_PURPOSES, PURPOSE_LABELS, sqlValid, sqlSale, sqlGift } from '../purpose.js';
-import { creatorTotals, missingCostProducts } from '../creators.js';
+import { creatorTotals } from '../creators.js';
 import { stuckWithCourier } from '../shipments.js';
 import { recomputeProductCosts } from '../roundcost.js';
 
@@ -40,19 +42,21 @@ const addDays = (d, n) => { const x = new Date(`${d}T00:00:00Z`); x.setUTCDate(x
 const daysBetween = (a, b) => Math.round((Date.parse(`${b}T00:00:00Z`) - Date.parse(`${a}T00:00:00Z`)) / 86400_000);
 
 async function loadPnlInputs(from, to) {
-  const [shipments, orders, items, costs, transactions, categories] = await Promise.all([
+  const [shipments, orders, items, costs, transactions, categories, cat, switchDate] = await Promise.all([
     db.rows('select s.order_id, s.statement_id, s.fee, s.return_fee, st.statement_date from courier_shipments s join courier_statements st on st.id = s.statement_id where st.statement_date between $1 and $2', [from, to]),
     db.rows('select * from orders where local_date between $1 and $2', [from, to]),
     db.rows('select i.* from order_items i join orders o on o.id = i.order_id where o.local_date between $1 and $2', [from, to]),
-    db.rows('select product_id, effective_from, unit_cost from product_costs'),
+    db.rows('select product_id, effective_from, unit_cost, source, created_at from product_costs'),
     db.rows("select * from transactions where deleted_at is null and kind = 'expense' and date between $1 and $2", [from, to]),
     db.rows('select * from categories'),
+    catalog(),
+    getSetting(SWITCH_KEY, null),
   ]);
   // Gift orders that in-range shipments point to are needed to know their purpose, even when they were dated outside the range.
   const inRange = new Set(orders.map((o) => o.id));
   const outside = [...new Set(shipments.map((s) => s.order_id).filter((id) => id && !inRange.has(id)))];
   const giftsOutside = outside.length ? await db.rows('select * from orders where id = any($1::text[]) and purpose = any($2::text[])', [outside, GIFT_PURPOSES]) : [];
-  return { orders: [...orders, ...giftsOutside], items, costs, transactions, categories, shipments, from, to };
+  return { orders: [...orders, ...giftsOutside], items, costs, transactions, categories, shipments, from, to, ctx: costContext({ costs, catalog: cat, switchDate }) };
 }
 export async function pnl(from, to) { return profitAndLoss(await loadPnlInputs(from, to)); }
 
@@ -175,12 +179,12 @@ r.get('/orders', need('orders:read'), h(async (req) => {
   const showCost = can(req.user, 'costs:read');
   if (showCost && orders.length) {
     const ids = orders.map((o) => o.id);
-    const [items, costs] = await Promise.all([db.rows('select * from order_items where order_id = any($1)', [ids]), db.rows('select * from product_costs')]);
-    const byP = new Map(); for (const c of costs) { if (!byP.has(c.product_id)) byP.set(c.product_id, []); byP.get(c.product_id).push(c); }
+    const [items, costs, cat, switchDate] = await Promise.all([db.rows('select * from order_items where order_id = any($1)', [ids]), db.rows('select product_id, effective_from, unit_cost, source, created_at from product_costs'), catalog(), getSetting(SWITCH_KEY, null)]);
+    const cx = costContext({ costs, catalog: cat, switchDate });
     const byO = new Map(); for (const i of items) { if (!byO.has(i.order_id)) byO.set(i.order_id, []); byO.get(i.order_id).push(i); }
     for (const o of orders) {
       let cogs = 0, missing = false;
-      for (const i of byO.get(o.id) || []) { const u = costAt(byP.get(i.product_id), o.local_date); const n = i.quantity - i.refunded_quantity; if (u == null) missing = n > 0 || missing; else cogs += u * n; }
+      for (const i of byO.get(o.id) || []) { const lc = lineCost(i, o.local_date, cx); cogs += lc.cost; if (lc.missingUnits > 0) missing = true; }
       o.cogs = cogs; o.cogs_missing = missing; o.gross_profit = o.subtotal - o.discounts - o.refunded + o.shipping - cogs;
     }
   }
@@ -220,16 +224,19 @@ r.patch('/orders/:id', need('orders:write'), h(async (req) => {
 r.get('/products', need('products:read'), h(async (req) => {
   const today = cairoDate();
   const since = addDays(today, -29);
-  const [products, variants, costs, sold] = await Promise.all([
+  const [products, variants, costs, sold, components, switchDate] = await Promise.all([
     db.rows('select * from products order by title'),
     db.rows('select * from variants order by title'),
     db.rows('select * from product_costs order by effective_from'),
     db.rows(`select i.product_id, sum(i.quantity - i.refunded_quantity)::int units from order_items i join orders o on o.id = i.order_id
       where o.local_date >= $1 and ${sqlValid('o')} group by i.product_id`, [since]),
+    db.rows('select * from pack_components'),
+    getSetting(SWITCH_KEY, null),
   ]);
   const soldBy = new Map(sold.map((s) => [s.product_id, s.units]));
   const showCost = can(req.user, 'costs:read');
   const packs = await packProducts();
+  const cx = costContext({ costs, switchDate });
   return {
     products: products.map((p) => {
       const pack = packs.get(p.id) || null; // 'byo' | 'fixed' | null
@@ -237,11 +244,12 @@ r.get('/products', need('products:read'), h(async (req) => {
       const stock = !pack && vs.some((x) => x.inventory != null) ? vs.reduce((s, x) => s + (x.inventory || 0), 0) : null;
       const units30 = soldBy.get(p.id) || 0;
       const hist = costs.filter((c) => c.product_id === p.id);
-      const unit_cost = showCost ? costAt(hist, today) : undefined;
+      const dc = showCost ? displayCost({ productId: p.id, pack, components: components.filter((c) => c.pack_product_id === p.id), ctx: cx, date: today }) : null;
+      const unit_cost = dc?.unit_cost;
       const price = vs.length ? Math.max(...vs.map((x) => x.price)) : 0;
       return {
         ...p, pack, byo_pack: pack === 'byo', variants: vs, stock, units_30d: units30, days_of_stock: stock != null && units30 ? Math.round(stock / (units30 / 30)) : null, price,
-        ...(showCost ? { unit_cost, cost_history: hist, margin: unit_cost != null && price ? (price - unit_cost) / price : null, stock_value: unit_cost != null && stock != null ? unit_cost * stock : null } : {}),
+        ...(showCost ? { unit_cost, ...(dc.cost_note ? { cost_note: dc.cost_note } : {}), cost_history: hist, margin: unit_cost != null && price ? (price - unit_cost) / price : null, stock_value: unit_cost != null && stock != null ? unit_cost * stock : null } : {}),
       };
     }),
   };
@@ -260,14 +268,17 @@ r.post('/products', need('products:write'), h(async (req) => {
 // Products sold or gifted in the last 365 days that have no cost on the order date (the warning on Products & stock).
 r.get('/products/missing-costs', need('costs:read'), h(async () => {
   const since = addDays(cairoDate(), -365);
-  const [lines, costs, products] = await Promise.all([
-    db.rows(`select i.product_id, i.title, o.local_date, (i.quantity - i.refunded_quantity)::int units, o.purpose = any($2::text[]) gift
-      from order_items i join orders o on o.id = i.order_id where i.product_id is not null and o.local_date >= $1 and ${sqlValid('o')}`, [since, GIFT_PURPOSES]),
-    db.rows('select product_id, effective_from, unit_cost from product_costs'),
+  const [lines, costs, products, cat, switchDate] = await Promise.all([
+    db.rows(`select i.*, o.local_date, o.purpose = any($2::text[]) gift
+      from order_items i join orders o on o.id = i.order_id where o.local_date >= $1 and ${sqlValid('o')}`, [since, GIFT_PURPOSES]),
+    db.rows('select product_id, effective_from, unit_cost, source, created_at from product_costs'),
     db.rows('select id, title from products'),
+    catalog(),
+    getSetting(SWITCH_KEY, null),
   ]);
   const titles = new Map(products.map((p) => [p.id, p.title]));
-  return { products: missingCostProducts(lines.map((l) => ({ ...l, title: titles.get(l.product_id) ?? l.title })), costs) };
+  const ctx = costContext({ costs, catalog: cat, switchDate });
+  return { products: missingCostProducts(lines.map((l) => ({ ...l, title: titles.get(l.product_id) ?? l.title })), costs, ctx) };
 }));
 
 r.post('/products/:id/costs', need('costs:write'), h(async (req) => {
@@ -418,6 +429,39 @@ r.post('/ad-spend', need('marketing:write'), h(async (req) => {
   return { ok: true };
 }));
 
+// ---------------- Pack cost switch (spec B) ----------------
+// Months from the earlier of two dates to the current month (empty when the span starts after today).
+function monthSpan(a, b, today) {
+  const dates = [a, b].filter(Boolean).sort();
+  if (!dates.length) return [];
+  let [y, m] = monthOf(dates[0]).split('-').map(Number);
+  const [ey, em] = monthOf(today).split('-').map(Number);
+  const out = [];
+  while (y < ey || (y === ey && m <= em)) { out.push(`${y}-${String(m).padStart(2, '0')}`); if (++m > 12) { m = 1; y++; } }
+  return out;
+}
+r.get('/settings/cost-switch', need('costs:read'), h(async () => ({ date: await getSetting(SWITCH_KEY, null) })));
+r.put('/settings/cost-switch', need('costs:write'), h(async (req) => {
+  const date = v.date(req.body, 'date', { required: true });
+  const old = await getSetting(SWITCH_KEY, null);
+  const months = monthSpan(old, date, cairoDate());
+  // P&L COGS of each month in the span, under the old switch and under the new one.
+  const rows = [];
+  if (months.length) {
+    const inputs = await loadPnlInputs(monthRange(months[0]).from, monthRange(months.at(-1)).to);
+    for (const month of months) {
+      const { from, to } = monthRange(month);
+      const cogsUnder = (switchDate) => profitAndLoss({ ...inputs, from, to, ctx: costContext({ costs: inputs.costs, catalog: inputs.ctx.catalog, switchDate }) }).cogs;
+      rows.push({ month, before: cogsUnder(old), after: cogsUnder(date) });
+    }
+  }
+  if (req.body.dry === true) return { dry: true, date, months: rows };
+  await assertOpen(...months.map((m) => `${m}-01`));
+  await setSetting(SWITCH_KEY, date);
+  await audit(req, 'cost_switch', 'setting', SWITCH_KEY, { from: old, to: date });
+  return { date, months: rows };
+}));
+
 r.get('/influencers', need('marketing:read'), h(async (req) => {
   const showCost = can(req.user, 'costs:read');
   const list = await db.rows('select * from influencers order by coalesce(date, created_at::date) desc');
@@ -426,18 +470,19 @@ r.get('/influencers', need('marketing:read'), h(async (req) => {
   // Gift orders linked to a creator, with their lines and courier shipments (all dates), and the creator expenses.
   const [gifts, lines, shipments, costs, expenses, linkedOrders, linkedExpenses] = await Promise.all([
     db.rows(`select o.id, o.influencer_id, o.purpose, o.local_date, o.cancelled_at, o.test, o.excluded, o.shipping from orders o where o.influencer_id is not null and ${sqlGift('o')}`),
-    db.rows(`select i.order_id, i.product_id, i.quantity, i.refunded_quantity from order_items i join orders o on o.id = i.order_id where o.influencer_id is not null and ${sqlGift('o')}`),
+    db.rows(`select i.* from order_items i join orders o on o.id = i.order_id where o.influencer_id is not null and ${sqlGift('o')}`),
     db.rows(`select s.order_id, s.fee, s.return_fee from courier_shipments s join orders o on o.id = s.order_id where o.influencer_id is not null and ${sqlGift('o')}`),
-    db.rows('select product_id, effective_from, unit_cost from product_costs'),
+    db.rows('select product_id, effective_from, unit_cost, source, created_at from product_costs'),
     db.rows("select influencer_id, amount, status, deleted_at from transactions where influencer_id is not null and kind = 'expense' and deleted_at is null and status = 'approved'"),
     db.rows('select distinct influencer_id from orders where influencer_id is not null'),
     db.rows("select distinct influencer_id from transactions where influencer_id is not null and kind = 'expense' and deleted_at is null"),
   ]);
+  const cx = costContext({ costs, catalog: await catalog(), switchDate: await getSetting(SWITCH_KEY, null) });
   const linked = new Set([...linkedOrders, ...linkedExpenses].map((x) => x.influencer_id));
   const by = new Map(codes.map((c) => [c.code, c]));
   return { influencers: list.map((i) => {
     const c = i.discount_code ? by.get(i.discount_code.toUpperCase()) : null;
-    const totals = creatorTotals({ influencer: i, giftOrders: gifts, items: lines, costs, shipments, expenses, codeSales: c ? { orders: c.orders, revenue: Number(c.revenue) } : null });
+    const totals = creatorTotals({ influencer: i, giftOrders: gifts, items: lines, costs, shipments, expenses, codeSales: c ? { orders: c.orders, revenue: Number(c.revenue) } : null, ctx: cx });
     const isLinked = linked.has(i.id);
     const spent = i.cost + i.fee;
     // A creator with linked orders or expenses shows the computed totals; the others keep the manual cost and fee.
