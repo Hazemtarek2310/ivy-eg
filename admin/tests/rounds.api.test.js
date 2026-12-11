@@ -403,6 +403,13 @@ describe('rounds API', () => {
     const old = await owner.post('/batches', { supplier: 'Name Shop', product_id: 'nm-black', quantity: 5, unit_cost: '10.00' });
     assert.equal(old.status, 200, JSON.stringify(old.body));
     assert.match(old.body.name, /^Name Shop · \d{4}-\d{2}-\d{2}$/);
+    // (a) product but no supplier and no name: refused, no fallback
+    const noSupplier = await owner.post('/batches', { product_id: 'nm-black', quantity: 5, unit_cost: '10.00' });
+    assert.equal(noSupplier.status, 400); assert.match(noSupplier.body.error, /Give the round a name/);
+    // (b) supplier but no product and no name, old form: fallback name
+    const supplierOnly = await owner.post('/batches', { supplier: 'Only Shop', quantity: 5, unit_cost: '10.00' });
+    assert.equal(supplierOnly.status, 200, JSON.stringify(supplierOnly.body));
+    assert.match(supplierOnly.body.name, /^Only Shop · \d{4}-\d{2}-\d{2}$/);
   });
 
   test('staff can receive but get no round money back', async () => {

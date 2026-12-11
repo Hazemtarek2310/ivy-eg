@@ -344,6 +344,8 @@ r.post('/batches', need('products:write'), h(async (req) => {
   // The old one-line form (supplier, product_id, quantity, unit_cost) still works: one output and one "Factory" line.
   let outputsIn = b.outputs, costsIn = b.costs;
   const oldShape = !Array.isArray(outputsIn) && !!b.product_id;
+  // The old Products form (no outputs list, a supplier) may omit the name: it gets "<supplier> · <date>" until Task 7.
+  const oldUiName = !Array.isArray(outputsIn) && !!v.str(b, 'supplier', { max: 120 });
   if (oldShape) {
     const qty = Array.isArray(b.items) && b.items.length ? b.items.reduce((s, i) => s + Number(i.quantity || 0), 0) : v.int(b, 'quantity', { required: true, min: 1 });
     const unit = v.money(b, 'unit_cost', { required: true, allowZero: true });
@@ -354,7 +356,7 @@ r.post('/batches', need('products:write'), h(async (req) => {
   const costs = readCosts(costsIn ?? [], outputs.map((o) => o.product_id));
   const ordered_at = v.date(b, 'ordered_at'), expected_at = v.date(b, 'expected_at');
   // A round needs a name (spec A1). The old one-line form (Products page, until Task 7) falls back to "<supplier> · <date>".
-  const name = v.str(b, 'name', { max: 120 }) || (oldShape ? v.str(b, 'description', { max: 120 }) || `${costs[0]?.supplier || 'Round'} · ${ordered_at || cairoDate()}` : null);
+  const name = v.str(b, 'name', { max: 120 }) || (oldUiName ? `${v.str(b, 'supplier', { max: 120 })} · ${ordered_at || cairoDate()}` : null);
   if (!name) throw bad('Give the round a name');
   const status = v.oneOf(b, 'status', ROUND_STATUS, { fallback: 'ordered' });
   if (status === 'received') throw bad('A round is marked received with Receive, which records the good pieces and the stock before.');
