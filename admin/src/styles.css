@@ -160,7 +160,7 @@ body.menu-open { overflow: hidden; }
 /* ---------- Stat tile ---------- */
 .stat { display: flex; flex-direction: column; gap: 4px; }
 .stat .label { color: var(--text-3); font-size: 10.5px; font-weight: 500; text-transform: uppercase; letter-spacing: .14em; }
-.stat .value { font-size: 30px; font-weight: 300; letter-spacing: -.04em; line-height: 1.1; font-variant-numeric: tabular-nums; display: inline-block; animation: t-digit-pop-in var(--d-very-slow) var(--ease-pop) both; }
+.stat .value { font-size: 30px; font-weight: 300; letter-spacing: -.04em; line-height: 1.1; font-variant-numeric: tabular-nums; display: inline-block; white-space: nowrap; animation: t-digit-pop-in var(--d-very-slow) var(--ease-pop) both; }
 .stat .foot { font-size: 12.5px; color: var(--text-3); display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
 .delta { font-weight: 700; font-size: 11.5px; padding: 1px 7px; border-radius: 99px; }
 .delta.up { color: var(--good); background: var(--good-bg); }
@@ -210,9 +210,9 @@ table.t tbody tr:hover td { background: var(--surface-2); }
 table.t .r { text-align: right; } table.t th.r { text-align: right; } table.t td.r { white-space: nowrap; }
 table.t tr.clickable { cursor: pointer; }
 table.t tfoot td { font-weight: 700; border-top: 1px solid var(--border-strong); }
-/* Phones: each row becomes a compact card: the first column is its heading, the other values sit in two
+/* Phones (640 px and under): each row becomes a compact card: the first column is its heading, the other values sit in two
    columns with their column name above them. Cells with nothing in them are left out. */
-@media (max-width: 600px) {
+@media (max-width: 640px) {
   table.t.stack, table.t.stack tbody, table.t.stack tfoot { display: block; }
   table.t.stack thead { display: none; }
   table.t.stack tr { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px 14px; padding: 12px 0; border-bottom: 1px solid var(--border); }
@@ -227,6 +227,20 @@ table.t tfoot td { font-weight: 700; border-top: 1px solid var(--border-strong);
   table.t.stack td > * { max-width: 100%; }
   table.t.stack tbody tr:hover td { background: transparent; }
   table.t.stack tr.clickable:active { background: var(--surface-2); }
+}
+/* Long courier names: the card's Edit button may take two lines (defined before the phone block, which sets 44 px). */
+.courier-card .btn { height: auto; min-height: 30px; white-space: normal; text-align: left; overflow-wrap: anywhere; }
+/* Phones: buttons and fields are at least 44 px tall and wide (tap targets). */
+@media (max-width: 640px) {
+  .btn, .btn.sm { height: 44px; }
+  .btn.icon, .btn.sm.icon { width: 44px; }
+  .input, select.input, textarea.input, .input.sm { height: 44px; }
+  textarea.input { min-height: 44px; }
+  .tabs button, .seg button { min-height: 44px; }
+  .seg button { min-width: 44px; }
+  .banner a, .page p a, .page .faint a, .page li a { display: inline-block; padding: 14px 0; margin: -14px 0; }
+  .courier-card .btn { height: auto; min-height: 44px; white-space: normal; text-align: left; overflow-wrap: anywhere; }
+  label:has(> input[type=checkbox]), label:has(> input[type=radio]) { min-height: 44px; display: inline-flex; align-items: center; }
 }
 
 /* ---------- Badges ---------- */

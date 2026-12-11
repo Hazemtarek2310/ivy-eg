@@ -65,9 +65,9 @@ function CouriersCard({ data, write, onAdd, onEdit }) {
         {data.couriers.map((c) => {
           const latest = data.in_use.filter((u) => u.courier_id === c.id).sort((a, b) => b.from_date.localeCompare(a.from_date))[0];
           return (
-            <div key={c.id} style={{ border: '1px solid var(--border)', borderRadius: 10, padding: 14, display: 'grid', gap: 6 }}>
+            <div key={c.id} className="courier-card" style={{ border: '1px solid var(--border)', borderRadius: 10, padding: 14, display: 'grid', gap: 6 }}>
               <div className="row" style={{ justifyContent: 'space-between', gap: 8 }}>
-                <strong>{c.name}</strong>
+                <strong style={{ minWidth: 0, overflowWrap: 'anywhere' }}>{c.name}</strong>
                 {!c.active && <Badge>paused</Badge>}
               </div>
               <div className="faint" style={{ fontSize: 13 }}>Cash collection: {c.cod_fee_pct ? `${c.cod_fee_pct}% of the cash collected` : 'no fee'}</div>

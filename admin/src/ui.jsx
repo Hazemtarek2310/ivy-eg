@@ -267,7 +267,7 @@ const labelText = (c) => (typeof c.label === 'string' ? c.label : c.mobileLabel 
 
 /** True on phone-width screens (matches the stacked-table breakpoint in styles.css). */
 export function useIsPhone() {
-  const q = '(max-width: 600px)';
+  const q = '(max-width: 640px)';
   const [phone, setPhone] = useState(() => typeof window !== 'undefined' && window.matchMedia(q).matches);
   useEffect(() => {
     const m = window.matchMedia(q);

@@ -133,7 +133,7 @@ function Shell({ session, onSignOut }) {
             <div className="banner warn"><Icon name="shield" /><div>You are using a temporary password. <a href="#/settings/security">Set your own password</a>.</div></div>
           )}
           <Suspense fallback={<div className="card"><Loading /></div>}>
-            <Page key={pageId} sub={route.sub} />
+            <Page key={pageId} sub={pageId === route.page ? route.sub : ''} />
           </Suspense>
         </main>
       </div>

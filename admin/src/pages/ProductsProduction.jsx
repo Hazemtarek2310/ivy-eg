@@ -17,6 +17,8 @@ const COST_LABELS = ['Fabric', 'Straps & elastic', 'Sewing', 'Labels & tags', 'P
 
 const egp2 = (p) => (p == null ? '—' : new Intl.NumberFormat('en-EG', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(p / 100));
 const pc = (p) => (p == null ? '—' : money(p, { cents: true }));
+// Owed is red only with the word "owed" after it (never colour alone).
+const owedText = (x) => (x > 0 ? <span className="bad">{money(x)} owed</span> : money(x));
 const isCount = (x) => /^\d+$/.test(String(x ?? '').trim());
 const dayOf = (x) => (x ? String(x).slice(0, 10) : '');
 const sizeSum = (sizes) => Object.values(sizes || {}).reduce((s, x) => s + (Number(x) || 0), 0);
@@ -118,7 +120,7 @@ export function Production() {
         r.cost_range ? (r.cost_range[0] === r.cost_range[1] ? `${egp2(r.cost_range[0])} EGP` : `${egp2(r.cost_range[0])}–${egp2(r.cost_range[1])} EGP`) : '—'
       ) },
       { key: 'paid', label: 'Paid', align: 'r', render: (r) => money(r.paid) },
-      { key: 'owed', label: 'Owed', align: 'r', render: (r) => <span className={r.owed > 0 ? 'bad' : ''}>{money(r.owed)}</span> },
+      { key: 'owed', label: 'Owed', align: 'r', render: (r) => owedText(r.owed) },
     ] : []),
   ];
 
@@ -152,7 +154,7 @@ export function Production() {
                   { key: 'lines', label: 'Cost lines', align: 'r', render: (r) => num(r.lines) },
                   { key: 'total', label: 'Total', align: 'r', render: (r) => money(r.total) },
                   { key: 'paid', label: 'Paid', align: 'r', render: (r) => money(r.paid) },
-                  { key: 'owed', label: 'Owed', align: 'r', render: (r) => <span className={r.owed > 0 ? 'bad' : ''}>{money(r.owed)}</span> },
+                  { key: 'owed', label: 'Owed', align: 'r', render: (r) => owedText(r.owed) },
                 ]}
               />
             </Card>
@@ -274,7 +276,7 @@ function RoundModal({ round: r, canWrite, canPay, hasMoney, open, onClose, onCha
               { key: 'paid', label: 'Paid', align: 'r', render: (c) => money(c.paid) },
               { key: 'owed', label: 'Owed', align: 'r', render: (c) => (
                 <>
-                  <span className={c.owed > 0 ? 'bad' : ''}>{money(c.owed)}</span>
+                  {owedText(c.owed)}
                   {c.overpaid > 0 && <div className="faint" style={{ fontSize: 12.5 }}>Overpaid by {money(c.overpaid)}</div>}
                 </>
               ) },
