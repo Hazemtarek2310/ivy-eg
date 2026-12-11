@@ -70,6 +70,8 @@ Built on `2026-12-11-production-rounds-and-couriers-design.md` (sections B, C, E
 - **Delivery and return fees** come from `orderFee` (statement fee, else the courier's dated price plus cash %, else
   "fee unknown"). The return fee is the courier's own, typed on the Couriers & rates page; until typed, a returned
   order is "fee unknown" and not counted as 0. The open question below is answered by that return fee.
+- **Replaces "counted as 0"** in the Decided rules above: an order with no known fee is left out of every fee and
+  profit total and flagged "fee unknown". Never 0.
 - **Shipping profit column** added to the per-order table: shipping paid − delivery fee − cash % (delivered); −return
   fee (returned). Example: Cairo, paid 105.00, Accurate 75.00 → +30.00.
 

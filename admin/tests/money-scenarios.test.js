@@ -297,11 +297,16 @@ test('round → payments → sales → delivery: every number by hand', async ()
   const afterAcc = await accounts();
   assert.equal(afterAcc.get(bank) - beforeAcc.get(bank), -1000000, 'the bank pays Sewing: -10,000.00');
   assert.equal((await pnlFor()).opex, beforeOpex, 'P&L running costs unchanged: payments are stock purchases');
-  // Partner A: paid 10,000.00 and owes a third of 10,000.00 (3,333.33). 1,000,000 - 333,333.33 = 666,666.67 piastres.
+  // Partner A paid 1,000,000 piastres (10,000.00) from a pocket; 1,000,000 is split three ways (MONEY_RULES 5: each share is
+  // 333,333 or 333,334, the extra piastre rotates). So A moves by 1,000,000 - share_A = 666,666 or 666,667 (666,666.67
+  // exact), B and C by -333,333 or -333,334 each. The three moves always add up to exactly 0 (partner balances net to 0).
   const dA = (await partnerNet(P[0])) - beforeA;
-  assert.ok(Math.abs(dA - 666666.67) <= 1, `partner A moves by +6,666.67, got ${dA}`);
-  assert.ok(Math.abs((await partnerNet(P[1])) - beforeB + 333333.33) <= 1, 'partner B owes a third');
-  assert.ok(Math.abs((await partnerNet(P[2])) - beforeC + 333333.33) <= 1, 'partner C owes a third');
+  const dB = (await partnerNet(P[1])) - beforeB;
+  const dC = (await partnerNet(P[2])) - beforeC;
+  assert.ok([666666, 666667].includes(dA), `partner A moves by +6,666.66 or +6,666.67, got ${dA}`);
+  assert.ok([-333333, -333334].includes(dB), `partner B owes a third, got ${dB}`);
+  assert.ok([-333333, -333334].includes(dC), `partner C owes a third, got ${dC}`);
+  assert.equal(dA + dB + dC, 0, 'the three partner moves add up to exactly 0; the bank payment moves no partner');
   const lines = (await roundOf(roundId)).costs;
   assert.equal(lines.find((c) => c.label === 'Fabric').paid, 1000000);
   assert.equal(lines.find((c) => c.label === 'Sewing').paid, 1000000);
@@ -330,8 +335,7 @@ test('round → payments → sales → delivery: every number by hand', async ()
   await db.query("insert into order_items(id, order_id, product_id, variant_id, title, variant_title, quantity, price, refunded_quantity, properties) values ('es-l2', 'es-o2', 'es-pack', 'es-pack:d', 'Build Your Own Pack (3 Pack)', null, 1, 90000, 0, $1::jsonb)",
     [JSON.stringify({ 'Item 1': 'Es Black boxer (Black / M)', 'Item 2': 'Es Black boxer (Black / M)', 'Item 3': 'Es White boxer (White / M)' })]);
   const cogsAfter = (await pnlFor()).cogs;
-  assert.equal(cogsAfter - cogsBefore, 12321 + 36642, 'P&L COGS for December: 123.21 + 366.42 = 489.63');
-  assert.equal(cogsAfter - cogsBefore, 48963);
+  assert.equal(cogsAfter - cogsBefore, 48963, 'P&L COGS for December: 12,321 + 36,642 = 48,963 (489.63)');
 
   // 5. Delivered Monday 2026-12-21 through Shopify, Accurate in Cairo (75.00). Automatic money: sale, fee, then the transfer.
   const courierBefore = (await accounts()).get(courierAcc);
@@ -339,12 +343,18 @@ test('round → payments → sales → delivery: every number by hand', async ()
   const shipping = (await owner.get('/couriers/shipping-profit?from=2026-12-01&to=2026-12-31')).body;
   for (const id of ['es-o1', 'es-o2']) assert.equal(shipping.orders.find((o) => o.id === id).profit, 3000, `${id}: 105.00 paid - 75.00 courier = +30.00`);
   await syncOrderMoney({ today: '2026-12-21' }); // delivered, transfers not due yet (3 working days)
-  assert.equal((await accounts()).get(courierAcc) - courierBefore, 50500 - 7500 + 100500 - 7500, 'courier holds 505.00 - 75.00 and 1,005.00 - 75.00');
+  // Each order's entries on their own: the sale into the courier account and the Accurate fee taken out of it.
+  const auto = async (id, part) => (await db.rows('select kind, amount, account_id, date::text as d from transactions where reference = $1 and deleted_at is null', [`auto:${id}:${part}`])).map((r) => ({ ...r, amount: Number(r.amount), account_id: Number(r.account_id) }));
+  assert.deepEqual(await auto('es-o1', 'cod'), [{ kind: 'sale', amount: 50500, account_id: courierAcc, d: '2026-12-21' }], 'es-o1: +505.00 held by the courier');
+  assert.deepEqual(await auto('es-o1', 'cod_fee'), [{ kind: 'expense', amount: 7500, account_id: courierAcc, d: '2026-12-21' }], 'es-o1: -75.00 Accurate fee');
+  assert.deepEqual(await auto('es-o2', 'cod'), [{ kind: 'sale', amount: 100500, account_id: courierAcc, d: '2026-12-21' }], 'es-o2: +1,005.00 held by the courier');
+  assert.deepEqual(await auto('es-o2', 'cod_fee'), [{ kind: 'expense', amount: 7500, account_id: courierAcc, d: '2026-12-21' }], 'es-o2: -75.00 Accurate fee');
+  assert.equal((await accounts()).get(courierAcc) - courierBefore, 50500 - 7500 + 100500 - 7500, 'courier account: +136,000 in total');
   assert.equal((await accounts()).get(instapayAcc), instapayBefore, 'nothing transferred yet');
   // Friday and Saturday are off: Monday + 3 working days = Thursday 2026-12-24.
   await syncOrderMoney({ today: '2026-12-24' });
-  const rows = (await owner.get('/transactions?kind=transfer&from=2026-12-01&to=2026-12-31')).body.transactions;
-  assert.deepEqual(rows.filter((t) => t.subtype === 'courier_payout').map((t) => [String(t.date).slice(0, 10), t.amount]).sort(), [['2026-12-24', 43000], ['2026-12-24', 93000]]);
+  assert.deepEqual(await auto('es-o1', 'cod_payout'), [{ kind: 'transfer', amount: 43000, account_id: courierAcc, d: '2026-12-24' }], 'es-o1: 505.00 - 75.00 = 430.00 to InstaPay');
+  assert.deepEqual(await auto('es-o2', 'cod_payout'), [{ kind: 'transfer', amount: 93000, account_id: courierAcc, d: '2026-12-24' }], 'es-o2: 1,005.00 - 75.00 = 930.00 to InstaPay');
   assert.equal((await accounts()).get(courierAcc), courierBefore, 'the courier account is back where it started');
   assert.equal((await accounts()).get(instapayAcc) - instapayBefore, 43000 + 93000);
 });

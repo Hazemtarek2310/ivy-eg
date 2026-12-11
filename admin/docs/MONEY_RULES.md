@@ -336,8 +336,9 @@ Worked example, build-your-own pack of 3 ordered 20 Dec 2026, with Black, Black 
 12,321 + 12,321 + 12,000 = 36,642 piastres = **366.42**. Sold at 900.00: gross profit on the line = 900.00 − 366.42 =
 **533.58**.
 
-- **A piece with no match, or with no cost yet,** makes that line "missing cost". It adds 0 to cost and its units are
-  counted and listed. It is never priced as 0 silently.
+- **A piece with no match, or with no cost yet,** makes that line "missing cost". It adds nothing to the cost total:
+  it is left out and flagged as missing cost, and its units are listed separately so the gap is visible. It is never
+  treated as a cost of 0.
 - **Changing the switch day** shows the cost of production for each affected month before and after, and is refused
   if it would change a closed month.
 
@@ -349,7 +350,7 @@ Example in cost of goods (P&L), one Black single and one pack of 3 in December 2
 
 **Couriers.** Each courier has a name, a cash-collection % (the fee on the cash it collects, for cash-on-delivery
 orders), its delivery price for each governorate, a return fee, and the day it started being used. Accurate is
-already set up, in use since 2000, with Cairo and Giza 75.00 and Alexandria and Damietta 120.00 and no return fee yet.
+already set up and in use since before our records begin, with Cairo and Giza 75.00 and Alexandria and Damietta 120.00 and no return fee yet.
 Bosta is set up, not yet in use. More couriers can be added at any time.
 
 **Prices are dated.** Changing a price asks from which day it applies (default today). The old price is kept. A
