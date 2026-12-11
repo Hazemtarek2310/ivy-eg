@@ -5,6 +5,20 @@
 import { costAt } from './money.js';
 import { expandPieces } from './analytics.js';
 
+/**
+ * Months from the earlier of two dates to `today`'s month, inclusive (empty when there is no date or the span starts
+ * after today). The switch preview and its save check use it; `today` is passed in so tests can pin it.
+ */
+export function monthSpan(a, b, today) {
+  const dates = [a, b].filter(Boolean).sort();
+  if (!dates.length) return [];
+  let [y, m] = dates[0].slice(0, 7).split('-').map(Number);
+  const [ey, em] = today.slice(0, 7).split('-').map(Number);
+  const out = [];
+  while (y < ey || (y === ey && m <= em)) { out.push(`${y}-${String(m).padStart(2, '0')}`); if (++m > 12) { m = 1; y++; } }
+  return out;
+}
+
 /** The setting that holds the day packs start costing their pieces (a Cairo date, or absent/null = never). */
 export const SWITCH_KEY = 'cost_packs_from_pieces_from';
 

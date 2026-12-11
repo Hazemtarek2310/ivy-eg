@@ -6,7 +6,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 
-const { costContext, lineCost, missingCostProducts } = await import('../server/costs.js');
+const { costContext, lineCost, missingCostProducts, monthSpan } = await import('../server/costs.js');
 const { profitAndLoss } = await import('../server/money.js');
 
 const SWITCH = '2026-12-01';
@@ -51,6 +51,13 @@ const WHITE = 'White Essential Basics (White / M)';
 const ctx = costContext({ costs, catalog, switchDate: SWITCH });
 
 describe('packs cost the sum of their pieces (spec B)', () => {
+  test('the switch span runs from the earlier date to today\'s month (today is passed in)', () => {
+    assert.deepEqual(monthSpan('2026-11-01', '2026-12-01', '2026-12-11'), ['2026-11', '2026-12']);
+    assert.deepEqual(monthSpan(null, '2026-12-01', '2026-12-11'), ['2026-12']);
+    assert.deepEqual(monthSpan('2026-12-01', '2026-12-15', '2026-11-30'), [], 'starts after today: nothing to compare');
+    assert.deepEqual(monthSpan(null, null, '2026-12-11'), []);
+  });
+
   test('byo pack of 3 = 36642 (Black 12321, Black 12321, White 12000)', () => {
     const r = lineCost(byoPack(BLACK, BLACK, WHITE), DATE, ctx);
     assert.deepEqual(r, { cost: 36642, units: 1, missingUnits: 0 });
@@ -151,9 +158,13 @@ describe('cost switch API', () => {
     assert.deepEqual((await owner.get('/settings/cost-switch')).body, { date: '2026-11-01' });
     const dry = await owner.put('/settings/cost-switch', { date: '2026-12-01', dry: true });
     assert.equal(dry.status, 200, JSON.stringify(dry.body));
-    const nov = dry.body.months.find((m) => m.month === '2026-11');
-    assert.deepEqual(nov, { month: '2026-11', before: 36642, after: 30000 });
-    assert.equal(dry.body.months[0].month, '2026-11', 'the span starts at the earlier date');
+    assert.equal(dry.body.dry, true);
+    assert.ok(Array.isArray(dry.body.months));
+    // The values, with today pinned (the span ends at today's month):
+    const { switchPreview } = await import('../server/routes/commerce.js');
+    const rows = await switchPreview('2026-11-01', '2026-12-01', '2026-12-11');
+    assert.deepEqual(rows.map((m) => m.month), ['2026-11', '2026-12'], 'the span starts at the earlier date');
+    assert.deepEqual(rows[0], { month: '2026-11', before: 36642, after: 30000 });
     assert.deepEqual((await owner.get('/settings/cost-switch')).body, { date: '2026-11-01' }, 'a dry run saves nothing');
   });
 

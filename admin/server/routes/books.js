@@ -8,7 +8,7 @@ import { sqlValid } from '../purpose.js';
 import { setSetting, getSetting } from '../settings.js';
 import { SESSION_COOKIE } from '../auth.js';
 import * as storage from '../storage.js';
-import { pnl } from './commerce.js';
+import { pnl, packContext } from './commerce.js';
 
 const r = Router();
 const MONTH_RE = /^\d{4}-(0[1-9]|1[0-2])$/;
@@ -17,7 +17,8 @@ const MONTH_RE = /^\d{4}-(0[1-9]|1[0-2])$/;
 r.get('/locks', need('reports:read'), h(async () => {
   const locks = await db.rows('select l.*, u.name as locked_by_name from period_locks l left join users u on u.id = l.locked_by order by month desc');
   // Shopify can still change old orders (late refunds, cancellations), so show today's figure next to the one saved at closing.
-  for (const l of locks) { const { from, to } = monthRange(l.month); l.current_net_profit = (await pnl(from, to)).net_profit; }
+  const pre = await packContext();
+  for (const l of locks) { const { from, to } = monthRange(l.month); l.current_net_profit = (await pnl(from, to, pre)).net_profit; }
   return { locks };
 }));
 

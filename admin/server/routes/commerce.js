@@ -4,7 +4,7 @@ import { h, need, bad, notFound, v, audit, range, HttpError } from '../http.js';
 import { can } from '../auth.js';
 import { cairoDate, profitAndLoss, countsAsSale, countsInRevenue, accountBalances, monthRange, monthOf } from '../money.js';
 import { getSetting, setSetting } from '../settings.js';
-import { costContext, lineCost, displayCost, missingCostProducts, SWITCH_KEY } from '../costs.js';
+import { costContext, lineCost, displayCost, missingCostProducts, monthSpan, SWITCH_KEY } from '../costs.js';
 import { catalog } from '../pieces.js';
 import { assertOpen, assertNotBeforeClose, lockedMonths } from '../locks.js';
 import { PURPOSES, GIFT_PURPOSES, PURPOSE_LABELS, sqlValid, sqlSale, sqlGift } from '../purpose.js';
@@ -41,7 +41,12 @@ async function byoPackIds() {
 const addDays = (d, n) => { const x = new Date(`${d}T00:00:00Z`); x.setUTCDate(x.getUTCDate() + n); return x.toISOString().slice(0, 10); };
 const daysBetween = (a, b) => Math.round((Date.parse(`${b}T00:00:00Z`) - Date.parse(`${a}T00:00:00Z`)) / 86400_000);
 
-async function loadPnlInputs(from, to) {
+/** The pack catalog and switch date, loaded once; pass it to pnl() in a loop so a year is not one load per month. */
+export async function packContext() {
+  return { catalog: await catalog(), switchDate: await getSetting(SWITCH_KEY, null) };
+}
+
+async function loadPnlInputs(from, to, pre = null) {
   const [shipments, orders, items, costs, transactions, categories, cat, switchDate] = await Promise.all([
     db.rows('select s.order_id, s.statement_id, s.fee, s.return_fee, st.statement_date from courier_shipments s join courier_statements st on st.id = s.statement_id where st.statement_date between $1 and $2', [from, to]),
     db.rows('select * from orders where local_date between $1 and $2', [from, to]),
@@ -49,8 +54,8 @@ async function loadPnlInputs(from, to) {
     db.rows('select product_id, effective_from, unit_cost, source, created_at from product_costs'),
     db.rows("select * from transactions where deleted_at is null and kind = 'expense' and date between $1 and $2", [from, to]),
     db.rows('select * from categories'),
-    catalog(),
-    getSetting(SWITCH_KEY, null),
+    pre ? pre.catalog : catalog(),
+    pre ? pre.switchDate : getSetting(SWITCH_KEY, null),
   ]);
   // Gift orders that in-range shipments point to are needed to know their purpose, even when they were dated outside the range.
   const inRange = new Set(orders.map((o) => o.id));
@@ -58,7 +63,7 @@ async function loadPnlInputs(from, to) {
   const giftsOutside = outside.length ? await db.rows('select * from orders where id = any($1::text[]) and purpose = any($2::text[])', [outside, GIFT_PURPOSES]) : [];
   return { orders: [...orders, ...giftsOutside], items, costs, transactions, categories, shipments, from, to, ctx: costContext({ costs, catalog: cat, switchDate }) };
 }
-export async function pnl(from, to) { return profitAndLoss(await loadPnlInputs(from, to)); }
+export async function pnl(from, to, pre = null) { return profitAndLoss(await loadPnlInputs(from, to, pre)); }
 
 // ---------------- Dashboard ----------------
 r.get('/dashboard', need('dashboard:read'), h(async (req) => {
@@ -66,8 +71,9 @@ r.get('/dashboard', need('dashboard:read'), h(async (req) => {
   const { from, to } = range(req, today);
   const len = daysBetween(from, to) + 1;
   const prevTo = addDays(from, -1), prevFrom = addDays(prevTo, -(len - 1));
-  const inputs = await loadPnlInputs(from, to);
-  const [cur, prev] = [profitAndLoss(inputs), await pnl(prevFrom, prevTo)];
+  const pre = await packContext();
+  const inputs = await loadPnlInputs(from, to, pre);
+  const [cur, prev] = [profitAndLoss(inputs), await pnl(prevFrom, prevTo, pre)];
 
   // Daily series
   const days = [];
@@ -346,10 +352,11 @@ r.get('/reports/pnl', need('reports:read'), h(async (req) => {
 r.get('/reports/monthly', need('reports:read'), h(async (req) => {
   const year = Number(req.query.year) || Number(cairoDate().slice(0, 4));
   const months = [];
+  const pre = await packContext();
   for (let m = 1; m <= 12; m++) {
     const key = `${year}-${String(m).padStart(2, '0')}`;
     const { from, to } = monthRange(key);
-    months.push({ month: key, ...(await pnl(from, to)) });
+    months.push({ month: key, ...(await pnl(from, to, pre)) });
   }
   return { year, months };
 }));
@@ -387,7 +394,8 @@ r.get('/export/:type', h(async (req, res) => {
     if (!can(req.user, 'reports:read')) return res.status(403).json({ error: 'Your role cannot export this' });
     const year = Number(req.query.year) || Number(cairoDate().slice(0, 4));
     const rows = [];
-    for (let m = 1; m <= 12; m++) { const k = `${year}-${String(m).padStart(2, '0')}`; const { from: f, to: tt } = monthRange(k); const p = await pnl(f, tt); rows.push([k, p.orders, egp(p.gross_sales), egp(p.discounts), egp(p.refunds), egp(p.shipping_income), egp(p.revenue), egp(p.cogs), egp(p.direct_costs), egp(p.gross_profit), egp(p.opex), egp(p.net_profit), egp(p.friends_family_revenue), egp(p.gifts_cost)]); }
+    const pre = await packContext();
+    for (let m = 1; m <= 12; m++) { const k = `${year}-${String(m).padStart(2, '0')}`; const { from: f, to: tt } = monthRange(k); const p = await pnl(f, tt, pre); rows.push([k, p.orders, egp(p.gross_sales), egp(p.discounts), egp(p.refunds), egp(p.shipping_income), egp(p.revenue), egp(p.cogs), egp(p.direct_costs), egp(p.gross_profit), egp(p.opex), egp(p.net_profit), egp(p.friends_family_revenue), egp(p.gifts_cost)]); }
     return sendCsv(res, `ivy-pnl-${year}.csv`, ['Month', 'Orders', 'Gross sales', 'Discounts', 'Refunds', 'Shipping income', 'Revenue', 'COGS', 'Direct costs', 'Gross profit', 'Operating expenses', 'Net profit', 'of which friends & family', 'of which Gifts & seeding'], rows);
   }
   throw bad('Unknown export');
@@ -430,33 +438,28 @@ r.post('/ad-spend', need('marketing:write'), h(async (req) => {
 }));
 
 // ---------------- Pack cost switch (spec B) ----------------
-// Months from the earlier of two dates to the current month (empty when the span starts after today).
-function monthSpan(a, b, today) {
-  const dates = [a, b].filter(Boolean).sort();
-  if (!dates.length) return [];
-  let [y, m] = monthOf(dates[0]).split('-').map(Number);
-  const [ey, em] = monthOf(today).split('-').map(Number);
-  const out = [];
-  while (y < ey || (y === ey && m <= em)) { out.push(`${y}-${String(m).padStart(2, '0')}`); if (++m > 12) { m = 1; y++; } }
-  return out;
+/**
+ * P&L COGS of each month from the earlier of the old and new switch dates to `today`'s month, under the old switch and
+ * under the new one. Rows: [{ month, before, after }] in piastres. `today` is injectable (tests pin it).
+ */
+export async function switchPreview(old, date, today = cairoDate()) {
+  const months = monthSpan(old, date, today);
+  if (!months.length) return [];
+  const pre = await packContext();
+  const inputs = await loadPnlInputs(monthRange(months[0]).from, monthRange(months.at(-1)).to, pre);
+  return months.map((month) => {
+    const { from, to } = monthRange(month);
+    const cogsUnder = (switchDate) => profitAndLoss({ ...inputs, from, to, ctx: costContext({ costs: inputs.costs, catalog: pre.catalog, switchDate }) }).cogs;
+    return { month, before: cogsUnder(old), after: cogsUnder(date) };
+  });
 }
 r.get('/settings/cost-switch', need('costs:read'), h(async () => ({ date: await getSetting(SWITCH_KEY, null) })));
 r.put('/settings/cost-switch', need('costs:write'), h(async (req) => {
   const date = v.date(req.body, 'date', { required: true });
   const old = await getSetting(SWITCH_KEY, null);
-  const months = monthSpan(old, date, cairoDate());
-  // P&L COGS of each month in the span, under the old switch and under the new one.
-  const rows = [];
-  if (months.length) {
-    const inputs = await loadPnlInputs(monthRange(months[0]).from, monthRange(months.at(-1)).to);
-    for (const month of months) {
-      const { from, to } = monthRange(month);
-      const cogsUnder = (switchDate) => profitAndLoss({ ...inputs, from, to, ctx: costContext({ costs: inputs.costs, catalog: inputs.ctx.catalog, switchDate }) }).cogs;
-      rows.push({ month, before: cogsUnder(old), after: cogsUnder(date) });
-    }
-  }
+  const rows = await switchPreview(old, date);
   if (req.body.dry === true) return { dry: true, date, months: rows };
-  await assertOpen(...months.map((m) => `${m}-01`));
+  await assertOpen(...rows.map((x) => `${x.month}-01`));
   await setSetting(SWITCH_KEY, date);
   await audit(req, 'cost_switch', 'setting', SWITCH_KEY, { from: old, to: date });
   return { date, months: rows };
