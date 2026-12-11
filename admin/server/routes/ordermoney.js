@@ -3,6 +3,7 @@ import { Router } from 'express';
 import { db } from '../db.js';
 import { h, need, bad, v, audit } from '../http.js';
 import { orderMoneySettings, saveOrderMoneySettings, syncOrderMoney } from '../ordermoney.js';
+import { copyOrderMoneyToCouriers } from '../couriers.js';
 
 const r = Router();
 
@@ -48,6 +49,8 @@ r.put('/order-money/settings', need('money:write'), h(async (req) => {
     next.on = on;
   }
   await saveOrderMoneySettings(next);
+  // Until the Couriers page edits the prices: the fee fields and the Bosta block also go into the courier tables.
+  await db.tx((q) => copyOrderMoneyToCouriers(next, q, { accurate: !!b.fees || b.other_fee !== undefined, bosta: !!b.bosta }));
   await audit(req, 'update', 'settings', 'order_money', { before: cur, after: next });
   const status = next.on ? await syncOrderMoney().catch((e) => ({ error: e.message })) : null;
   return { settings: next, status };

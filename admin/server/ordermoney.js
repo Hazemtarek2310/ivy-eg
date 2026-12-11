@@ -10,6 +10,7 @@ import { getSetting, setSetting } from './settings.js';
 import { cairoDate, monthOf } from './money.js';
 import { lockedMonths } from './locks.js';
 import { shipmentGroup, courierRow, LATEST_COURIER_JOIN } from './shipments.js';
+import { loadCourierData, orderFee } from './couriers.js';
 
 export const DEFAULT_SETTINGS = {
   on: false, from: null, instapay_account_id: null, courier_account_id: null,
@@ -89,7 +90,9 @@ export function plannedRows(o, s, today) {
   const ship = shipmentGroup(o, courierRow(o));
   if (ship.group !== 'delivered' || !ship.since || !(at(ship.since) >= fromAt) || !amount) return out;
   const delivered = cairoDate(ship.since);
-  const fee = courierFee(o.governorate, s, amount, o.fulfilled_at ? cairoDate(o.fulfilled_at) : delivered);
+  const handover = o.fulfilled_at ? cairoDate(o.fulfilled_at) : delivered;
+  // The courier price tables when loaded for this run (syncOrderMoney); otherwise the settings fees (pure callers).
+  const fee = s._courierData ? orderFee({ ...o, amount, handover }, s._courierData, { outcome: 'delivered' }).fee : courierFee(o.governorate, s, amount, handover);
   out.rows.push({ part: 'cod', kind: 'sale', subtype: 'cod', date: delivered, amount, account_id: s.courier_account_id });
   if (fee) out.rows.push({ part: 'cod_fee', kind: 'expense', subtype: 'courier_fees', date: delivered, amount: Math.min(fee, amount), account_id: s.courier_account_id, category: 'courier' });
   const expected = addWorkingDays(delivered, Number(s.working_days) || 0, s.weekend || []);
@@ -105,9 +108,13 @@ async function candidateOrders(s) {
   const since = new Date(at(s.from) - 60 * 86400_000).toISOString();
   return db.rows(`select o.id, o.name, o.local_date, o.created_at, o.customer_name, o.governorate, o.total, o.refunded, o.financial_status, o.payment_method,
       o.purpose, o.test, o.excluded, o.cancelled_at, o.fulfillment_status, o.fulfilled_at, o.delivered_at, o.shipment_status, o.shipment_status_at,
-      ls.statement_date, ls.status as statement_status, ls.courier_at
+      ls.statement_date, ls.status as statement_status, ls.courier_at, o.province_code, pc.parcel_courier, sc.statement_courier
     from orders o
     ${LATEST_COURIER_JOIN}
+    left join lateral (select p.courier as parcel_courier from courier_parcels p where p.order_id = o.id and p.forward
+      order by p.event_at desc, p.id desc limit 1) pc on true
+    left join lateral (select st.courier as statement_courier from courier_shipments cs join courier_statements st on st.id = cs.statement_id
+      where cs.order_id = o.id order by st.statement_date desc, cs.id desc limit 1) sc on true
     where o.created_at >= $1 or o.delivered_at >= $1 or o.shipment_status_at >= $1
       or exists (select 1 from transactions t where t.order_id = o.id and t.reference like 'auto:%' and t.deleted_at is null)`, [since]);
 }
@@ -124,11 +131,12 @@ export async function syncOrderMoney({ today = cairoDate(), dry = false } = {}) 
   const locked = await lockedMonths();
   const open = (d) => !locked.has(monthOf(String(d).slice(0, 10)));
   const orders = await candidateOrders(s);
+  const sd = { ...s, _courierData: await loadCourierData() }; // the courier prices, read once for the whole run
   const existing = new Map((await db.rows("select * from transactions where reference like 'auto:%' and deleted_at is null")).map((t) => [t.reference, t]));
   const same = (t, r) => t.kind === r.kind && String(t.date).slice(0, 10) === r.date && Number(t.amount) === r.amount && t.account_id === Number(r.account_id) && (t.to_account_id ?? null) === (r.to_account_id ? Number(r.to_account_id) : null);
   await db.tx(async (q) => {
     for (const o of orders) {
-      const plan = plannedRows(o, s, today);
+      const plan = plannedRows(o, sd, today);
       if (plan.holding) res.holding.push({ order_id: o.id, name: o.name, customer_name: o.customer_name, governorate: o.governorate, ...plan.holding });
       if (plan.flag) res.flagged.push({ order_id: o.id, name: o.name, governorate: o.governorate, reason: plan.flag });
       const want = new Map(plan.rows.map((r) => [`auto:${o.id}:${r.part}`, r]));

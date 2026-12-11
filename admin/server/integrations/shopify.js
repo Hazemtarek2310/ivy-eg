@@ -62,11 +62,12 @@ export const ORDERS_QUERY = `query Orders($cursor: String, $q: String) {
       displayFinancialStatus displayFulfillmentStatus tags discountCodes paymentGatewayNames
       totalDiscountsSet { shopMoney { amount } }
       totalShippingPriceSet { shopMoney { amount } }
+      currentShippingPriceSet { shopMoney { amount } }
       totalTaxSet { shopMoney { amount } }
       totalPriceSet { shopMoney { amount } }
       totalRefundedSet { shopMoney { amount } }
       customer { id displayName email phone }
-      shippingAddress { province city }
+      shippingAddress { province provinceCode city }
       lineItems(first: 50) { nodes {
         id title variantTitle sku quantity currentQuantity
         originalUnitPriceSet { shopMoney { amount } }
@@ -104,6 +105,8 @@ export function mapOrder(n) {
     financial_status: n.displayFinancialStatus?.toLowerCase() || null, fulfillment_status: n.displayFulfillmentStatus?.toLowerCase() || null,
     cancelled_at: n.cancelledAt || null, cancel_reason: n.cancelReason || null, test: !!n.test,
     subtotal, discounts: money(n.totalDiscountsSet), shipping: money(n.totalShippingPriceSet), tax: money(n.totalTaxSet),
+    shipping_paid: n.currentShippingPriceSet ? money(n.currentShippingPriceSet) : null, // after shipping discounts and refunds
+    province_code: n.shippingAddress?.provinceCode || null,
     total: money(n.totalPriceSet), refunded: money(n.totalRefundedSet), discount_codes: n.discountCodes || [],
     customer_id: gid(n.customer?.id), customer_name: n.customer?.displayName || null,
     governorate: n.shippingAddress?.province || null, city: n.shippingAddress?.city || null,
@@ -126,15 +129,15 @@ export async function saveOrder({ order, items, customer }, source = 'shopify', 
   [customer.id, customer.name, customer.email, customer.phone, customer.governorate, customer.city, source]);
   const o = order;
   await t.query(`insert into orders(id, name, created_at, local_date, financial_status, fulfillment_status, cancelled_at, cancel_reason, test, subtotal, discounts, shipping, tax, total, refunded,
-      discount_codes, customer_id, customer_name, governorate, city, payment_method, tags, source, updated_at)
-    values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23, now())
+      discount_codes, customer_id, customer_name, governorate, city, payment_method, tags, source, shipping_paid, province_code, updated_at)
+    values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24,$25, now())
     on conflict (id) do update set name=excluded.name, financial_status=excluded.financial_status, fulfillment_status=excluded.fulfillment_status,
       cancelled_at=excluded.cancelled_at, cancel_reason=excluded.cancel_reason, test=excluded.test, subtotal=excluded.subtotal, discounts=excluded.discounts,
       shipping=excluded.shipping, tax=excluded.tax, total=excluded.total, refunded=excluded.refunded, discount_codes=excluded.discount_codes,
       customer_id=excluded.customer_id, customer_name=excluded.customer_name, governorate=excluded.governorate, city=excluded.city,
-      payment_method=excluded.payment_method, tags=excluded.tags, updated_at=now()`,
+      payment_method=excluded.payment_method, tags=excluded.tags, shipping_paid=excluded.shipping_paid, province_code=excluded.province_code, updated_at=now()`,
   [o.id, o.name, o.created_at, o.local_date, o.financial_status, o.fulfillment_status, o.cancelled_at, o.cancel_reason, o.test, o.subtotal, o.discounts, o.shipping, o.tax, o.total, o.refunded,
-    o.discount_codes, o.customer_id, o.customer_name, o.governorate, o.city, o.payment_method, o.tags, source]);
+    o.discount_codes, o.customer_id, o.customer_name, o.governorate, o.city, o.payment_method, o.tags, source, o.shipping_paid ?? null, o.province_code ?? null]);
   // Keep what the refunds read said about restocking, unless the refund itself changed (then it is unknown until read again).
   const prev = new Map((await t.query('select id, refunded_quantity, restocked_quantity from order_items where order_id = $1', [o.id])).rows.map((r) => [r.id, r]));
   await t.query('delete from order_items where order_id = $1', [o.id]);

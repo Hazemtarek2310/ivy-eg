@@ -9,11 +9,12 @@
         "tags": [], "discountCodes": [], "paymentGatewayNames": ["Cash on Delivery (COD)"],
         "totalDiscountsSet": { "shopMoney": { "amount": "0.0", "currencyCode": "EGP" } },
         "totalShippingPriceSet": { "shopMoney": { "amount": "105.0", "currencyCode": "EGP" } },
+        "currentShippingPriceSet": { "shopMoney": { "amount": "95.0", "currencyCode": "EGP" } },
         "totalTaxSet": { "shopMoney": { "amount": "0.0", "currencyCode": "EGP" } },
         "totalPriceSet": { "shopMoney": { "amount": "1155.0", "currencyCode": "EGP" } },
         "totalRefundedSet": { "shopMoney": { "amount": "0.0", "currencyCode": "EGP" } },
         "customer": { "id": "gid://shopify/Customer/71", "displayName": "Omar Test", "email": "omar@example.com", "phone": "+201000000000" },
-        "shippingAddress": { "province": "Cairo", "city": "Nasr City" },
+        "shippingAddress": { "province": "Cairo", "provinceCode": "C", "city": "Nasr City" },
         "lineItems": { "nodes": [
           { "id": "gid://shopify/LineItem/1", "title": "Black Essential Basics", "variantTitle": "M", "sku": "BLK-M", "quantity": 1, "currentQuantity": 1,
             "originalUnitPriceSet": { "shopMoney": { "amount": "350.0" } }, "totalDiscountSet": { "shopMoney": { "amount": "0.0" } },

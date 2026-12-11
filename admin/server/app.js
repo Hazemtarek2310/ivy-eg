@@ -7,7 +7,9 @@ import { db } from './db.js';
 import { SESSION_COOKIE, userFromToken, hashPassword, randomPassword } from './auth.js';
 import { HttpError } from './http.js';
 import { cairoDate } from './money.js';
-import { setSetting } from './settings.js';
+import { setSetting, getSetting } from './settings.js';
+import { orderMoneySettings } from './ordermoney.js';
+import { migrateCouriersOnce } from './couriers.js';
 import { SWITCH_KEY } from './costs.js';
 import authRoutes from './routes/auth.js';
 import moneyRoutes from './routes/money.js';
@@ -26,6 +28,8 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 
 /** First run: default categories, accounts, 3 equal partners and one owner login (printed once). */
 export async function bootstrap({ log = console.log } = {}) {
+  // Couriers: the live order money prices move into the courier tables once (server/couriers.js).
+  if (!(await getSetting('couriers_migrated', null))) await migrateCouriersOnce(await orderMoneySettings());
   // Packs switch to their pieces' costs from a day: set once (on the first run of this version) to today, if absent.
   if (!(await db.one('select 1 as x from settings where key = $1', [SWITCH_KEY]))) await setSetting(SWITCH_KEY, cairoDate());
   const has = await db.one('select count(*)::int n from users');
