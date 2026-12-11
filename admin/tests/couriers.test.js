@@ -238,7 +238,7 @@ describe('Couriers API', () => {
     const row = { id: o.id, name: o.id, created_at: `${o.local_date}T08:00:00Z`, local_date: o.local_date, subtotal: 110500, total: 110500, shipping: o.shipping ?? 10500,
       shipping_paid: o.shipping_paid, governorate: o.governorate, fulfilled_at: o.fulfilled_at ?? null, fulfillment_status: o.fulfillment_status ?? null,
       delivered_at: o.delivered_at ?? null, shipment_status: o.shipment_status ?? null, shipment_status_at: o.shipment_status_at ?? null,
-      financial_status: 'paid', source: 'shopify', purpose: 'sale' };
+      financial_status: 'paid', source: 'shopify', purpose: 'sale', payment_method: o.payment_method ?? null };
     const cols = Object.keys(row);
     return db.query(`insert into orders(${cols.join(', ')}) values (${cols.map((_, i) => `$${i + 1}`).join(', ')})`, Object.values(row));
   };
@@ -292,9 +292,12 @@ describe('Couriers API', () => {
     assert.equal(r.body.orders.find((o) => o.id === 'b-bosta').profit, 2895);
     assert.equal(r.body.orders.find((o) => o.id === 'c-free').profit, -7500);
     assert.equal(r.body.orders.find((o) => o.id === 'd-returned').profit, -7500);
-    assert.equal(r.body.orders.some((o) => o.id === 'e-unknown'), false, 'the unknown order is not in the list');
+    const e = r.body.orders.find((o) => o.id === 'e-unknown');
+    assert.equal(e.unknown, true, 'listed as unknown');
+    assert.equal(e.reason, 'no_gov', 'with the reason');
+    assert.equal(e.profit, null, 'and no sum');
     assert.deepEqual(r.body.overcharged.map((x) => [x.order.id, x.charged, x.agreed]), [['f-overcharge', 9000, 7500]]);
-    const profits = r.body.orders.map((o) => o.profit);
+    const profits = r.body.orders.filter((o) => !o.unknown).map((o) => o.profit);
     assert.deepEqual(profits, [...profits].sort((a, b) => a - b), 'worst first');
   });
 
@@ -323,4 +326,47 @@ describe('Couriers API', () => {
     assert.equal((await owner.post('/governorate-aliases', { text: 'Atlantis', gov: 'other' })).status, 200);
     assert.equal(await db.one("select gov from governorate_aliases where text = 'Atlantis'").then((x) => x.gov), 'other');
   });
+  test('by_gov: avg_paid and avg_cost over the known orders, rounded half up (R26)', async () => {
+    await put({ id: 'i-avg-1', local_date: '2026-10-05', governorate: 'Cairo', shipping_paid: 10500, fulfilled_at: '2026-10-05T10:00:00Z', fulfillment_status: 'fulfilled', delivered_at: '2026-10-06T10:00:00Z' });
+    await put({ id: 'i-avg-2', local_date: '2026-10-05', governorate: 'Cairo', shipping_paid: 0, fulfilled_at: '2026-10-05T10:00:00Z', fulfillment_status: 'fulfilled', delivered_at: '2026-10-06T10:00:00Z' });
+    const r = await owner.get('/couriers/shipping-profit?from=2026-10-01&to=2026-10-31');
+    const cairo = r.body.by_gov.find((g) => g.gov === 'cairo');
+    assert.equal(cairo.orders, 2);
+    assert.equal(cairo.avg_paid, 5250);
+    assert.equal(cairo.avg_cost, 7500);
+  });
+
+  test('InstaPay delivered via Bosta: the delivery fee only, no cash-collection % (R25)', async () => {
+    await put({ id: 'j-instapay', local_date: '2027-01-05', governorate: 'Cairo', payment_method: 'InstaPay', shipping_paid: 10500, fulfilled_at: '2027-01-05T10:00:00Z', fulfillment_status: 'fulfilled', delivered_at: '2027-01-06T10:00:00Z' });
+    const r = await owner.get('/couriers/shipping-profit?from=2027-01-01&to=2027-01-31');
+    const o = r.body.orders.find((x) => x.id === 'j-instapay');
+    assert.equal(o.courier, 'Bosta');
+    assert.equal(o.cost, 6500);
+    assert.equal(o.profit, 4000);
+  });
+
+  test('rate PUT: a key left out keeps the value (or inherits the rate in force on a new row); only an explicit null clears it (R27a)', async () => {
+    const acc = await idOf('Accurate');
+    const url = `/couriers/${acc}/rates`;
+    const rowOf = () => db.one("select delivery_fee, return_fee from courier_rates where courier_id = $1 and gov = 'cairo' and effective_from = '2027-02-01'", [acc]);
+    assert.equal((await owner.put(url, { gov: 'cairo', return_fee: 80, effective_from: '2027-02-01' })).status, 200);
+    let x = await rowOf();
+    assert.equal(Number(x.delivery_fee), 7500, 'new dated row: delivery inherits the rate in force (75)');
+    assert.equal(Number(x.return_fee), 8000);
+    assert.equal((await owner.put(url, { gov: 'cairo', delivery_fee: 60, effective_from: '2027-02-01' })).status, 200);
+    x = await rowOf();
+    assert.equal(Number(x.delivery_fee), 6000);
+    assert.equal(Number(x.return_fee), 8000, 'the existing row keeps the return fee left out of the body');
+    assert.equal((await owner.put(url, { gov: 'cairo', delivery_fee: null, effective_from: '2027-02-01' })).status, 200);
+    x = await rowOf();
+    assert.equal(x.delivery_fee, null, 'an explicit null clears it');
+    assert.equal(Number(x.return_fee), 8000);
+  });
+});
+
+test('InstaPay (prepaid): the delivery fee only, no cash-collection %: Bosta 6500 on 110500 -> fee 6500, profit 4000 (R25)', () => {
+  const r = orderFee(cairo({ parcel_courier: 'Bosta', handover: '2026-12-09', payment_method: 'InstaPay' }), data, { outcome: 'delivered' });
+  assert.equal(r.fee, 6500);
+  assert.equal(r.cod, 0);
+  assert.equal(couriers.shippingProfit({ shipping_paid: 10500 }, r, 'delivered').profit, 4000);
 });

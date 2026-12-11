@@ -10,7 +10,7 @@ import { getSetting, setSetting } from './settings.js';
 import { cairoDate, monthOf } from './money.js';
 import { lockedMonths } from './locks.js';
 import { shipmentGroup, courierRow, LATEST_COURIER_JOIN } from './shipments.js';
-import { loadCourierData, orderFee } from './couriers.js';
+import { loadCourierData, orderFee, isInstaPay } from './couriers.js';
 import { legacyGovKey } from './governorates.js';
 
 export const DEFAULT_SETTINGS = {
@@ -61,7 +61,7 @@ export function courierFee(governorate, s, amount, handover) {
   return feeFor(governorate, s);
 }
 
-export const isInstaPay = (o) => /insta\s*pay/i.test(o.payment_method || '');
+export { isInstaPay };
 const PAID = ['paid', 'partially_refunded'];
 const at = (x) => (x ? Date.parse(x) : NaN);
 

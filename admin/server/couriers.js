@@ -9,6 +9,8 @@ import { LATEST_COURIER_JOIN, courierRow, defaultWindow, shipmentGroup } from '.
 
 export const ACCURATE = 'Accurate';
 export const BOSTA = 'Bosta';
+/** Prepaid (InstaPay) orders: the customer paid online, so no cash-collection fee (spec C2.2, ruling R25). */
+export const isInstaPay = (o) => /insta\s*pay/i.test(o.payment_method || '');
 export const COURIERS_FLAG = 'couriers_migrated';
 const SEED_FROM = '2000-01-01';
 const FEE_KEYS = ['cairo', 'giza', 'alexandria', 'damietta'];
@@ -74,7 +76,8 @@ export function orderFee(order, data, { outcome = 'delivered' } = {}) {
     return { ...base, fee: Number(rate.return_fee), ret: Number(rate.return_fee), reason: 'rate' };
   }
   if (rate.delivery_fee == null) return { ...base, reason: 'no_rate' };
-  const cash = order.amount ?? Math.max(0, (order.total || 0) - (order.refunded || 0));
+  // Cash-on-delivery only: a prepaid (InstaPay) order has no cash to collect, so only the delivery fee applies.
+  const cash = isInstaPay(order) ? 0 : (order.amount ?? Math.max(0, (order.total || 0) - (order.refunded || 0)));
   const bp = Number(data.couriers.find((c) => c.id === courier_id)?.cod_fee_bp) || 0;
   const cod = Math.round((cash * bp) / 10000);
   return { ...base, fee: Number(rate.delivery_fee) + cod, delivery: Number(rate.delivery_fee), cod, reason: 'rate' };
@@ -183,7 +186,7 @@ const GOV_NAME = Object.fromEntries(GOVERNORATES.map((g) => [g.key, g]));
  */
 export async function shippingProfitReport({ from, to }) {
   const data = await loadCourierData();
-  const rows = await db.rows(`select o.id, o.name, o.local_date, o.governorate, o.province_code, o.shipping, o.shipping_paid, o.total, o.refunded,
+  const rows = await db.rows(`select o.id, o.name, o.local_date, o.governorate, o.province_code, o.payment_method, o.shipping, o.shipping_paid, o.total, o.refunded,
       o.fulfilled_at, o.fulfillment_status, o.delivered_at, o.cancelled_at, o.financial_status, o.shipment_status, o.shipment_status_at, o.created_at,
       ls.statement_date, ls.status as statement_status, ls.courier_at, pc.parcel_courier, sc.statement_courier, sf.fee as sf_fee, sf.return_fee as sf_return_fee
     from orders o
@@ -213,9 +216,14 @@ export async function shippingProfitReport({ from, to }) {
     }
     const fr = orderFee({ ...o, statement_fee: statementFee }, data, { outcome });
     const sp = shippingProfit(o, fr, outcome);
+    const courier = data.couriers.find((c) => c.id === fr.courier_id)?.name ?? null;
+    const local_date = String(o.local_date).slice(0, 10);
+    const base = { id: o.id, name: o.name, local_date, gov: fr.gov, courier, outcome: isLost ? 'lost' : outcome };
     if (sp.unknown) {
+      // Listed for the owners to fix, never summed: no paid, cost or profit.
       totals.unknown_orders++;
       totals.unknown_paid += Number(o.shipping_paid ?? o.shipping ?? 0);
+      orders.push({ ...base, paid: null, cost: null, profit: null, unknown: true, reason: fr.fee == null ? fr.reason : 'no_shipping_paid' });
       continue;
     }
     if (outcome === 'delivered') totals.delivered++;
@@ -225,18 +233,20 @@ export async function shippingProfitReport({ from, to }) {
     const g = byGov.get(key) || { gov: fr.gov, en: GOV_NAME[fr.gov]?.en ?? null, ar: GOV_NAME[fr.gov]?.ar ?? null, orders: 0, paid: 0, cost: 0, profit: 0 };
     g.orders++; g.paid += sp.paid; g.cost += sp.cost; g.profit += sp.profit;
     byGov.set(key, g);
-    const courier = data.couriers.find((c) => c.id === fr.courier_id)?.name ?? null;
-    orders.push({ id: o.id, name: o.name, local_date: String(o.local_date).slice(0, 10), gov: fr.gov, courier, outcome: isLost ? 'lost' : outcome, paid: sp.paid, cost: sp.cost, profit: sp.profit });
+    orders.push({ ...base, paid: sp.paid, cost: sp.cost, profit: sp.profit, unknown: false, reason: null });
     if (statementFee != null) {
       const agreed = orderFee({ ...o, statement_fee: null }, data, { outcome }).fee;
-      if (agreed != null && statementFee - agreed > OVERCHARGE) overcharged.push({ order: { id: o.id, name: o.name, local_date: String(o.local_date).slice(0, 10), gov: fr.gov }, charged: statementFee, agreed });
+      if (agreed != null && statementFee - agreed > OVERCHARGE) overcharged.push({ order: { id: o.id, name: o.name, local_date, gov: fr.gov }, charged: statementFee, agreed });
     }
   }
-  orders.sort((a, b) => a.profit - b.profit || String(a.id).localeCompare(String(b.id)));
+  // Known orders worst first; unknown ones after them.
+  orders.sort((a, b) => (a.unknown - b.unknown) || ((a.profit ?? 0) - (b.profit ?? 0)) || String(a.id).localeCompare(String(b.id)));
   overcharged.sort((a, b) => b.charged - b.agreed - (a.charged - a.agreed));
   return {
     from, to, totals, with_courier: withCourier, lost, overcharged,
-    by_gov: [...byGov.values()].sort((a, b) => a.profit - b.profit),
+    // avg_paid / avg_cost: over the known orders of the governorate, rounded half up (null with no known order).
+    by_gov: [...byGov.values()].map((g) => ({ ...g, avg_paid: g.orders ? Math.round(g.paid / g.orders) : null, avg_cost: g.orders ? Math.round(g.cost / g.orders) : null }))
+      .sort((a, b) => a.profit - b.profit),
     orders,
   };
 }

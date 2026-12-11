@@ -121,9 +121,15 @@ r.put('/couriers/:id/rates', need('settings:manage'), h(async (req) => {
   await courierRowOf(id);
   const gov = v.oneOf(req.body, 'gov', GOV_KEYS, { required: true });
   const effective_from = v.date(req.body, 'effective_from', { required: true });
-  const delivery_fee = piastres(req.body, 'delivery_fee');
-  const return_fee = piastres(req.body, 'return_fee');
   await assertOpen(effective_from);
+  // A key left out keeps the value already on this dated row; for a new row, the value of the rate in force before it.
+  // Only an explicit null clears a price.
+  const row = (await db.one('select delivery_fee, return_fee from courier_rates where courier_id = $1 and gov = $2 and effective_from = $3', [id, gov, effective_from]))
+    ?? (await db.one('select delivery_fee, return_fee from courier_rates where courier_id = $1 and gov = $2 and effective_from <= $3 order by effective_from desc limit 1', [id, gov, effective_from]))
+    ?? { delivery_fee: null, return_fee: null };
+  const kept = (x) => (x == null ? null : Number(x));
+  const delivery_fee = req.body.delivery_fee === undefined ? kept(row.delivery_fee) : piastres(req.body, 'delivery_fee');
+  const return_fee = req.body.return_fee === undefined ? kept(row.return_fee) : piastres(req.body, 'return_fee');
   await db.query(`insert into courier_rates(courier_id, gov, delivery_fee, return_fee, effective_from) values ($1,$2,$3,$4,$5)
     on conflict (courier_id, gov, effective_from) do update set delivery_fee = excluded.delivery_fee, return_fee = excluded.return_fee`,
   [id, gov, delivery_fee, return_fee, effective_from]);
@@ -148,9 +154,11 @@ r.post('/couriers/:id/in-use', need('settings:manage'), h(async (req) => {
 r.post('/governorate-aliases', need('settings:manage'), h(async (req) => {
   const text = v.str(req.body, 'text', { required: true, max: 200 });
   const gov = v.oneOf(req.body, 'gov', GOV_KEYS, { required: true });
-  const same = (await db.rows('select text from governorate_aliases')).filter((a) => norm(a.text) === norm(text));
-  for (const a of same) await db.query('delete from governorate_aliases where text = $1', [a.text]);
-  await db.query('insert into governorate_aliases(text, gov) values ($1, $2)', [text, gov]);
+  await db.tx(async (q) => {
+    const same = (await q.query('select text from governorate_aliases')).rows.filter((a) => norm(a.text) === norm(text));
+    for (const a of same) await q.query('delete from governorate_aliases where text = $1', [a.text]);
+    await q.query('insert into governorate_aliases(text, gov) values ($1, $2)', [text, gov]);
+  });
   await audit(req, 'create', 'governorate_alias', text, { gov });
   return { ok: true };
 }));
