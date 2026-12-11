@@ -436,7 +436,7 @@ function ReceiveDialog({ round: r, legacy, hasMoney, onClose, onSaved }) {
     const t = setTimeout(async () => {
       try {
         const res = await post(path, body);
-        if (n === seq.current) setSt({ state: 'ok', rows: res.rows || [], problems: res.problems || [], error: '' });
+        if (n === seq.current) setSt({ state: 'ok', key, rows: res.rows || [], problems: res.problems || [], error: '' });
       } catch (e) {
         if (n === seq.current) setSt({ state: 'error', rows: [], problems: [], error: e.message });
       }
@@ -444,7 +444,8 @@ function ReceiveDialog({ round: r, legacy, hasMoney, onClose, onSaved }) {
     return () => clearTimeout(t);
   }, [key]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const canSave = valid && st.state === 'ok' && st.problems.length === 0 && rows.length > 0 && !saving && (legacy || !!date);
+  // The preview must be the answer to the inputs on screen now (st.key is the key the request was sent with).
+  const canSave = valid && st.state === 'ok' && st.key === key && st.problems.length === 0 && rows.length > 0 && !saving && (legacy || !!date);
 
   const submit = async (e) => {
     e.preventDefault();
@@ -504,9 +505,11 @@ function ReceiveDialog({ round: r, legacy, hasMoney, onClose, onSaved }) {
               <Card title="New cost per piece" sub={hasMoney ? 'Shown before you save' : 'Pieces shown before you save'}>
                 {st.rows.map((row) => {
                   const name = rows.find((x) => x.product_id === row.product_id)?.title;
-                  const text = !hasMoney || row.new_avg == null
+                  const text = !hasMoney
                     ? `${name}: ${num(Number(vals[row.product_id]?.good) || 0)} good pieces`
-                    : `${name}: ${row.old == null ? 'first cost' : egp2(row.old)} → ${egp2(row.new_avg)}`;
+                    : row.new_avg == null
+                      ? `${name}: cost not known yet`
+                      : `${name}: ${row.old == null ? 'first cost' : egp2(row.old)} → ${egp2(row.new_avg)}`;
                   return <div key={row.product_id} className="num" style={{ padding: '4px 0' }}>{text}</div>;
                 })}
               </Card>

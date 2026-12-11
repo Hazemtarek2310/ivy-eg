@@ -350,6 +350,36 @@ describe('rounds API', () => {
     assert.deepEqual((await batchRows('leg-black')).map((x) => x.unit_cost), [10000]);
   });
 
+  test('use-for-cost dry run on a legacy round returns the cost and writes nothing', async () => {
+    await seedProduct('ufc-black', 'Use-for-cost black');
+    const ins = await db.query("insert into batches(supplier, product_id, quantity, unit_cost, received_at, status, legacy, name) values ('Old Factory', 'ufc-black', 100, 10000, '2026-10-02', 'received', true, 'Old run dry') returning id");
+    const id = ins.rows[0].id;
+    await db.query("insert into batch_costs(batch_id, label, supplier, amount, product_id, sort) values ($1, 'Factory', 'Old Factory', 1000000, null, 0)", [id]);
+    await db.query("insert into batch_outputs(batch_id, product_id, planned, good) values ($1, 'ufc-black', 100, 100)", [id]);
+    const r = await owner.post(`/batches/${id}/use-for-cost`, { outputs: [{ product_id: 'ufc-black', before: 0 }], dry: true });
+    assert.equal(r.status, 200, JSON.stringify(r.body));
+    assert.equal(r.body.rows[0].round_cost, 10000);
+    assert.deepEqual(r.body.problems, []);
+    assert.equal((await getRound(id)).legacy, true);
+    assert.deepEqual(await batchRows('ufc-black'), []);
+  });
+
+  test('use-for-cost dry run with a cost line on a product with no good pieces returns the problem and writes nothing', async () => {
+    await seedProduct('ufp-black', 'Use-for-cost problem black');
+    await seedProduct('ufp-white', 'Use-for-cost problem white');
+    const ins = await db.query("insert into batches(supplier, product_id, quantity, unit_cost, received_at, status, legacy, name) values ('Old Factory', 'ufp-black', 100, 10000, '2026-10-03', 'received', true, 'Old run problem') returning id");
+    const id = ins.rows[0].id;
+    await db.query("insert into batch_costs(batch_id, label, supplier, amount, product_id, sort) values ($1, 'Factory', 'Old Factory', 1000000, null, 0), ($1, 'Black dye', null, 50000, 'ufp-white', 1)", [id]);
+    await db.query("insert into batch_outputs(batch_id, product_id, planned, good) values ($1, 'ufp-black', 100, 100), ($1, 'ufp-white', 50, 0)", [id]);
+    const r = await owner.post(`/batches/${id}/use-for-cost`, { outputs: [{ product_id: 'ufp-black', before: 0 }, { product_id: 'ufp-white', before: 0 }], dry: true });
+    assert.equal(r.status, 200, JSON.stringify(r.body));
+    assert.deepEqual(r.body.rows, []);
+    assert.ok(r.body.problems.length > 0);
+    assert.equal((await getRound(id)).legacy, true);
+    assert.deepEqual(await batchRows('ufp-black'), []);
+    assert.deepEqual(await batchRows('ufp-white'), []);
+  });
+
   test('old-style POST (supplier, product, quantity, unit cost) makes one line and one output', async () => {
     await seedProduct('old-black', 'Old black');
     const r = await owner.post('/batches', { supplier: 'Old Shop', product_id: 'old-black', quantity: 50, unit_cost: '100.00', status: 'ordered', ordered_at: '2026-11-20' });
