@@ -375,6 +375,82 @@ describe('rounds API', () => {
     assert.equal((await getRound(id)).total_cost, 10000);
   });
 
+  test('two rounds received the same day for one product are one step (A5)', async () => {
+    await pair('sm', { manual: { date: '2026-11-01', unit: '110.00' } });
+    const x = await round('Same day X', [{ product_id: 'sm-black', planned: 100 }], [{ label: 'Fabric', amount: '12000.00' }]);
+    const y = await round('Same day Y', [{ product_id: 'sm-black', planned: 50 }], [{ label: 'Fabric', amount: '6500.00' }]);
+    assert.ok(x < y, 'X is the lower id');
+    assert.equal((await receive(x, '2026-12-15', [{ product_id: 'sm-black', good: 100, before: 40 }])).status, 200);
+    const ry = await receive(y, '2026-12-15', [{ product_id: 'sm-black', good: 50, before: 0 }]);
+    assert.equal(ry.status, 200, JSON.stringify(ry.body));
+    // one batch row for the day: the lower round's "before" (40) and both rounds' pieces (100 @ 12000, 50 @ 13000)
+    assert.deepEqual((await batchRows('sm-black')).map((x2) => [x2.d, x2.unit_cost]), [['2026-12-15', 12053]]);
+    assert.equal((await getRound(y)).outputs[0].new_avg, 12053);
+  });
+
+  test('prefill is the sum of max(0, stock) over tracked variants (A4)', async () => {
+    await seedProduct('pf-black', 'Prefill black', [['pf-black:a', 10], ['pf-black:b', -4]]);
+    const id = await round('Prefill two sizes', [{ product_id: 'pf-black', planned: 10 }], [{ label: 'Fabric', amount: '100.00' }]);
+    const pv = (await owner.get(`/batches/${id}/receive-preview`)).body[0];
+    assert.equal(pv.prefill_before, 10);
+    assert.equal(pv.stock_now, 6);
+  });
+
+  test('a round needs a name (A1); the old one-line form keeps its fallback name', async () => {
+    await seedProduct('nm-black', 'Name black');
+    const no = await owner.post('/batches', { status: 'ordered', outputs: [{ product_id: 'nm-black', planned: 5 }], costs: [] });
+    assert.equal(no.status, 400); assert.match(no.body.error, /Give the round a name/);
+    const old = await owner.post('/batches', { supplier: 'Name Shop', product_id: 'nm-black', quantity: 5, unit_cost: '10.00' });
+    assert.equal(old.status, 200, JSON.stringify(old.body));
+    assert.match(old.body.name, /^Name Shop · \d{4}-\d{2}-\d{2}$/);
+  });
+
+  test('staff can receive but get no round money back', async () => {
+    const created = await owner.post('/users', { email: 'staffrec@test.local', name: 'Staff receiver', role: 'staff', partner_id: null });
+    assert.equal(created.status, 200, JSON.stringify(created.body));
+    const staff = client();
+    assert.equal((await staff.post('/auth/login', { email: 'staffrec@test.local', password: created.body.temporary_password })).status, 200);
+    await pair('stf', { manual: { date: '2026-11-01', unit: '110.00' } });
+    const id = await round('Staff receive', [{ product_id: 'stf-black', planned: 10 }], [{ label: 'Fabric', amount: '100.00' }]);
+    const pv = (await staff.get(`/batches/${id}/receive-preview`)).body;
+    assert.equal(pv[0].old_cost, undefined);
+    const body = { outputs: [{ product_id: 'stf-black', good: 10, before: 0 }] };
+    const dry = await staff.post(`/batches/${id}/receive`, { ...body, dry: true });
+    assert.equal(dry.status, 200, JSON.stringify(dry.body));
+    assert.equal(dry.body.rows.length, 1);
+    for (const k of ['round_cost', 'old', 'new_avg']) assert.equal(k in dry.body.rows[0], false, `dry: ${k} hidden`);
+    const real = await staff.post(`/batches/${id}/receive`, body);
+    assert.equal(real.status, 200, JSON.stringify(real.body));
+    for (const k of ['round_cost', 'old', 'new_avg']) assert.equal(k in real.body.rows[0], false, `real: ${k} hidden`);
+    assert.equal((await getRound(id)).status, 'received');
+  });
+
+  test('clearing the round of a payment also clears its cost line', async () => {
+    await pair('clr');
+    const id = await round('Clear', [{ product_id: 'clr-black', planned: 10 }], [{ label: 'Fabric', amount: '100.00' }]);
+    const line = (await getRound(id)).costs[0];
+    const pay = await owner.post('/transactions', { kind: 'expense', date: '2026-12-06', amount: '10.00', category_id: prodCat, account_id: bank, batch_cost_id: line.id });
+    assert.equal(pay.status, 200, JSON.stringify(pay.body));
+    const cleared = await owner.patch(`/transactions/${pay.body.id}`, { batch_id: null });
+    assert.equal(cleared.status, 200, JSON.stringify(cleared.body));
+    assert.equal(cleared.body.batch_id, null);
+    assert.equal(cleared.body.batch_cost_id, null);
+    assert.equal((await getRound(id)).costs[0].paid, 0);
+  });
+
+  test('a payment with no cost line shows at round level only (R8)', async () => {
+    await pair('unl');
+    const id = await round('Unlinked', [{ product_id: 'unl-black', planned: 10 }], [{ label: 'Fabric', supplier: 'Unlinked Shop', amount: '1000.00' }]);
+    assert.equal((await owner.post('/transactions', { kind: 'expense', date: '2026-12-06', amount: '300.00', category_id: prodCat, account_id: bank, batch_id: id })).status, 200);
+    let g = await getRound(id);
+    assert.equal(g.costs[0].paid, 0); assert.equal(g.costs[0].owed, 100000);
+    assert.equal(g.unlinked_paid, 30000); assert.equal(g.paid, 30000); assert.equal(g.owed, 70000); assert.equal(g.overpaid, 0);
+    assert.equal((await owner.get('/batches')).body.suppliers.find((x2) => x2.supplier === 'Unlinked Shop').owed, 100000);
+    assert.equal((await owner.post('/transactions', { kind: 'expense', date: '2026-12-06', amount: '900.00', category_id: prodCat, account_id: bank, batch_id: id })).status, 200);
+    g = await getRound(id);
+    assert.equal(g.paid, 120000); assert.equal(g.owed, 0); assert.equal(g.overpaid, 20000);
+  });
+
   test('CLOSED MONTH (keep last): an edit touching December is refused and nothing changes', async () => {
     await pair('cl', { manual: { date: '2026-11-01', unit: '110.00' } });
     const id = await round('Closed', [{ product_id: 'cl-black', planned: 300 }, { product_id: 'cl-white', planned: 200 }], restaurant('cl'));
@@ -382,13 +458,19 @@ describe('rounds API', () => {
     const close = await owner.post('/locks', { month: '2026-12' });
     assert.equal(close.status, 200, JSON.stringify(close.body));
     const snap = async () => (await db.query("select product_id, effective_from::text d, unit_cost, source from product_costs where product_id like 'cl-%' order by 1,2,4")).rows;
+    const outSnap = async () => (await db.query('select product_id, round_cost, new_avg, good, before_qty from batch_outputs where batch_id = $1 order by 1', [id])).rows;
+    const costSnap = async () => (await db.query('select id, label, amount, product_id from batch_costs where batch_id = $1 order by id', [id])).rows;
     const before = await snap();
+    const outBefore = await outSnap(), costBefore = await costSnap();
+    assert.ok(outBefore.some((x) => x.round_cost != null && x.new_avg != null), 'the round has receipt values to protect');
     const g = await getRound(id);
     const fabric = g.costs.find((c) => c.label === 'Fabric');
     const p = await owner.patch(`/batches/${id}`, { costs: g.costs.map((c) => ({ id: c.id, label: c.label, supplier: c.supplier, amount: c.id === fabric.id ? '40000.00' : c.amount / 100, product_id: c.product_id })) });
     assert.equal(p.status, 409, JSON.stringify(p.body));
     assert.match(p.body.error, /December 2026/);
     assert.deepEqual(await snap(), before);
+    assert.deepEqual(await outSnap(), outBefore);
+    assert.deepEqual(await costSnap(), costBefore);
     assert.equal((await getRound(id)).total_cost, 6100000);
   });
 });

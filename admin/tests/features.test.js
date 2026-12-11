@@ -139,7 +139,8 @@ test('factory payables: paid = approved payments linked to the batch; pending on
   const list = (await owner.get('/batches')).body;
   const x = list.batches.find((y) => y.id === batchId);
   assert.deepEqual([x.total, x.paid, x.pending_payments, x.owed], [1500000, 600000, 200000, 900000]);
-  assert.equal(list.suppliers.find((s) => s.supplier === 'Nile Factory').owed, 900000);
+  // Supplier owed counts the cost lines' own payments only (R8). The 600000 paid without a line shows at round level.
+  assert.equal(list.suppliers.find((s) => s.supplier === 'Nile Factory').owed, 1500000);
   const staffView = (await u.staff.get('/batches')).body;
   assert.equal(staffView.batches.find((y) => y.id === batchId).paid, undefined, 'staff do not see payments');
   assert.equal(staffView.suppliers, null);

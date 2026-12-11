@@ -271,37 +271,38 @@ export async function roundsView(money) {
     db.rows(`select batch_id, batch_cost_id, status, sum(amount)::bigint amount from transactions
       where kind = 'expense' and deleted_at is null and batch_id is not null group by batch_id, batch_cost_id, status`),
   ]);
-  // Only approved payments count as paid. A payment with no cost line is "unattached": it pays the round, not a line.
-  const paidLine = new Map(), paidRound = new Map(), unattached = new Map(), pendingRound = new Map();
+  // Only approved payments count. A payment is linked to a cost line (batch_cost_id) or only to the round (unlinked).
+  // Lines count their linked payments only; the round counts all approved payments against its total.
+  const paidLine = new Map(), paidRound = new Map(), unlinked = new Map(), pendingRound = new Map();
   const add = (m, k, x) => m.set(k, (m.get(k) ?? 0) + x);
   for (const p of pays) {
     if (p.status === 'pending') { add(pendingRound, p.batch_id, p.amount); continue; }
     if (p.status !== 'approved') continue;
     add(paidRound, p.batch_id, p.amount);
-    if (p.batch_cost_id == null) add(unattached, p.batch_id, p.amount); else add(paidLine, p.batch_cost_id, p.amount);
+    if (p.batch_cost_id == null) add(unlinked, p.batch_id, p.amount); else add(paidLine, p.batch_cost_id, p.amount);
   }
   const list = rounds.map((b) => {
     const live = b.status !== 'cancelled';
-    const lines = costs.filter((c) => c.batch_id === b.id).map((c) => ({ id: c.id, label: c.label, supplier: c.supplier, product_id: c.product_id,
-      product_title: c.product_title ?? null, amount: c.amount, paid: paidLine.get(c.id) ?? 0 }));
-    // Payments with no cost line pay the round's lines in order, oldest line first, up to what each line still owes.
-    let spare = unattached.get(b.id) ?? 0;
-    for (const l of lines) { const take = Math.min(spare, Math.max(0, l.amount - l.paid)); l.paid += take; spare -= take; }
-    for (const l of lines) { l.owed = Math.max(0, l.amount - l.paid); l.overpaid = Math.max(0, l.paid - l.amount); }
+    const lines = costs.filter((c) => c.batch_id === b.id).map((c) => {
+      const paid = paidLine.get(c.id) ?? 0;
+      return { id: c.id, label: c.label, supplier: c.supplier, product_id: c.product_id, product_title: c.product_title ?? null, amount: c.amount,
+        paid, owed: Math.max(0, c.amount - paid), overpaid: Math.max(0, paid - c.amount) };
+    });
     const outputs = outs.filter((o) => o.batch_id === b.id).map((o) => ({
       id: o.id, product_id: o.product_id, title: o.product_id == null ? null : o.product_title, planned: o.planned, good: o.good, before_qty: o.before_qty,
       round_cost: o.round_cost, new_avg: o.new_avg,
       sizes: items.filter((i) => i.batch_id === b.id && o.product_id != null && i.product_id === o.product_id).map((i) => ({ variant_id: i.variant_id, label: i.label, quantity: i.quantity })),
     }));
     const total = lines.reduce((s, x) => s + x.amount, 0);
-    const owed = live ? lines.reduce((s2, x) => s2 + x.owed, 0) : 0;
+    const allPaid = paidRound.get(b.id) ?? 0;
+    const owed = live ? Math.max(0, total - allPaid) : 0;
     const known = outputs.map((o) => o.round_cost).filter((x) => x != null);
     const planned = outputs.reduce((s2, o) => s2 + o.planned, 0);
     return { id: b.id, name: b.name, status: b.status, legacy: b.legacy, description: b.description, ordered_at: b.ordered_at, expected_at: b.expected_at,
       received_at: b.received_at, notes: b.notes, outputs, costs: lines, total_cost: total,
       cost_range: known.length ? [Math.min(...known), Math.max(...known)] : null,
-      paid: paidRound.get(b.id) ?? 0, owed, live,
-      overpaid: spare + lines.reduce((s2, x) => s2 + x.overpaid, 0),
+      paid: allPaid, owed, live,
+      unlinked_paid: unlinked.get(b.id) ?? 0, overpaid: Math.max(0, allPaid - total),
       // Aliases for the Products page until it is rewritten (old field names). Same numbers as the fields above.
       total: total, pending_payments: pendingRound.get(b.id) ?? 0, quantity: planned,
       supplier: lines[0]?.supplier ?? null, product_title: outputs[0]?.title ?? null,
@@ -318,7 +319,7 @@ export async function roundsView(money) {
   const suppliers = [...sup.values()].sort((a, b) => b.owed - a.owed);
   const batches = list.map(({ live, ...r }) => {
     if (money) return r;
-    const { total_cost, cost_range, paid, owed, overpaid, total, pending_payments, ...rest } = r;
+    const { total_cost, cost_range, paid, owed, overpaid, unlinked_paid, total, pending_payments, ...rest } = r;
     return { ...rest, outputs: r.outputs.map(({ round_cost, new_avg, ...o }) => o), costs: r.costs.map(({ amount, paid: p, owed: w, overpaid, ...c }) => c) };
   });
   return { batches, suppliers: money ? suppliers : null, owed_total: money ? owed_total : null };
@@ -333,7 +334,8 @@ r.post('/batches', need('products:write'), h(async (req) => {
   const b = req.body || {};
   // The old one-line form (supplier, product_id, quantity, unit_cost) still works: one output and one "Factory" line.
   let outputsIn = b.outputs, costsIn = b.costs;
-  if (!Array.isArray(outputsIn) && b.product_id) {
+  const oldShape = !Array.isArray(outputsIn) && !!b.product_id;
+  if (oldShape) {
     const qty = Array.isArray(b.items) && b.items.length ? b.items.reduce((s, i) => s + Number(i.quantity || 0), 0) : v.int(b, 'quantity', { required: true, min: 1 });
     const unit = v.money(b, 'unit_cost', { required: true, allowZero: true });
     outputsIn = [{ product_id: b.product_id, planned: qty, sizes: Array.isArray(b.items) ? b.items : undefined }];
@@ -342,7 +344,9 @@ r.post('/batches', need('products:write'), h(async (req) => {
   const outputs = await readOutputs(outputsIn ?? []);
   const costs = readCosts(costsIn ?? [], outputs.map((o) => o.product_id));
   const ordered_at = v.date(b, 'ordered_at'), expected_at = v.date(b, 'expected_at');
-  const name = v.str(b, 'name', { max: 120 }) || v.str(b, 'description', { max: 120 }) || `${costs[0]?.supplier || 'Round'} · ${ordered_at || cairoDate()}`;
+  // A round needs a name (spec A1). The old one-line form (Products page, until Task 7) falls back to "<supplier> · <date>".
+  const name = v.str(b, 'name', { max: 120 }) || (oldShape ? v.str(b, 'description', { max: 120 }) || `${costs[0]?.supplier || 'Round'} · ${ordered_at || cairoDate()}` : null);
+  if (!name) throw bad('Give the round a name');
   const status = v.oneOf(b, 'status', ROUND_STATUS, { fallback: 'ordered' });
   if (status === 'received') throw bad('A round is marked received with Receive, which records the good pieces and the stock before.');
   const notes = v.str(b, 'notes', { max: 2000 });
@@ -409,8 +413,9 @@ r.get('/batches/:id/receive-preview', need('products:read'), h(async (req) => {
   const rows = [];
   for (const o of outs) {
     // Variants that Shopify does not track (tracked = false) are left out. Negative stock counts as 0 in the prefill.
-    const stock = (await db.one('select coalesce(sum(inventory), 0)::int as s from variants where product_id = $1 and inventory is not null and tracked is not false', [o.product_id])).s;
-    const row = { product_id: o.product_id, title: o.title, planned: o.planned, stock_now: stock, prefill_before: Math.max(0, stock) };
+    const st = await db.one(`select coalesce(sum(inventory), 0)::int as stock, coalesce(sum(greatest(inventory, 0)), 0)::int as prefill
+      from variants where product_id = $1 and inventory is not null and tracked is not false`, [o.product_id]);
+    const row = { product_id: o.product_id, title: o.title, planned: o.planned, stock_now: st.stock, prefill_before: st.prefill };
     if (money) row.old_cost = costAt(await db.rows('select effective_from, unit_cost, source, created_at from product_costs where product_id = $1', [o.product_id]), today);
     rows.push(row);
   }
@@ -483,6 +488,8 @@ async function receiveRound(req, { dry = false, useForCost = false } = {}) {
     if (e !== DRY_RUN) throw e;
   }
   if (!dry) await audit(req, useForCost ? 'use_for_cost' : 'receive', 'batch', cur.id, { received_at, outputs: outs });
+  // Round costs are money: staff (products:write without money:read) get the receipt without them.
+  if (!can(req.user, 'money:read')) rows = rows.map(({ round_cost, old, new_avg, ...x }) => x);
   return { rows, problems: [] };
 }
 r.post('/batches/:id/receive', need('products:write'), h(async (req) => receiveRound(req, { dry: req.body?.dry === true || req.body?.dry === 'true' })));

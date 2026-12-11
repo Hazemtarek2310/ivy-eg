@@ -349,6 +349,8 @@ async function readTx(req, cur = {}) {
   if (['income', 'sale'].includes(kind) && !t.account_id) throw bad('Choose the account the money went into');
   if (!['expense'].includes(kind)) t.category_id = kind === 'income' ? t.category_id : null;
   if (kind !== 'expense') { t.batch_id = null; t.batch_cost_id = null; }
+  // Clearing the round (batch_id sent as null) clears the cost line too: a line is never kept on a round it is not part of.
+  if (b.batch_id !== undefined && t.batch_id == null) t.batch_cost_id = null;
   if (t.batch_id && !(await db.one('select id from batches where id = $1', [t.batch_id]))) throw bad('That production batch does not exist');
   if (t.batch_cost_id) {
     // A payment on a cost line of a round: the line must belong to the round (or the round is taken from the line).
