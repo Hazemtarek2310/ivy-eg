@@ -11,6 +11,7 @@ import { cairoDate, monthOf } from './money.js';
 import { lockedMonths } from './locks.js';
 import { shipmentGroup, courierRow, LATEST_COURIER_JOIN } from './shipments.js';
 import { loadCourierData, orderFee } from './couriers.js';
+import { legacyGovKey } from './governorates.js';
 
 export const DEFAULT_SETTINGS = {
   on: false, from: null, instapay_account_id: null, courier_account_id: null,
@@ -36,13 +37,8 @@ export function addWorkingDays(date, n, weekend = [5, 6]) {
   return d;
 }
 
-const GOV_ALIASES = { cairo: /cairo|القاهرة/i, giza: /giza|jiza|الجيزة/i, alexandria: /alex|الإسكندرية|الاسكندرية/i, damietta: /damiet|دمياط/i };
-/** Pure: governorate text from Shopify -> 'cairo' | 'giza' | 'alexandria' | 'damietta' | null. */
-export function govKey(g) {
-  const s = String(g || '');
-  for (const [k, re] of Object.entries(GOV_ALIASES)) if (re.test(s)) return k;
-  return null;
-}
+/** Pure: governorate text from Shopify -> 'cairo' | 'giza' | 'alexandria' | 'damietta' | null (the old substring table). */
+export const govKey = legacyGovKey;
 /** Pure: the courier's fee for an order's governorate; null when it is not known (the order is flagged). */
 export function feeFor(governorate, s) {
   const k = govKey(governorate);

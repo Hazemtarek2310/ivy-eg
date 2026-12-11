@@ -60,6 +60,14 @@ test('govOf covers every text the old govKey matched (same key)', () => {
   }
 });
 
+test('govOf: the old substring forms still map (last resort), ambiguity never falls back', () => {
+  assert.equal(govOf('بالقاهرة', null, new Map()), 'cairo');
+  assert.equal(govOf('بالاسكندرية', null, new Map()), 'alexandria');
+  assert.equal(govOf('Alexandrian', null, new Map()), 'alexandria');
+  assert.equal(govOf('Cairotown', null, new Map()), 'cairo');
+  assert.equal(govOf('Cairo Giza', null, new Map()), null, 'two named: null, the fallback does not run');
+});
+
 test('govOf: a text naming two governorates is ambiguous and maps to null', () => {
   assert.equal(govOf('Cairo Giza', null, new Map()), null);
   assert.equal(govOf('Alexandria, Damietta', null, new Map()), null);

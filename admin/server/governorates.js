@@ -55,6 +55,14 @@ export function norm(text) {
     .join(' ');
 }
 
+/** The old substring table (kept so no live order loses its fee row): the first key whose regex matches, or null. */
+export const LEGACY_GOV = { cairo: /cairo|القاهرة/i, giza: /giza|jiza|الجيزة/i, alexandria: /alex|الإسكندرية|الاسكندرية/i, damietta: /damiet|دمياط/i };
+export function legacyGovKey(g) {
+  const s = String(g || '');
+  for (const [k, re] of Object.entries(LEGACY_GOV)) if (re.test(s)) return k;
+  return null;
+}
+
 const codeKey = (c) => String(c ?? '').trim().toUpperCase().replace(/^EG-/, '');
 
 const BY_CODE = new Map([
@@ -81,5 +89,8 @@ export function govOf(text, code, aliases) {
   // A governorate name as a whole word or phrase inside the text ("New Cairo", "Cairo, Egypt"). Two or more: ambiguous, null.
   const padded = ` ${t} `;
   const inside = new Set([...BY_TEXT].filter(([w]) => padded.includes(` ${w} `)).map(([, key]) => key));
-  return inside.size === 1 ? [...inside][0] : null;
+  if (inside.size > 1) return null; // ambiguous: never the fallback
+  if (inside.size === 1) return [...inside][0];
+  // Last resort: the substring regexes the old govKey used (in-word and Arabic-prefixed forms such as "بالقاهرة").
+  return legacyGovKey(text);
 }
