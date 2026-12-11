@@ -78,7 +78,7 @@ function AdsBody({ d }) {
         <div style={{ marginBottom: 16 }}>
           <Banner tone="info">
             {!d.connected && !d.tiktok_connected ? 'Meta Ads and TikTok Ads are not connected.' : !d.connected ? 'Meta Ads is not connected.' : 'TikTok Ads is not connected.'}{' '}
-            Connect in <a href="#/settings/integrations">Settings → Integrations</a>, or add spend by hand. Spend from connected accounts updates by itself every few hours.
+            Connect in <a className="tap-link" href="#/settings/integrations">Settings → Integrations</a>, or add spend by hand. Spend from connected accounts updates by itself every few hours.
           </Banner>
         </div>
       )}

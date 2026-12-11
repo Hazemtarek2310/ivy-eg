@@ -474,7 +474,7 @@ function OrderBody({ d, can, onChanged }) {
     <>
       {blocked && (
         <Banner tone="warn">
-          This customer is blocked for cash on delivery. Ask for prepayment. <a href={`#/customers/${encodeURIComponent(customerKey)}`}>Open customer</a>
+          This customer is blocked for cash on delivery. Ask for prepayment. <a className="tap-link" href={`#/customers/${encodeURIComponent(customerKey)}`}>Open customer</a>
         </Banner>
       )}
       <PurposeCard o={o} can={can} onChanged={onChanged} />

@@ -416,7 +416,7 @@ function ImportModal({ courierAccounts, payoutAccounts, onClose, onDone }) {
           {courierAccounts.length === 0 && (
             <div className="full">
               <Banner tone="warn">
-                There is no courier account yet. Add one with the kind “Courier (COD)” in <a href="#/accounts">Cash & accounts</a>.
+                There is no courier account yet. Add one with the kind “Courier (COD)” in <a className="tap-link" href="#/accounts">Cash & accounts</a>.
               </Banner>
             </div>
           )}

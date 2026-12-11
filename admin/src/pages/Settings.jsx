@@ -29,22 +29,40 @@ const PNL_HINT = {
 
 const setField = (setF) => (k) => (e) => { const v = e.target.value; setF((s) => ({ ...s, [k]: v })); };
 const statText = (s) => (s ? Object.entries(s).map(([k, v]) => `${k.replace(/_/g, ' ')}: ${typeof v === 'object' ? JSON.stringify(v) : v}`).join(' · ') : '');
-// Audit details in plain words, e.g. "Delivery fee: 90.00 EGP · Return fee: not set". Only these keys hold piastres.
-const MONEY_KEYS = new Set(['amount', 'net_profit', 'delivery_fee', 'return_fee', 'unit_cost', 'price', 'paid']);
+// Audit details in plain words, e.g. "Delivery fee: 90.00 EGP · Return fee: not set".
+// A key is shown as money only when its audit row is known to hold piastres, keyed by "entity.action".
+// Evidence (admin/server): the value is the stored piastre column or a v.money() result, not the raw request body.
+//   period.close_month   net_profit      routes/books.js:55  (pnl sums stored piastres, money.js:474)
+//   courier_rate.update  delivery_fee, return_fee  routes/couriers.js:131-136 (piastres() = v.money)
+//   transaction.create   amount          routes/money.js:434, 444 (t.amount from v.money, money.js:325)
+//   transaction.distribution amount      routes/money.js:203, 219 (v.money)
+//   recurring.create     amount          routes/money.js:600-602 (v.money, returned row)
+//   product.set_cost     unit_cost       routes/commerce.js:298-314 (v.money or breakdown sum, returned row)
+// Not listed: raw request-body audits (supplies update books.js:239, targets insights.js:143 with net_profit,
+// recurring update money.js:608, batch update ops.js:404). Those store EGP as typed, so their numbers show plain.
+const PIASTRE_FIELDS = {
+  'period.close_month': ['net_profit'],
+  'courier_rate.update': ['delivery_fee', 'return_fee'],
+  'transaction.create': ['amount'],
+  'transaction.distribution': ['amount'],
+  'recurring.create': ['amount'],
+  'product.set_cost': ['unit_cost'],
+};
 const plainKey = (k) => { const s = k.replace(/_/g, ' ').trim(); return s.charAt(0).toUpperCase() + s.slice(1); };
-const plainValue = (k, v) => {
+const plainValue = (k, v, piastre) => {
   if (v == null) return 'not set';
   if (typeof v === 'boolean') return v ? 'yes' : 'no';
-  if (typeof v === 'number') return MONEY_KEYS.has(k) ? money(v, { cents: true }) : num(v);
+  if (typeof v === 'number') return piastre ? money(v, { cents: true }) : num(v);
   if (Array.isArray(v)) return `${num(v.length)} ${v.length === 1 ? 'item' : 'items'}`;
   if (typeof v === 'object') return `${num(Object.keys(v).length)} ${Object.keys(v).length === 1 ? 'field' : 'fields'}`;
   const t = String(v);
   return t.length > 60 ? `${t.slice(0, 60)}…` : t;
 };
-const preview = (d) => {
+const preview = (d, what = '') => {
   if (d == null) return '';
   if (typeof d !== 'object') return String(d).slice(0, 120);
-  const text = Object.entries(d).map(([k, v]) => `${plainKey(k)}: ${plainValue(k, v)}`).join(' · ');
+  const pk = new Set(PIASTRE_FIELDS[what] || []);
+  const text = Object.entries(d).map(([k, v]) => `${plainKey(k)}: ${plainValue(k, v, pk.has(k))}`).join(' · ');
   return text.length > 160 ? `${text.slice(0, 160)}…` : text;
 };
 
@@ -842,7 +860,7 @@ function ConnectionCheck() {
           )}
           <p style={{ margin: 0 }}>
             {unmatched
-              ? <>{num(unmatched)} pack {unmatched === 1 ? 'piece does' : 'pieces do'} not match a size. <a href="#/products/packs">Match them in Packs</a>.</>
+              ? <>{num(unmatched)} pack {unmatched === 1 ? 'piece does' : 'pieces do'} not match a size. <a className="tap-link" href="#/products/packs">Match them in Packs</a>.</>
               : 'Every pack piece matches a size.'}
           </p>
         </div>
@@ -1320,7 +1338,7 @@ function ActivityTab() {
               { key: 'user_name', label: 'Who', render: (x) => x.user_name || 'System' },
               { key: 'action', label: 'Action' },
               { key: 'entity', label: 'What', render: (x) => `${x.entity}${x.entity_id ? ` #${x.entity_id}` : ''}` },
-              { key: 'data', label: 'Details', nosort: true, render: (x) => <span className="faint">{preview(x.data)}</span> },
+              { key: 'data', label: 'Details', nosort: true, render: (x) => <span className="faint">{preview(x.data, `${x.entity}.${x.action}`)}</span> },
             ]}
           />
         </Card>

@@ -130,7 +130,7 @@ function Shell({ session, onSignOut }) {
         </header>
         <main className="page" id="main">
           {user.must_change_password && pageId !== 'settings' && (
-            <div className="banner warn"><Icon name="shield" /><div>You are using a temporary password. <a href="#/settings/security">Set your own password</a>.</div></div>
+            <div className="banner warn"><Icon name="shield" /><div>You are using a temporary password. <a className="tap-link" href="#/settings/security">Set your own password</a>.</div></div>
           )}
           <Suspense fallback={<div className="card"><Loading /></div>}>
             <Page key={pageId} sub={pageId === route.page ? route.sub : ''} />

@@ -43,14 +43,14 @@ function Body({ d, can }) {
   return (
     <>
       {d.sample && (
-        <Banner tone="warn">You are looking at <strong>sample data</strong>. Connect Shopify in <a href="#/settings/integrations">Settings → Integrations</a> to see your real orders, then clear the sample data there.</Banner>
+        <Banner tone="warn">You are looking at <strong>sample data</strong>. Connect Shopify in <a className="tap-link" href="#/settings/integrations">Settings → Integrations</a> to see your real orders, then clear the sample data there.</Banner>
       )}
 
       {d.order_money && can('money:read') && (
         <p className="muted" style={{ margin: '0 0 12px', fontSize: 13.5 }}>
           Automatic order money: {d.order_money.on
             ? <>on since {fmtDate(d.order_money.from)} · last run {d.order_money.last_run_at ? fmtTime(d.order_money.last_run_at) : 'not yet'}</>
-            : <>off · <a href="#/accounts">Switch it on in Cash &amp; accounts</a></>}
+            : <>off · <a className="tap-link" href="#/accounts">Switch it on in Cash &amp; accounts</a></>}
         </p>
       )}
       <div className="grid g4">
@@ -101,7 +101,7 @@ function Body({ d, can }) {
               <tr className="grand"><td>Net profit</td><td className={toneOf(k.net_profit)}>{money(k.net_profit)}</td></tr>
             </tbody>
           </table>
-          {k.cogs_missing_units > 0 && <p className="faint" style={{ fontSize: 12.5, marginBottom: 0 }}>{k.cogs_missing_units} items have no product cost yet. <a href="#/products">Add costs</a>.</p>}
+          {k.cogs_missing_units > 0 && <p className="faint" style={{ fontSize: 12.5, marginBottom: 0 }}>{k.cogs_missing_units} items have no product cost yet. <a className="tap-link" href="#/products">Add costs</a>.</p>}
           {k.gifts_missing_units > 0 && <p className="faint" style={{ fontSize: 12.5, marginBottom: 0 }}>{num(k.gifts_missing_units)} gifted pieces have no product cost</p>}
         </Card>
       </div>

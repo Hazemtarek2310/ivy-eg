@@ -243,7 +243,7 @@ table.t tfoot td { font-weight: 700; border-top: 1px solid var(--border-strong);
   .tabs button, .seg button { min-height: 44px; }
   .seg button { min-width: 44px; }
   /* Text links: a 44 x 44 hit area. The padding is cancelled by negative margins, so the text does not move. */
-  .banner a, .page a:not(.btn) { display: inline-block; box-sizing: border-box; min-width: 44px; min-height: 44px; padding: 12px 4px; margin: -12px -4px; text-align: center; }
+  .tap-link { display: inline-flex; align-items: center; justify-content: center; box-sizing: border-box; min-width: 44px; min-height: 44px; padding: 0 4px; }
   .courier-card .btn { min-height: 44px; }
   label:has(> input[type=checkbox]), label:has(> input[type=radio]) { min-height: 44px; display: inline-flex; align-items: center; }
 }

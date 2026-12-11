@@ -17,7 +17,7 @@ All 36 owner targets (sidebar pages and every sub-page in `src/App.jsx` `SUBPAGE
 | Couriers & rates | 1440 | Shipping profit values wrapped to two lines ("2,010.00 / EGP") | `.stat .value` is `white-space: nowrap` | One line, e.g. "+405.00 EGP" |
 | Production rounds (Products → Production) | both | Owed amounts in red with no word or sign | Red Owed values read "… owed" (`owedText`) | "1,247,087 EGP owed" |
 | All pages | phone | Buttons 30–41 px, fields 38 px, icon buttons 36 px, tabs 41 px, segmented chips 30 px | Phone (≤640 px): buttons and fields 44 px, tabs and chips 44 px, `.seg` min width 44 px | Only residuals listed below |
-| All pages | phone | Inline text links 16 px tall (e.g. "Packs" link, 35 px wide) | Phone: text links get a 44 × 44 px hit area with a negative margin so the layout does not move (`.banner a, .page a:not(.btn)`) | Packs and Courier prices links pass; audit flags only the 13 px checkboxes (see residuals) |
+| All pages | phone | Inline text links 16 px tall (e.g. "Packs" link, 35 px wide) | Fix round 1 used a negative-margin hit area on every page link; replaced in Fix round 2 by `.tap-link` on banner and hint-line links only | Packs 44 × 44 px at 390 and 360, no overlap (see Fix round 2) |
 | All tables | phone | Stacked layout switched at 600 px (brief says under 640 px) | Breakpoint 640 px in CSS and in `useIsPhone` | Same stacked pattern at 640 px |
 | Reports (staff) | both | Staff opening a Reports URL (e.g. `#/reports/monthly`) saw Orders with the Reports sub-name, which requested `/api/orders/monthly` and got 404 | `App.jsx` passes `sub` only to the page the route names | No console or HTTP errors for staff |
 
@@ -89,3 +89,47 @@ Commands:
 - `npm run build`: built.
 - Owner audit after fix round 1: no sideways scroll at 1440, 390 or 360; no console errors; only the checkbox and 4 px span notes above.
 - Staff audit after fix round 1: no sideways scroll, no console or HTTP errors at 390 or 360.
+
+## Fix round 2
+
+Changes:
+- Settings → Activity money: `PIASTRE_FIELDS` in `src/pages/Settings.jsx` is keyed by `entity.action`, not by key name. A key shows as money only for audit rows that write piastres. Evidence for each entry is in the comment above the map (file:line). The same key name is not safe alone: `net_profit` is piastres in `period.close_month` (books.js:55) but EGP as typed in `target.set_target` (insights.js:143, raw request body). Raw request-body audits are not listed, so their numbers show as plain numbers.
+- Imports: `money` and `num` are imported at `src/pages/Settings.jsx:2`.
+- Phone links: the broad `.banner a, .page a:not(.btn)` rule (negative margins) is removed. `.tap-link` (phone only, `src/styles.css:246`): inline-flex, min 44 × 44 px, padding 0 4px, no negative margin. Applied to banner and hint-line links only: App (temporary password banner), Products (Shopify banners, Packs hint), Settings (Packs match hint), Accounts (Courier prices hint), Overview (banner, alerts hints), Marketing, Reports, Orders, Courier. Buttons, nav links, table cells and contact links are not changed.
+
+Activity evidence (server writers, by audit call):
+| Key | Entity.action | File:line | Piastres? |
+|---|---|---|---|
+| net_profit | period.close_month | routes/books.js:55 (pnl from stored piastres, money.js:474) | yes |
+| delivery_fee, return_fee | courier_rate.update | routes/couriers.js:131-136 (piastres() = v.money, couriers.js:70-73) | yes |
+| amount | transaction.create | routes/money.js:434, 444 (t.amount from v.money, money.js:325) | yes |
+| amount | transaction.distribution | routes/money.js:203, 219 (v.money) | yes |
+| amount | recurring.create | routes/money.js:600-602 (returned row, v.money) | yes |
+| unit_cost | product.set_cost | routes/commerce.js:298-314 (v.money or breakdown sum; returned row) | yes |
+| net_profit | target.set_target | routes/insights.js:143 writes raw `b` | no (EGP as typed), dropped |
+| amount | recurring.update | routes/money.js:608 writes req.body | no, dropped |
+| unit_cost | supply.update | routes/books.js:239 writes b | no, dropped |
+| unit_cost | batch.update | routes/ops.js:404 writes b | no, dropped |
+| price, paid | none top-level | variant price (commerce.js:273) and paid are not written as top-level audit fields | dropped |
+
+Not exercised live: a raw request-body row (e.g. `set_target`) was not seeded, so the plain-number path for those keys is shown only by the code.
+
+Activity on screen (seeded courier rates, in-memory harness; `shots/fix2/activity/`):
+- 1440: `courier_rate #3:cairo:2026-12-01` → "Return fee: not set · Delivery fee: 90.00 EGP"; `#1:cairo:2026-11-01` → "Return fee: 40.00 EGP · Delivery fee: 1,234,567.00 EGP"; `close_month period #2026-11` → "Net profit: 38,665.00 EGP"; `transaction #2` → "Kind: expense · Amount: 4,500.00 EGP · Status: approved".
+- 390: same text, stacked under the When / Who / Action / What / Details labels.
+- Screenshots: `/private/tmp/claude-501/s/115083170581/scratchpad/shots/fix2/activity/activity-desktop.png`, `…/activity-phone.png`. Text dump: `/private/tmp/claude-501/s/115083170581/scratchpad/activity-fix2.txt`.
+
+Phone link rects (`scratchpad/overlap-fix2.txt`, 390 and 360, owner):
+- Packs (products/restock): box 120,668 to 164,712 at 390 (44 × 44); 166,687 to 210,731 at 360 (44 × 44); no text overlap.
+- Settings → Integrations (overview, products/packs, marketing): 154 × 44; no overlap.
+- Switch it on in Cash & accounts (overview): 198 × 44; no overlap.
+- Courier prices: Couriers & rates (accounts): 196 × 44; no overlap.
+- Compare with ads (reports/channels): 122 × 44; no overlap.
+
+Phone audit (`aud-fix2-owner.txt`, all owner targets at 390 and 360): before the min-width fix, the only short link was Packs at 43 × 44. After, no link under 44 px on any target. Links inside table cells are measured in the same audit and none are under 44 px in the stacked layout.
+
+Not measured live: the Settings "Match them in Packs" hint (only shown when pack pieces are unmatched), the temporary-password banner (App.jsx:133, only for a temporary-password user), and the Overview "Add costs" hint (only when product costs are missing). They use the same rule; not seen in the seeded data.
+
+Commands:
+- `npm run build`: `✓ built`.
+- `npm test`: `tests 337 / pass 337 / fail 0`.

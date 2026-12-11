@@ -397,7 +397,7 @@ function Restock() {
               <span className="faint" style={{ fontSize: 12.5 }}>Not saved. Change the defaults in Settings → General.</span>
             </section>
           </div>
-          <p className="faint" style={{ fontSize: 13, margin: 0 }}>Sales speed includes pieces sold inside packs ("Sold in packs"). Stock is Shopify's number, which may be too high by those pieces; see <a href="#/products/packs">Packs</a>.</p>
+          <p className="faint" style={{ fontSize: 13, margin: 0 }}>Sales speed includes pieces sold inside packs ("Sold in packs"). Stock is Shopify's number, which may be too high by those pieces; see <a className="tap-link" href="#/products/packs">Packs</a>.</p>
 
           {products.length === 0 ? (
             <Card>
@@ -785,9 +785,9 @@ function PackStock({ onChanged }) {
   return (
     <div style={{ marginTop: 16 }}><Card title="Keep Shopify stock right" sub="pieces sold in packs">
       <p style={{ margin: '0 0 12px' }}>When this is on, every pack order takes its pieces off the real products' stock in Shopify, and puts them back when the order is cancelled or a refund is restocked. Only orders placed after it is switched on are changed. Every change is shown first and recorded, and is never sent twice.</p>
-      {!data.connected && <Banner tone="warn">Connect Shopify in <a href="#/settings/integrations">Settings → Integrations</a> first.</Banner>}
+      {!data.connected && <Banner tone="warn">Connect Shopify in <a className="tap-link" href="#/settings/integrations">Settings → Integrations</a> first.</Banner>}
       {data.connected && data.scopes_ok === false && <Banner tone="warn">The Shopify app needs these permissions: {data.scopes_needed.join(', ')}. Add them, then run the connection check again.</Banner>}
-      {data.connected && data.scopes_ok == null && <Banner tone="info">Run the connection check in <a href="#/settings/integrations">Settings → Integrations</a> so the dashboard knows your permissions and locations.</Banner>}
+      {data.connected && data.scopes_ok == null && <Banner tone="info">Run the connection check in <a className="tap-link" href="#/settings/integrations">Settings → Integrations</a> so the dashboard knows your permissions and locations.</Banner>}
       <div className="form cols2" style={{ marginTop: 12 }}>
         <Field label="Mode" full hint={st.manual_ok ? 'Automatic runs after every Shopify sync.' : 'Automatic unlocks after one successful run by hand.'}>
           <Seg label="Mode" value={st.mode} onChange={(m) => manage && !busy && setMode(m)} options={PS_MODE.map((o) => ({ ...o, label: o.value === 'auto' && !st.manual_ok ? `${o.label} (after one run by hand)` : o.label }))} />

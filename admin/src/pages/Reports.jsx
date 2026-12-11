@@ -76,7 +76,7 @@ function PnlStatement({ from, to, p }) {
       {p.cogs_missing_units > 0 && (
         <Banner tone="warn">
           {`${num(p.cogs_missing_units)} items sold have no product cost, so profit looks higher than it really is. `}
-          <a href="#/products">Add product costs</a>
+          <a className="tap-link" href="#/products">Add product costs</a>
         </Banner>
       )}
 
@@ -483,7 +483,7 @@ function ChannelsBody({ c }) {
         </>
       )}
 
-      <p style={{ margin: 0 }}><a href="#/marketing">Compare with ads</a></p>
+      <p style={{ margin: 0 }}><a className="tap-link" href="#/marketing">Compare with ads</a></p>
     </>
   );
 }
@@ -694,7 +694,7 @@ function CloseTab() {
 
               {current.pending.length > 0 && (
                 <div>
-                  <p style={{ margin: '0 0 8px' }}>{num(current.pending.length)} {current.pending.length > 1 ? 'expenses are' : 'expense is'} still waiting for approval. <a href="#/expenses">Review expenses</a></p>
+                  <p style={{ margin: '0 0 8px' }}>{num(current.pending.length)} {current.pending.length > 1 ? 'expenses are' : 'expense is'} still waiting for approval. <a className="tap-link" href="#/expenses">Review expenses</a></p>
                   <Table
                     rowKey={(r) => r.id}
                     rows={current.pending}

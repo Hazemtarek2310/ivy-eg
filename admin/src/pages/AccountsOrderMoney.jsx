@@ -53,7 +53,7 @@ export default function OrderMoneyCard({ onChanged }) {
       {flagged.length > 0 && (
         <div style={{ marginTop: 12 }}>
           <Banner tone="warn">
-            {flagged.length} delivered order{flagged.length > 1 ? 's are' : ' is'} in a governorate with no courier fee set ({[...new Set(flagged.map((f) => f.governorate || 'unknown'))].join(', ')}), so no fee was taken off. Set its price on <a href="#/couriers">Couriers &amp; rates</a>.
+            {flagged.length} delivered order{flagged.length > 1 ? 's are' : ' is'} in a governorate with no courier fee set ({[...new Set(flagged.map((f) => f.governorate || 'unknown'))].join(', ')}), so no fee was taken off. Set its price on <a className="tap-link" href="#/couriers">Couriers &amp; rates</a>.
           </Banner>
         </div>
       )}
@@ -63,7 +63,7 @@ export default function OrderMoneyCard({ onChanged }) {
           <span><span className="faint">InstaPay account:</span> {acc(s.instapay_account_id)}</span>
           <span><span className="faint">Courier account:</span> {acc(s.courier_account_id)}</span>
           <span><span className="faint">Transfer after:</span> {s.working_days} working days (Fri and Sat off)</span>
-          <span><a href="#/couriers">Courier prices: Couriers &amp; rates</a></span>
+          <span><a className="tap-link" href="#/couriers">Courier prices: Couriers &amp; rates</a></span>
           {s.on && s.from && <span><span className="faint">Since:</span> {fmtDate(s.from)}</span>}
         </div>
       </dl>
@@ -134,7 +134,7 @@ function SettingsForm({ s, accounts, onSaved }) {
       </Field>
       <div className="full" style={{ borderTop: '1px solid var(--border)', paddingTop: 14 }}>
         <p className="faint" style={{ margin: 0, fontSize: 13 }}>
-          Courier fees, Bosta prices, return fees and the cash-collection % are set on <a href="#/couriers">Couriers &amp; rates</a>, with the day each price starts.
+          Courier fees, Bosta prices, return fees and the cash-collection % are set on <a className="tap-link" href="#/couriers">Couriers &amp; rates</a>, with the day each price starts.
         </p>
       </div>
       <div className="full row end"><Btn kind="primary" type="submit" disabled={busy}>{busy ? 'Saving…' : 'Save settings'}</Btn></div>
