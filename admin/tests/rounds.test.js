@@ -129,6 +129,34 @@ test('receipts are ordered by date then numeric batch_id', () => {
   assert.equal(step.unit_cost, 1500);
 });
 
+test('a zero-good receipt that is the lowest batch on its date is ignored: before comes from the next batch', () => {
+  const manual = [{ product_id: 'black', effective_from: '2026-12-01', unit_cost: 11000 }];
+  const receipts = [
+    { batch_id: 1, product_id: 'black', date: '2026-12-15', before: 5, received: 0, roundCost: 9999 },
+    { batch_id: 2, product_id: 'black', date: '2026-12-15', before: 40, received: 100, roundCost: 12000 },
+  ];
+  const steps = costChain({ manual, receipts });
+  assert.equal(steps.length, 1);
+  assert.deepEqual(steps[0].batch_ids, [2]);
+  assert.equal(steps[0].breakdown.before, 40);
+  assert.equal(steps[0].breakdown.old, 11000);
+  assert.equal(steps[0].unit_cost, 11714); // (40*11000 + 100*12000) / 140 = 11714.29
+});
+
+test('a zero-good receipt between two real steps gets no row and does not change the chain', () => {
+  const receipts = [
+    { batch_id: 1, product_id: 'black', date: '2026-12-15', before: 40, received: 296, roundCost: 12500 },
+    { batch_id: 2, product_id: 'black', date: '2026-12-18', before: 0, received: 0 }, // roundCost absent
+    { batch_id: 3, product_id: 'black', date: '2026-12-20', before: 100, received: 100, roundCost: 13000 },
+  ];
+  const steps = costChain({ manual: [], receipts });
+  assert.deepEqual(steps.map((s) => s.effective_from), ['2026-12-15', '2026-12-20']);
+  assert.equal(steps[0].unit_cost, 12500);
+  assert.equal(steps[1].breakdown.old, 12500);
+  assert.equal(steps[1].unit_cost, 12750);
+  assert.ok(steps.every((s) => s.unit_cost > 0));
+});
+
 test('output rows are batch steps only and per product', () => {
   const manual = [{ product_id: 'white', effective_from: '2026-12-01', unit_cost: 9000 }];
   const receipts = [{ batch_id: 3, product_id: 'black', date: '2026-12-15', before: 0, received: 10, roundCost: 12500 }];

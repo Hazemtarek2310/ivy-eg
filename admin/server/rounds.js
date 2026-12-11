@@ -80,8 +80,9 @@ export function costChain({ manual = [], receipts = [] }) {
   const out = [];
 
   for (const product_id of products) {
+    // Receipts with no good pieces get no cost row and supply neither `before` nor a step.
     const rs = receipts
-      .filter((r) => r.product_id === product_id)
+      .filter((r) => r.product_id === product_id && r.received > 0)
       .sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : a.batch_id - b.batch_id));
     const ms = manual
       .filter((m) => m.product_id === product_id)
@@ -113,10 +114,7 @@ export function costChain({ manual = [], receipts = [] }) {
       const oldCost = old ? old.unit : null;
 
       let unit_cost;
-      if (received === 0) {
-        // No good pieces on this date: nothing to average in. Keep the old cost, or the first roundCost.
-        unit_cost = oldCost ?? first.roundCost;
-      } else if (oldCost == null || before <= 0) {
+      if (oldCost == null || before <= 0) {
         unit_cost = roundHalfUp(weighted, received);
       } else {
         unit_cost = roundHalfUp(BigInt(before) * BigInt(oldCost) + weighted, BigInt(before) + BigInt(received));
@@ -132,7 +130,7 @@ export function costChain({ manual = [], receipts = [] }) {
           before,
           old: oldCost,
           received,
-          round_cost: received === 0 ? first.roundCost : roundHalfUp(weighted, received),
+          round_cost: roundHalfUp(weighted, received),
           batches: batch_ids,
         },
       };
