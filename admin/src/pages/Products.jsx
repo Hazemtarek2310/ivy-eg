@@ -1,5 +1,6 @@
 import { useCallback, useState } from 'react';
-import { useApi, money, num, pct, fmtDate, fmtTime, today, addDays, toEgp, qs, navigate, notifyChanged, post, put, patch, del } from '../lib.js';
+import { useApi, money, num, pct, fmtDate, fmtTime, today, addDays, toEgp, parseEgp, qs, navigate, notifyChanged, post, put, patch, del } from '../lib.js';
+import { Production, CostSwitchCard, costSourceText, costRowSource, roundSumText } from './ProductsProduction.jsx';
 import { Card, Stat, Btn, Badge, Banner, Empty, Loading, ErrorBox, Field, Input, MoneyInput, Select, Textarea, Seg, Modal, Table, Tabs, RangePicker, resolveRange, PageActions, useToast, useConfirm, useSession } from '../ui.jsx';
 import { HBars } from '../charts.jsx';
 
@@ -11,20 +12,7 @@ const COST_PARTS = [
   { key: 'other', label: 'Other' },
 ];
 const PART_LABEL = Object.fromEntries(COST_PARTS.map((p) => [p.key, p.label]));
-const BATCH_STATUS = [
-  { value: 'ordered', label: 'Ordered' },
-  { value: 'in_production', label: 'In production' },
-  { value: 'received', label: 'Received' },
-  { value: 'cancelled', label: 'Cancelled' },
-];
-const BATCH_TONE = { ordered: '', in_production: 'info', received: 'good', cancelled: '' };
-const BATCH_LABEL = Object.fromEntries(BATCH_STATUS.map((s) => [s.value, s.label]));
 
-/** EGP text from an input ("1,250.50") to a number of EGP. Blank or invalid counts as 0. */
-const parseEgp = (x) => {
-  const n = Number(String(x ?? '').replace(/[,\s]/g, ''));
-  return Number.isFinite(n) && n > 0 ? n : 0;
-};
 const partsText = (b) => (b ? Object.entries(b).map(([k, val]) => `${PART_LABEL[k] || k} ${money(val)}`).join(' · ') : '—');
 
 export default function Products({ sub }) {
@@ -61,6 +49,7 @@ function ProductsTab() {
   const [onlyNoCost, setOnlyNoCost] = useState(false);
   const closeProduct = useCallback(() => setOpenId(null), []);
   const showCost = can('costs:read');
+  const switchInfo = useApi(showCost ? '/settings/cost-switch' : null);
   const reloadAll = () => { reload(); missing.reload(); };
   const missingCosts = missing.data?.products || [];
 
@@ -69,8 +58,9 @@ function ProductsTab() {
   const active = products.filter((p) => p.status === 'active').length;
   const unitsInStock = products.reduce((s, p) => s + (p.stock || 0), 0);
   const stockValue = products.reduce((s, p) => s + (p.stock_value || 0), 0);
-  const noCost = products.filter((p) => p.unit_cost == null).length;
-  const rows = onlyNoCost && showCost ? products.filter((p) => p.unit_cost == null) : products;
+  const isNoCost = (p) => p.unit_cost == null && !p.cost_note; // a pack that has no cost of its own says why (cost_note)
+  const noCost = products.filter(isNoCost).length;
+  const rows = onlyNoCost && showCost ? products.filter(isNoCost) : products;
 
   const columns = [
     { key: 'title', label: 'Product', render: (p) => (
@@ -86,8 +76,10 @@ function ProductsTab() {
     ...(showCost ? [
       { key: 'unit_cost', label: 'Cost', align: 'r', render: (p) => (
         p.unit_cost == null
-          ? <Btn size="sm" onClick={(e) => { e.stopPropagation(); setOpenId(p.id); }}>Add cost</Btn>
-          : money(p.unit_cost)
+          ? (p.cost_note
+            ? <span className="faint">{p.cost_note}</span>
+            : <Btn size="sm" onClick={(e) => { e.stopPropagation(); setOpenId(p.id); }}>Add cost</Btn>)
+          : <>{money(p.unit_cost)}<div className="faint" style={{ fontSize: 12.5 }}>{costSourceText(p, switchInfo.data?.date) || ''}</div></>
       ) },
       { key: 'margin', label: 'Margin', align: 'r', render: (p) => <span className={p.margin != null && p.margin < 0.3 ? 'bad' : ''}>{pct(p.margin, 0)}</span> },
     ] : []),
@@ -127,12 +119,13 @@ function ProductsTab() {
           {showCost && missingCosts.length > 0 && (
             <Banner tone="warn">
               <strong>{`${num(missingCosts.length)} ${missingCosts.length === 1 ? 'product has' : 'products have'} sales or gifts but no cost`}</strong>
-              <span className="faint"> In the last 365 days. Profit for {missingCosts.length === 1 ? 'this product is' : 'these products is'} overstated until a cost is set.</span>
+              <span className="faint"> In the last 365 days; counts are pieces (a pack counts the pieces inside it). Profit for {missingCosts.length === 1 ? 'this product is' : 'these products is'} overstated until a cost is set.</span>
               <div className="row" style={{ gap: 8, flexWrap: 'wrap', marginTop: 8 }}>
-                {missingCosts.map((m) => (
-                  <Btn key={m.product_id} size="sm" onClick={() => setOpenId(m.product_id)}>
-                    {`${m.title}: sold ${num(m.units_sold)}, gifted ${num(m.units_gifted)}`}
+                {missingCosts.map((m) => (m.product_id
+                  ? <Btn key={m.product_id} size="sm" onClick={() => setOpenId(m.product_id)}>
+                    {`${m.title}: ${num(m.units_sold)} pieces sold, ${num(m.units_gifted)} gifted`}
                   </Btn>
+                  : <Badge key={m.title}>{`${m.title}: ${num(m.units_sold)} pieces sold, ${num(m.units_gifted)} gifted`}</Badge>
                 ))}
               </div>
             </Banner>
@@ -141,6 +134,7 @@ function ProductsTab() {
           <Card title={onlyNoCost && showCost ? 'Products without a cost' : 'Products'} sub={`${num(rows.length)} shown`}>
             <Table columns={columns} rows={rows} onRowClick={(p) => setOpenId(p.id)} empty="No products without a cost" />
           </Card>
+          {showCost && <CostSwitchCard switchDate={switchInfo.data?.date} canWrite={can('costs:write')} onChanged={() => { switchInfo.reload(); reloadAll(); }} />}
           {showCost && <ShopifyCosts onImported={reloadAll} />}
         </>
       )}
@@ -259,7 +253,8 @@ function ProductModal({ product: p, onClose, onChanged }) {
               columns={[
                 { key: 'effective_from', label: 'From', render: (r) => fmtDate(r.effective_from) },
                 { key: 'unit_cost', label: 'Unit cost', align: 'r', render: (r) => money(r.unit_cost) },
-                { key: 'breakdown', label: 'Parts', nosort: true, render: (r) => partsText(r.breakdown) },
+                { key: 'source', label: 'Source', nosort: true, render: (r) => costRowSource(r, history) },
+                { key: 'breakdown', label: 'Parts', nosort: true, render: (r) => (r.source === 'batch' ? roundSumText(r) : partsText(r.breakdown)) },
                 ...(can('costs:write') ? [{ key: 'actions', label: '', nosort: true, render: (r) => <Btn icon="trash" aria-label="Delete cost" onClick={() => removeCost(r)} /> }] : []),
               ]}
               rows={[...history].reverse()}
@@ -1210,351 +1205,6 @@ function SupplyModal({ supply: s, onClose, onSaved }) {
             </Field>
           </>
         )}
-      </form>
-    </Modal>
-  );
-}
-
-// ---------------- Production (factory batches) ----------------
-
-function Production() {
-  const { can } = useSession();
-  const toast = useToast();
-  const confirm = useConfirm();
-  const { data, error, loading, reload } = useApi('/batches');
-  const { data: prod } = useApi('/products');
-  const canWrite = can('products:write');
-  const canPay = can('expenses:write');
-  const { data: look } = useApi(canPay ? '/lookups' : null);
-  const { data: cats } = useApi(canPay ? '/categories' : null);
-  const [modal, setModal] = useState(null); // { type: 'add' } | { type: 'edit', b } | { type: 'pay', b }
-  const closeModal = useCallback(() => setModal(null), []);
-  const saved = () => { closeModal(); reload(); notifyChanged(); };
-
-  const batches = data?.batches || [];
-  const hasMoney = data?.owed_total != null; // money:read
-  const suppliers = data?.suppliers || [];
-  const todayStr = today();
-  const open = batches.filter((b) => b.status !== 'received' && b.status !== 'cancelled');
-  const unitsOnWay = open.reduce((s, b) => s + b.quantity, 0);
-  const valueOnOrder = open.reduce((s, b) => s + b.quantity * b.unit_cost, 0);
-  const totalOf = (b) => b.total ?? b.quantity * b.unit_cost;
-  const sizesText = (b) => (b.items?.length ? b.items.map((i) => `${i.label || 'Size'} ${num(i.quantity)}`).join(' · ') : null);
-
-  const setStatus = async (b, status) => {
-    try {
-      await patch(`/batches/${encodeURIComponent(b.id)}`, { status });
-      toast('Status updated');
-      notifyChanged();
-      reload();
-    } catch (e) { toast(e.message, 'bad'); }
-  };
-
-  const remove = async (b) => {
-    if (!(await confirm('Delete this batch?'))) return;
-    try {
-      await del(`/batches/${encodeURIComponent(b.id)}`);
-      toast('Batch deleted');
-      notifyChanged();
-      reload();
-    } catch (e) { toast(e.message, 'bad'); }
-  };
-
-  const columns = [
-    { key: 'supplier', label: 'Supplier', render: (b) => b.supplier },
-    { key: 'product_title', label: 'Product', render: (b) => (
-      <>
-        {b.product_title || '—'}
-        {b.description && <div className="faint" style={{ fontSize: 12.5 }}>{b.description}</div>}
-        {sizesText(b) && <div className="faint" style={{ fontSize: 12.5 }}>{sizesText(b)}</div>}
-      </>
-    ) },
-    { key: 'quantity', label: 'Qty', align: 'r', render: (b) => num(b.quantity) },
-    { key: 'unit_cost', label: 'Unit cost', align: 'r', render: (b) => money(b.unit_cost) },
-    { key: 'total', label: 'Total', align: 'r', sort: totalOf, render: (b) => money(totalOf(b)) },
-    ...(hasMoney ? [
-      { key: 'paid', label: 'Paid', align: 'r', render: (b) => money(b.paid) },
-      { key: 'owed', label: 'Owed', align: 'r', render: (b) => (
-        <>
-          <span className={b.owed > 0 ? 'bad' : ''}>{money(b.owed)}</span>
-          {b.pending_payments > 0 && <div className="faint" style={{ fontSize: 12.5 }}>{money(b.pending_payments)} waiting for approval</div>}
-          {b.overpaid > 0 && <div className="faint" style={{ fontSize: 12.5 }}>Overpaid by {money(b.overpaid)}</div>}
-        </>
-      ) },
-    ] : []),
-    { key: 'ordered_at', label: 'Ordered', render: (b) => fmtDate(b.ordered_at) },
-    { key: 'expected_at', label: 'Expected', render: (b) => {
-      const late = b.expected_at && b.expected_at < todayStr && b.status !== 'received' && b.status !== 'cancelled';
-      return <span className={late ? 'bad' : ''}>{fmtDate(b.expected_at)}</span>;
-    } },
-    { key: 'status', label: 'Status', render: (b) => <Badge tone={BATCH_TONE[b.status] ?? ''}>{BATCH_LABEL[b.status] || b.status}</Badge> },
-    ...(canWrite || canPay ? [{ key: 'actions', label: '', nosort: true, render: (b) => (
-      <span className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
-        {canWrite && (
-          <label>
-            <span className="sr-only">Change status of {b.supplier}</span>
-            <select className="input sm" value={b.status} onChange={(e) => setStatus(b, e.target.value)} style={{ width: 'auto' }}>
-              {BATCH_STATUS.map((s) => <option key={s.value} value={s.value}>{s.label}</option>)}
-            </select>
-          </label>
-        )}
-        {canPay && b.paid != null && <Btn size="sm" onClick={() => setModal({ type: 'pay', b })}>Record payment</Btn>}
-        {canWrite && <Btn size="sm" onClick={() => setModal({ type: 'edit', b })}>Edit</Btn>}
-        {canWrite && <Btn icon="trash" aria-label="Delete batch" onClick={() => remove(b)} />}
-      </span>
-    ) }] : []),
-  ];
-
-  return (
-    <>
-      <PageActions>
-        {canWrite && <Btn kind="primary" icon="plus" onClick={() => setModal({ type: 'add' })}>Add batch</Btn>}
-      </PageActions>
-
-      <Banner tone="info">Track factory orders and what you owe for them. Record each payment with Record payment, so it counts as stock cost.</Banner>
-      <ErrorBox error={error} onRetry={reload} />
-      {loading && !data && <Loading rows={5} />}
-
-      {data && (
-        <>
-          <div className={`grid ${hasMoney ? 'g4' : 'g3'}`} style={{ marginTop: 16 }}>
-            <Stat label="Open batches" value={num(open.length)} foot="Not received or cancelled" />
-            <Stat label="Units on the way" value={num(unitsOnWay)} />
-            <Stat label="Value on order" value={money(valueOnOrder)} title="Quantity times unit cost, for open batches" />
-            {hasMoney && <Stat label="Owed to factories" value={money(data.owed_total)} title="Batch totals minus payments, for all batches" />}
-          </div>
-
-          {hasMoney && (
-            <Card title="What we owe factories" sub="All batches">
-              <Table
-                rowKey={(r) => r.supplier}
-                rows={suppliers}
-                empty="No factory payables yet"
-                columns={[
-                  { key: 'supplier', label: 'Supplier', render: (r) => r.supplier },
-                  { key: 'batches', label: 'Batches', align: 'r', render: (r) => num(r.batches) },
-                  { key: 'total', label: 'Total', align: 'r', render: (r) => money(r.total) },
-                  { key: 'paid', label: 'Paid', align: 'r', render: (r) => money(r.paid) },
-                  { key: 'owed', label: 'Owed', align: 'r', render: (r) => <span className={r.owed > 0 ? 'bad' : ''}>{money(r.owed)}</span> },
-                ]}
-              />
-            </Card>
-          )}
-
-          <Card title="Batches">
-            <Table columns={columns} rows={batches} rowKey={(b) => b.id} empty="No batches yet. Add one when you order from the factory." />
-          </Card>
-        </>
-      )}
-
-      {modal?.type === 'add' && <AddBatch products={prod?.products || []} onClose={closeModal} onSaved={saved} />}
-      {modal?.type === 'edit' && <EditBatch batch={modal.b} onClose={closeModal} onSaved={saved} />}
-      {modal?.type === 'pay' && <PayBatch batch={modal.b} lookups={look} categories={cats?.categories} onClose={closeModal} onSaved={saved} />}
-    </>
-  );
-}
-
-function AddBatch({ products, onClose, onSaved }) {
-  const toast = useToast();
-  const [f, setF] = useState({ supplier: '', product_id: '', description: '', quantity: '', unit_cost: '', ordered_at: today(), expected_at: '', status: 'ordered', notes: '' });
-  const [sizes, setSizes] = useState({});
-  const [saving, setSaving] = useState(false);
-  const set = (k) => (e) => setF((x) => ({ ...x, [k]: e.target.value }));
-  const pickProduct = (e) => { setF((x) => ({ ...x, product_id: e.target.value })); setSizes({}); };
-
-  const variants = products.find((p) => p.id === f.product_id)?.variants || [];
-  const splitTotal = variants.reduce((s, v) => s + (Number(sizes[v.id]) || 0), 0);
-  const split = splitTotal > 0;
-
-  const submit = async (e) => {
-    e.preventDefault();
-    setSaving(true);
-    try {
-      await post('/batches', {
-        supplier: f.supplier.trim(),
-        product_id: f.product_id || undefined,
-        description: f.description.trim() || undefined,
-        ...(split
-          ? { items: variants.map((v) => ({ variant_id: v.id, quantity: Number(sizes[v.id]) || 0 })).filter((x) => x.quantity > 0) }
-          : { quantity: Number(f.quantity) }),
-        unit_cost: f.unit_cost.trim(),
-        ordered_at: f.ordered_at || undefined,
-        expected_at: f.expected_at || undefined,
-        status: f.status,
-        notes: f.notes.trim() || undefined,
-      });
-      toast('Batch added');
-      onSaved();
-    } catch (err) { toast(err.message, 'bad'); }
-    finally { setSaving(false); }
-  };
-
-  return (
-    <Modal
-      title="Add batch"
-      onClose={onClose}
-      footer={<><Btn onClick={onClose}>Cancel</Btn><Btn kind="primary" type="submit" form="batch-form" disabled={saving || (!split && !(Number(f.quantity) > 0))}>{saving ? 'Saving…' : 'Save batch'}</Btn></>}
-    >
-      <form id="batch-form" className="form cols2" onSubmit={submit}>
-        <Field label="Supplier" full>
-          <Input required maxLength={120} value={f.supplier} onChange={set('supplier')} />
-        </Field>
-        <Field label="Product" hint="Optional. Link the batch to the product it makes.">
-          <Select value={f.product_id} onChange={pickProduct} placeholder="Not linked" options={products.map((p) => ({ value: p.id, label: p.title }))} />
-        </Field>
-        <Field label="Description">
-          <Input maxLength={200} value={f.description} onChange={set('description')} />
-        </Field>
-        {variants.length > 0 && (
-          <>
-            <p className="full" style={{ margin: 0 }}>Per size (optional). Leave them empty to enter one quantity instead.</p>
-            {variants.map((v) => (
-              <Field key={v.id} label={v.title || 'Size'}>
-                <Input type="number" min="0" step="1" value={sizes[v.id] ?? ''} onChange={(e) => setSizes((x) => ({ ...x, [v.id]: e.target.value }))} />
-              </Field>
-            ))}
-          </>
-        )}
-        {split ? (
-          <Field label="Quantity" hint="The sum of the sizes">
-            <Input readOnly value={splitTotal} />
-          </Field>
-        ) : (
-          <Field label="Quantity">
-            <Input type="number" min="1" step="1" required value={f.quantity} onChange={set('quantity')} />
-          </Field>
-        )}
-        <Field label="Unit cost (EGP)" hint="What you pay the factory for one item.">
-          <MoneyInput required value={f.unit_cost} onChange={set('unit_cost')} />
-        </Field>
-        <Field label="Ordered on">
-          <Input type="date" value={f.ordered_at} onChange={set('ordered_at')} />
-        </Field>
-        <Field label="Expected by">
-          <Input type="date" value={f.expected_at} onChange={set('expected_at')} />
-        </Field>
-        <Field label="Status">
-          <Select value={f.status} onChange={set('status')} options={BATCH_STATUS} />
-        </Field>
-        <Field label="Notes" full>
-          <Textarea rows={2} value={f.notes} onChange={set('notes')} />
-        </Field>
-      </form>
-    </Modal>
-  );
-}
-
-function EditBatch({ batch: b, onClose, onSaved }) {
-  const toast = useToast();
-  const split = (b.items || []).length > 0; // sizes set: the quantity is their sum, so it is not edited here
-  const [f, setF] = useState({ quantity: String(b.quantity), unit_cost: toEgp(b.unit_cost), expected_at: b.expected_at || '', notes: b.notes || '' });
-  const [saving, setSaving] = useState(false);
-  const set = (k) => (e) => setF((x) => ({ ...x, [k]: e.target.value }));
-
-  const submit = async (e) => {
-    e.preventDefault();
-    setSaving(true);
-    const body = { unit_cost: f.unit_cost.trim(), expected_at: f.expected_at || null, notes: f.notes.trim() };
-    if (!split) body.quantity = Number(f.quantity);
-    try {
-      await patch(`/batches/${encodeURIComponent(b.id)}`, body);
-      toast('Batch saved');
-      onSaved();
-    } catch (err) { toast(err.message, 'bad'); }
-    finally { setSaving(false); }
-  };
-
-  return (
-    <Modal
-      title={`Edit batch: ${b.supplier}`}
-      onClose={onClose}
-      footer={<><Btn onClick={onClose}>Cancel</Btn><Btn kind="primary" type="submit" form="batch-edit-form" disabled={saving}>{saving ? 'Saving…' : 'Save'}</Btn></>}
-    >
-      <form id="batch-edit-form" className="form cols2" onSubmit={submit}>
-        {split ? (
-          <Field label="Quantity" hint="Set by the sizes, so it cannot be edited here.">
-            <Input readOnly value={b.quantity} />
-          </Field>
-        ) : (
-          <Field label="Quantity">
-            <Input type="number" min="1" step="1" required value={f.quantity} onChange={set('quantity')} />
-          </Field>
-        )}
-        <Field label="Unit cost (EGP)">
-          <MoneyInput required value={f.unit_cost} onChange={set('unit_cost')} />
-        </Field>
-        <Field label="Expected by">
-          <Input type="date" value={f.expected_at} onChange={set('expected_at')} />
-        </Field>
-        <Field label="Notes" full>
-          <Textarea rows={2} value={f.notes} onChange={set('notes')} />
-        </Field>
-      </form>
-    </Modal>
-  );
-}
-
-function PayBatch({ batch: b, lookups, categories, onClose, onSaved }) {
-  const toast = useToast();
-  const [f, setF] = useState({ amount: b.owed > 0 ? toEgp(b.owed) : '', date: today(), who: 'account', account_id: '', partner_id: '', description: `Payment to ${b.supplier}` });
-  const [saving, setSaving] = useState(false);
-  const set = (k) => (e) => setF((x) => ({ ...x, [k]: e.target.value }));
-  const setWho = (who) => setF((x) => ({ ...x, who, account_id: '', partner_id: '' }));
-  const cat = (categories || []).find((c) => c.pnl_type === 'inventory' && c.active);
-  const accounts = (lookups?.accounts || []).filter((a) => a.active);
-  const partners = (lookups?.partners || []).filter((p) => p.active);
-  const payerOk = f.who === 'account' ? !!f.account_id : !!f.partner_id;
-  const ready = !saving && !!cat && parseEgp(f.amount) > 0 && payerOk && !!f.description.trim() && !!f.date;
-
-  const submit = async (e) => {
-    e.preventDefault();
-    setSaving(true);
-    try {
-      const row = await post('/transactions', {
-        kind: 'expense',
-        batch_id: b.id,
-        date: f.date,
-        amount: f.amount.trim(),
-        category_id: cat.id,
-        ...(f.who === 'account' ? { account_id: Number(f.account_id) } : { partner_id: Number(f.partner_id) }),
-        description: f.description.trim(),
-      });
-      toast(row?.status === 'pending' ? 'Saved, waiting for approval' : 'Payment recorded');
-      onSaved();
-    } catch (err) { toast(err.message, 'bad'); }
-    finally { setSaving(false); }
-  };
-
-  return (
-    <Modal
-      title={`Payment to ${b.supplier}`}
-      onClose={onClose}
-      footer={<><Btn onClick={onClose}>Cancel</Btn><Btn kind="primary" type="submit" form="pay-form" disabled={!ready}>{saving ? 'Saving…' : 'Record payment'}</Btn></>}
-    >
-      {!cat && <Banner tone="bad">There is no stock purchase category yet. Add one with the type "Stock purchase (via COGS)" before you record payments.</Banner>}
-      <form id="pay-form" className="form cols2" onSubmit={submit}>
-        <Field label="Amount (EGP)" hint={b.owed > 0 ? `Owed for this batch: ${money(b.owed)}` : 'Nothing is owed on this batch'}>
-          <MoneyInput required value={f.amount} onChange={set('amount')} />
-        </Field>
-        <Field label="Date">
-          <Input type="date" required value={f.date} onChange={set('date')} />
-        </Field>
-        <div className="field full">
-          <span>Paid from</span>
-          <Seg label="Paid from" value={f.who} onChange={setWho} options={[{ value: 'account', label: 'Business account' }, { value: 'partner', label: 'A partner' }]} />
-        </div>
-        {f.who === 'account' ? (
-          <Field label="Account" full>
-            <Select required value={f.account_id} onChange={set('account_id')} placeholder="Choose an account" options={accounts.map((a) => ({ value: String(a.id), label: a.name }))} />
-          </Field>
-        ) : (
-          <Field label="Partner" full>
-            <Select required value={f.partner_id} onChange={set('partner_id')} placeholder="Choose a partner" options={partners.map((p) => ({ value: String(p.id), label: p.name }))} />
-          </Field>
-        )}
-        <Field label="Description" full>
-          <Input required maxLength={200} value={f.description} onChange={set('description')} />
-        </Field>
       </form>
     </Modal>
   );

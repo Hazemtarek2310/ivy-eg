@@ -91,6 +91,11 @@ export const moneyShort = (p) => {
   return `${s}${Math.round(v)}`;
 };
 export const toEgp = (p) => (p == null ? '' : String(p / 100));
+/** EGP text from an input ("1,250.50") to a number of EGP. Blank or invalid counts as 0. */
+export const parseEgp = (x) => {
+  const n = Number(String(x ?? '').replace(/[,\s]/g, ''));
+  return Number.isFinite(n) && n > 0 ? n : 0;
+};
 export const num = (n) => (n == null ? '—' : new Intl.NumberFormat('en-EG').format(n));
 export const pct = (x, d = 1) => (x == null || !Number.isFinite(x) ? '—' : `${(x * 100).toFixed(d)}%`);
 export const ratio = (x) => (x == null || !Number.isFinite(x) ? '—' : `${x.toFixed(2)}×`);

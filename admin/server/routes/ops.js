@@ -504,7 +504,7 @@ async function receiveRound(req, { dry = false, useForCost = false } = {}) {
   return { rows, problems: [] };
 }
 r.post('/batches/:id/receive', need('products:write'), h(async (req) => receiveRound(req, { dry: req.body?.dry === true || req.body?.dry === 'true' })));
-r.post('/batches/:id/use-for-cost', need('products:write'), h(async (req) => receiveRound(req, { useForCost: true })));
+r.post('/batches/:id/use-for-cost', need('products:write'), h(async (req) => receiveRound(req, { useForCost: true, dry: req.body?.dry === true || req.body?.dry === 'true' })));
 
 r.post('/batches/:id/unreceive', need('products:write'), h(async (req) => {
   const cur = await db.one('select * from batches where id = $1', [req.params.id]);
