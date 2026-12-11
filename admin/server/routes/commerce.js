@@ -280,8 +280,8 @@ r.post('/products/:id/costs', need('costs:write'), h(async (req) => {
     for (const [k, val] of Object.entries(req.body.breakdown)) { if (val === '' || val == null) continue; breakdown[String(k).slice(0, 40)] = v.money({ x: val }, 'x', { allowZero: true }); }
     unit_cost = Object.values(breakdown).reduce((s, x) => s + x, 0);
   } else unit_cost = v.money(req.body, 'unit_cost', { required: true, allowZero: true });
-  const row = await db.one(`insert into product_costs(product_id, effective_from, unit_cost, breakdown, note) values ($1,$2,$3,$4,$5)
-    on conflict (product_id, effective_from) do update set unit_cost = excluded.unit_cost, breakdown = excluded.breakdown, note = excluded.note returning *`,
+  const row = await db.one(`insert into product_costs(product_id, effective_from, unit_cost, breakdown, note, source) values ($1,$2,$3,$4,$5,'manual')
+    on conflict (product_id, effective_from, source) do update set unit_cost = excluded.unit_cost, breakdown = excluded.breakdown, note = excluded.note returning *`,
   [p.id, effective_from, unit_cost, breakdown ? JSON.stringify(breakdown) : null, v.str(req.body, 'note')]);
   await audit(req, 'set_cost', 'product', p.id, row);
   return row;

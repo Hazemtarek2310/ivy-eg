@@ -133,8 +133,8 @@ r.post('/products/import-shopify-costs', need('costs:write'), h(async (req) => {
   let n = 0;
   for (const x of rows) {
     if (only && !only.includes(x.product_id)) continue;
-    await db.query(`insert into product_costs(product_id, effective_from, unit_cost, note) values ($1,$2,$3,'From Shopify cost per item')
-      on conflict (product_id, effective_from) do update set unit_cost = excluded.unit_cost, note = excluded.note`, [x.product_id, effective_from, x.cost]);
+    await db.query(`insert into product_costs(product_id, effective_from, unit_cost, note, source) values ($1,$2,$3,'From Shopify cost per item','shopify')
+      on conflict (product_id, effective_from, source) do update set unit_cost = excluded.unit_cost, note = excluded.note`, [x.product_id, effective_from, x.cost]);
     n++;
   }
   await audit(req, 'import_costs', 'product_costs', null, { effective_from, products: n });
