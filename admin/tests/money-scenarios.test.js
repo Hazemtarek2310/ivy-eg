@@ -241,3 +241,110 @@ test('income, transfer, capital in, withdrawal, settlement, profit payout', asyn
   const p = (await owner.get('/partners')).body;
   assert.ok(p.checks.every((c) => c.level !== 'bad'), JSON.stringify(p.checks));
 });
+
+// Production rounds, pack cost, couriers and automatic order money, end to end (spec: production-rounds-and-couriers,
+// worked examples A3, A4, B, C3 and section 8c). Every expected number is worked out by hand here; the test reads the
+// books just before it and asserts changes from there, because the earlier tests in this file use November.
+test('round → payments → sales → delivery: every number by hand', async () => {
+  const { db } = await import('../server/db.js');
+  const { syncOrderMoney, orderMoneySettings, saveOrderMoneySettings } = await import('../server/ordermoney.js');
+  const accounts = async () => new Map((await owner.get('/accounts')).body.accounts.map((a) => [a.id, a.balance]));
+  const pnlFor = async () => (await owner.get('/reports/pnl?from=2026-12-01&to=2026-12-31')).body.pnl;
+  const partnerNet = async (pid) => (await owner.get('/partners')).body.balances.find((b) => b.partner_id === pid).net;
+  const roundOf = async (id) => (await owner.get('/batches')).body.batches.find((b) => b.id === id);
+
+  // Set-up: the pack switch day explicit (on or before 2026-12-20), order money on with explicit Accurate and accounts.
+  assert.equal((await owner.put('/settings/cost-switch', { date: '2026-12-01' })).status, 200);
+  const all = (await owner.get('/accounts')).body.accounts;
+  const courierAcc = all.find((a) => a.kind === 'courier').id;
+  const instapayAcc = all.find((a) => a.kind === 'instapay').id;
+  const productionCat = (await owner.get('/categories')).body.categories.find((c) => c.pnl_type === 'inventory').id;
+  await db.query("insert into products(id, title, status, source) values ('es-black', 'Es Black boxer', 'active', 'manual'), ('es-white', 'Es White boxer', 'active', 'manual'), ('es-pack', 'Build Your Own Pack (3 Pack)', 'active', 'manual')");
+  await db.query("insert into variants(id, product_id, title, price, source) values ('es-black:m', 'es-black', 'Black / M', 40000, 'manual'), ('es-white:m', 'es-white', 'White / M', 40000, 'manual'), ('es-pack:d', 'es-pack', 'Default Title', 90000, 'manual')");
+  assert.equal((await owner.post('/products/es-black/costs', { effective_from: '2026-11-01', unit_cost: '110.00' })).status, 200);
+  const on = await owner.put('/order-money/settings', { on: true, instapay_account_id: instapayAcc, courier_account_id: courierAcc });
+  assert.equal(on.status, 200, JSON.stringify(on.body));
+  // The switch-on moment is real time; pin it before the test's deliveries so the test does not depend on today's date.
+  await saveOrderMoneySettings({ ...(await orderMoneySettings()), from: '2026-12-01T00:00:00.000Z' });
+
+  // 1. The spec round: Black 300 planned, White 200; five cost lines, 61,000.00 in all.
+  const created = await owner.post('/batches', { name: 'Restock Dec 2026', status: 'in_production',
+    outputs: [{ product_id: 'es-black', planned: 300 }, { product_id: 'es-white', planned: 200 }],
+    costs: [
+      { label: 'Fabric', supplier: 'Fabric Shop', amount: '38000.00' },
+      { label: 'Straps & elastic', amount: '9000.00' },
+      { label: 'Sewing', supplier: 'Sewing Workshop', amount: '10000.00' },
+      { label: 'Labels & tags', amount: '2520.00' },
+      { label: 'Black dye extra', amount: '1480.00', product_id: 'es-black' },
+    ] });
+  assert.equal(created.status, 200, JSON.stringify(created.body));
+  const roundId = created.body.id;
+  const fabric = (await roundOf(roundId)).costs.find((c) => c.label === 'Fabric');
+  const sewing = (await roundOf(roundId)).costs.find((c) => c.label === 'Sewing');
+  assert.equal((await roundOf(roundId)).total_cost, 6100000);
+
+  // 2. Fabric 10,000 from owner A's pocket; Sewing 10,000 from the bank. Measured around both payments.
+  const beforeAcc = await accounts();
+  const beforeOpex = (await pnlFor()).opex;
+  const beforeA = await partnerNet(P[0]);
+  const beforeB = await partnerNet(P[1]);
+  const beforeC = await partnerNet(P[2]);
+  const pocket = await owner.post('/transactions', { kind: 'expense', date: '2026-12-05', amount: '10000.00', category_id: productionCat, partner_id: P[0], batch_cost_id: fabric.id });
+  assert.equal(pocket.status, 200, JSON.stringify(pocket.body));
+  assert.equal(pocket.body.batch_id, roundId);
+  const bank2 = await owner.post('/transactions', { kind: 'expense', date: '2026-12-05', amount: '10000.00', category_id: productionCat, account_id: bank, batch_cost_id: sewing.id });
+  assert.equal(bank2.status, 200, JSON.stringify(bank2.body));
+  const afterAcc = await accounts();
+  assert.equal(afterAcc.get(bank) - beforeAcc.get(bank), -1000000, 'the bank pays Sewing: -10,000.00');
+  assert.equal((await pnlFor()).opex, beforeOpex, 'P&L running costs unchanged: payments are stock purchases');
+  // Partner A: paid 10,000.00 and owes a third of 10,000.00 (3,333.33). 1,000,000 - 333,333.33 = 666,666.67 piastres.
+  const dA = (await partnerNet(P[0])) - beforeA;
+  assert.ok(Math.abs(dA - 666666.67) <= 1, `partner A moves by +6,666.67, got ${dA}`);
+  assert.ok(Math.abs((await partnerNet(P[1])) - beforeB + 333333.33) <= 1, 'partner B owes a third');
+  assert.ok(Math.abs((await partnerNet(P[2])) - beforeC + 333333.33) <= 1, 'partner C owes a third');
+  const lines = (await roundOf(roundId)).costs;
+  assert.equal(lines.find((c) => c.label === 'Fabric').paid, 1000000);
+  assert.equal(lines.find((c) => c.label === 'Sewing').paid, 1000000);
+
+  // 3. Receive on 2026-12-15 with 40 Black pieces before the round, none of White.
+  const got = await owner.post(`/batches/${roundId}/receive`, { received_at: '2026-12-15', outputs: [
+    { product_id: 'es-black', good: 296, before: 40 }, { product_id: 'es-white', good: 200, before: 0 }] });
+  assert.equal(got.status, 200, JSON.stringify(got.body));
+  const black = got.body.rows.find((r) => r.product_id === 'es-black');
+  const white = got.body.rows.find((r) => r.product_id === 'es-white');
+  assert.equal(black.round_cost, 12500, 'Black: 120.00 + 1,480 / 296 = 125.00');
+  assert.equal(white.round_cost, 12000, 'White: 120.00');
+  assert.equal(black.new_avg, 12321, '(40 x 110.00 + 296 x 125.00) / 336 = 123.21');
+  assert.equal(white.new_avg, 12000);
+
+  // 4. Sales on 2026-12-20: a Black single (400.00 + 105.00 shipping) and a build-your-own pack of 3 (900.00 + 105.00).
+  const cogsBefore = (await pnlFor()).cogs;
+  const order = (id, name, total, lineSql) => db.query(
+    `insert into orders(id, name, created_at, local_date, subtotal, shipping, shipping_paid, total, governorate, fulfilled_at, fulfillment_status,
+       delivered_at, financial_status, payment_method, source, purpose)
+     values ($1, $2, '2026-12-20T10:00:00Z', '2026-12-20', $3, 10500, 10500, $4, 'Cairo', '2026-12-20T10:00:00Z', 'fulfilled',
+       '2026-12-21T12:00:00Z', 'pending', 'Cash on delivery', 'shopify', 'sale')`, [id, name, total - 10500, total]);
+  await order('es-o1', '#es1', 50500);
+  await db.query("insert into order_items(id, order_id, product_id, variant_id, title, variant_title, quantity, price, refunded_quantity) values ('es-l1', 'es-o1', 'es-black', 'es-black:m', 'Es Black boxer', 'Black / M', 1, 40000, 0)");
+  await order('es-o2', '#es2', 100500);
+  await db.query("insert into order_items(id, order_id, product_id, variant_id, title, variant_title, quantity, price, refunded_quantity, properties) values ('es-l2', 'es-o2', 'es-pack', 'es-pack:d', 'Build Your Own Pack (3 Pack)', null, 1, 90000, 0, $1::jsonb)",
+    [JSON.stringify({ 'Item 1': 'Es Black boxer (Black / M)', 'Item 2': 'Es Black boxer (Black / M)', 'Item 3': 'Es White boxer (White / M)' })]);
+  const cogsAfter = (await pnlFor()).cogs;
+  assert.equal(cogsAfter - cogsBefore, 12321 + 36642, 'P&L COGS for December: 123.21 + 366.42 = 489.63');
+  assert.equal(cogsAfter - cogsBefore, 48963);
+
+  // 5. Delivered Monday 2026-12-21 through Shopify, Accurate in Cairo (75.00). Automatic money: sale, fee, then the transfer.
+  const courierBefore = (await accounts()).get(courierAcc);
+  const instapayBefore = (await accounts()).get(instapayAcc);
+  const shipping = (await owner.get('/couriers/shipping-profit?from=2026-12-01&to=2026-12-31')).body;
+  for (const id of ['es-o1', 'es-o2']) assert.equal(shipping.orders.find((o) => o.id === id).profit, 3000, `${id}: 105.00 paid - 75.00 courier = +30.00`);
+  await syncOrderMoney({ today: '2026-12-21' }); // delivered, transfers not due yet (3 working days)
+  assert.equal((await accounts()).get(courierAcc) - courierBefore, 50500 - 7500 + 100500 - 7500, 'courier holds 505.00 - 75.00 and 1,005.00 - 75.00');
+  assert.equal((await accounts()).get(instapayAcc), instapayBefore, 'nothing transferred yet');
+  // Friday and Saturday are off: Monday + 3 working days = Thursday 2026-12-24.
+  await syncOrderMoney({ today: '2026-12-24' });
+  const rows = (await owner.get('/transactions?kind=transfer&from=2026-12-01&to=2026-12-31')).body.transactions;
+  assert.deepEqual(rows.filter((t) => t.subtype === 'courier_payout').map((t) => [String(t.date).slice(0, 10), t.amount]).sort(), [['2026-12-24', 43000], ['2026-12-24', 93000]]);
+  assert.equal((await accounts()).get(courierAcc), courierBefore, 'the courier account is back where it started');
+  assert.equal((await accounts()).get(instapayAcc) - instapayBefore, 43000 + 93000);
+});

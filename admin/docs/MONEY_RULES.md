@@ -243,7 +243,7 @@ moment** count: older ones were already counted through imported courier stateme
 |---|---|---|
 | Payment method "InstaPay", Shopify says paid | Sale on the order date: total − refunds | InstaPay account (CIB InstaPay) |
 | Cash on delivery, delivered (Shopify delivery or courier statement) | Sale on the delivery date: total − refunds (the courier holds it) | Courier (COD held) |
-| same | Courier delivery fee (expense, Courier & delivery): Cairo/Giza 75, Alexandria/Damietta 120, others as set | Courier (COD held) |
+| same | Courier delivery fee (expense, Courier & delivery): the courier's price for the governorate on the handover day, from the Couriers & rates page (section 8e). Accurate Cairo 75 | Courier (COD held) |
 | same, N working days after delivery (Friday and Saturday not counted; N = 3) | Transfer of the rest (sale − fee) | Courier → InstaPay account |
 
 Worked example: a Cairo order of 1,105 EGP delivered on Thursday 19 Nov. Courier +1,105 and −75 fee on 19 Nov;
@@ -255,15 +255,19 @@ on Tuesday 24 Nov 1,030 moves to CIB InstaPay. The courier account is back to 0;
 - Nothing dated in a closed month is added, changed or removed.
 - These rows cannot be edited or deleted by hand; they follow the order. Switching off keeps what was recorded.
 - A courier statement import records only statuses for orders handled here, and money only for the others.
-- Unknown governorate fee: no fee is taken off and the order is flagged until "Other governorates" is set.
+- Unknown fee (no price for the governorate, an unmatched or ambiguous governorate text, or a courier with no price yet):
+  no fee is taken off, the order is flagged, and the fee is never counted as 0. The next run adds the fee once a price
+  exists. See 8e.
 - Sales recorded here only move account balances. Revenue and profit still come from the orders themselves.
-- Tested in `tests/order-money.test.js`.
+- The fee comes from the Couriers & rates page (section 8e), not from Settings. Settings → order money keeps only
+  the on/off switch, the two accounts and the working days.
+- Tested in `tests/order-money.test.js` and `tests/couriers.test.js`; the round → delivery numbers are in
+  `tests/money-scenarios.test.js` (section 8d and 8e examples).
 
-**Moving to Bosta.** Settings → "Moving to Bosta" holds a first day and Bosta's prices (same areas + other
-governorates) and an optional cash-collection fee in %. An order handed to the courier (Shopify fulfilment date, else
-the delivery date) on or after that day uses Bosta's area price + that % of the cash; earlier orders keep the fees
-above. No date set: nothing changes. No Bosta price for the area: no fee, the order is flagged. Example: Cairo 65 EGP,
-1%, order 1,105 EGP → fee 65 + 11.05 = 76.05, transfer 1,028.95.
+**Bosta.** Bosta's price is the one in force on the handover day, from the day Bosta is marked "in use" on the Couriers
+& rates page. Bosta's fee for an area + its cash-collection % of the cash (InstaPay orders pay no cash %). Example: Cairo
+65 EGP, 1%, order 1,105 EGP → fee 65 + 11.05 = 76.05, transfer 1,028.95. Before Bosta's day, Bosta parcels show
+"fee unknown" (section 8e).
 
 **Bosta live status** (`server/integrations/bosta.js`, Settings → Integrations → Bosta). Bosta's webhook sends each
 parcel's status; it is stored in `courier_parcels` and only decides an order's delivery status (shipments board,
@@ -271,6 +275,131 @@ the delivery date used here, partner commission), together with statements: whic
 (`LATEST_COURIER_JOIN` in `server/shipments.js`). It never records money by itself. Customer-return and exchange
 parcels never undo a delivery; lost or damaged parcels stay "with the courier", marked lost. Tested in
 `tests/bosta.test.js`.
+
+## 8d. Production rounds and product cost (Products → Production)
+
+A **production round** is one batch of making: for example "Restock Dec 2026". It has **cost lines** (the bills:
+fabric, straps, sewing, labels, transport, a dye for one product only…) and the **pieces it makes**. Each cost line is
+typed once, as the price agreed. Paying a bill is recorded with **Pay** on that line; the payment never changes the
+cost, it only shows what is still owed.
+
+- **The round's cost is its cost lines.** Payments do not add to it. A round paid only in part still has its full
+  cost; a line paid too much shows "overpaid", and the extra is not added to cost.
+- **Cost per piece.** Shared lines are split over all good pieces; a line for one product only is split over that
+  product's good pieces.
+
+  ```
+  shared per piece   = shared lines ÷ all good pieces
+  cost per piece     = shared per piece + that product's own lines ÷ its good pieces
+  ```
+
+  Worked example, "Restock Dec 2026": Fabric 38,000.00, Straps & elastic 9,000.00, Sewing 10,000.00, Labels & tags
+  2,520.00 (all products), Black dye extra 1,480.00 (Black only). Total 61,000.00. Black: 296 good pieces. White:
+  200 good pieces.
+  - shared per piece = 59,520.00 ÷ 496 = **120.00**
+  - Black = 120.00 + 1,480.00 ÷ 296 = 120.00 + 5.00 = **125.00**
+  - White = **120.00**
+  - Check: 296 × 125.00 + 200 × 120.00 = 37,000.00 + 24,000.00 = **61,000.00**, the total of the lines.
+
+- **Good pieces, not planned pieces.** Defective pieces make the good ones cost more, which is the true cost.
+- **The new average when the round is received.** The product's average is blended with the pieces already on the
+  shelf, using the number the owner confirmed as "already in stock before the round":
+
+  ```
+  new average = (pieces before × old cost + good pieces × cost per piece) ÷ (pieces before + good pieces)
+  ```
+
+  Worked example, received 15 Dec 2026: Black had 40 pieces before, at 110.00 → (40 × 110.00 + 296 × 125.00) ÷ 336
+  = 41,400.00 ÷ 336 = 123.21 (exactly 123.2142…; stored as 12,321 piastres). White had none before, so its new
+  average is 120.00.
+- **Pieces before the round** are filled in from Shopify's stock and can be changed. Negative stock counts as 0.
+  If the round is already added in Shopify, subtract it there first, or the count is too high.
+- **Received in one go.** A round is marked received once, when everything has arrived. Pieces sold before that day
+  keep the older cost. The Receive window shows the new average before you save it.
+- **Same day.** Two rounds received on the same day for one product count as one step. A round cost and a typed
+  cost on the same day: the round wins; the typed one is kept and shown as replaced.
+- **Changes go forward.** Editing a received round, deleting it, or adding a late bill (transport that arrives later)
+  recalculates every later average of those products, in date order. Nothing is half-changed: if a closed month would
+  change, the whole edit is refused and the month is named (for example "December 2026 is closed").
+- **Undoing.** Un-receive removes the round's averages and puts the older cost back. A received round cannot be
+  cancelled or deleted until it is un-received.
+- **Old batches.** Rounds received before this change show "Received before automatic cost". Their cost is the one
+  already typed in. Press **Use for cost** to make a round count, after the usual checks.
+- **A product with no good pieces** cannot be received if it has its own bill. The message names the product.
+- **Products that never come from a round** (accessories, old stock) keep a typed cost, labelled "typed".
+
+**Packs cost the sum of their pieces (from the switch day).** A fixed pack or a build-your-own pack has no cost of its
+own. From the switch day (Products → Products, the "Pack costs" card, "Change the day"), its cost is the sum of its pieces' costs on the
+order date. Before the switch day, each order keeps the cost it had, so past months do not move.
+
+Worked example, build-your-own pack of 3 ordered 20 Dec 2026, with Black, Black and White picked:
+12,321 + 12,321 + 12,000 = 36,642 piastres = **366.42**. Sold at 900.00: gross profit on the line = 900.00 − 366.42 =
+**533.58**.
+
+- **A piece with no match, or with no cost yet,** makes that line "missing cost". It adds 0 to cost and its units are
+  counted and listed. It is never priced as 0 silently.
+- **Changing the switch day** shows the cost of production for each affected month before and after, and is refused
+  if it would change a closed month.
+
+**Round to the piastre.** Every stored amount is rounded once, half up, to whole piastres. The totals above are exact.
+
+Example in cost of goods (P&L), one Black single and one pack of 3 in December 2026: 123.21 + 366.42 = **489.63**.
+
+## 8e. Couriers & rates (Couriers & rates page)
+
+**Couriers.** Each courier has a name, a cash-collection % (the fee on the cash it collects, for cash-on-delivery
+orders), its delivery price for each governorate, a return fee, and the day it started being used. Accurate is
+already set up, in use since 2000, with Cairo and Giza 75.00 and Alexandria and Damietta 120.00 and no return fee yet.
+Bosta is set up, not yet in use. More couriers can be added at any time.
+
+**Prices are dated.** Changing a price asks from which day it applies (default today). The old price is kept. A
+price applies to orders handed to the courier on or after its day. A price in a closed month cannot be entered.
+
+**Which courier an order used:** the courier's own parcel record (Bosta) or statement first; otherwise the courier in
+use on the handover day (the Shopify fulfilment date, else the delivery date).
+
+**The fee for an order, in this order:**
+1. The courier's statement fee for that order (plus its return fee if it came back).
+2. Else the price in force on the handover day for that courier and governorate, plus the cash-collection % of the
+   cash collected (cash-on-delivery, delivered orders only).
+3. Else **fee unknown**. The order is flagged and left out of every fee and shipping-profit total. Totals say
+   "N orders not included: fee unknown", with a link to the price to fill in.
+
+Worked example, Bosta, Cairo 65.00, 1% cash fee, order 1,105.00 delivered: 65.00 + 1% × 1,105.00 (= 11.05) = **76.05**.
+InstaPay orders pay no cash-collection %: the same order paid by InstaPay costs 65.00.
+
+**Shipping profit** (on each order and for a range):
+
+```
+shipping profit = shipping the customer paid − delivery fee − cash-collection fee     (delivered)
+                = − return fee                                                         (returned or failed)
+```
+
+- Cairo, customer paid 105.00, Accurate 75.00 → **+30.00**.
+- Cairo, customer paid 105.00, Bosta 65.00 + 1% of 1,105.00 (11.05) → 105.00 − 76.05 = **+28.95**.
+- Free shipping (0.00 paid), Accurate Cairo → **−75.00**, shown in red as a loss, with the word "loss".
+- Returned parcel, Accurate return fee 75.00 → **−75.00**. No return fee typed → "fee unknown", not counted.
+- Still with the courier: listed, with no profit yet.
+
+**Unknown governorate text.** Shopify's Egypt governorates, and 6th of October (counted as Giza) and Helwan (counted as
+Cairo), are matched by name in English and Arabic. Text that names one governorate is matched. Text that names two
+(for example "Cairo Giza") is flagged until an owner picks the governorate once; the choice is remembered for next
+time. Orders from unmatched text show as "governorate unknown" until then.
+
+**The "loss" tag on the rates grid.** It compares the courier's delivery price with what customers usually pay for
+that governorate (the most common shipping charge in the last 60 days). The cash-collection % is not in that
+comparison; it is counted order by order in shipping profit.
+
+**Overcharge check.** A courier statement fee more than 1.00 EGP above the price is listed ("charged 90.00, agreed
+75.00").
+
+**When changes take effect.** A new price applies at once. Changing the days a courier is in use, a governorate
+match, or a cash-collection % applies at the next sync (the Shopify sync runs every 15 minutes).
+
+**Returns.** A return fee is unknown until it is typed on the Couriers page. A returned order with no return fee is
+"fee unknown", not 0.
+
+**Automatic order money** (8c) takes its fees from this page, so the fee and the shipping profit always agree.
 
 ## 9. For developers: where things are
 

@@ -70,6 +70,9 @@ The Neon and Blob settings are also switched on for Preview. That is harmless, b
 | Screens | `src/pages/*.jsx`, shared pieces in `src/ui.jsx`, API client and photo shrinking in `src/lib.js` |
 | Tests | `tests/` (`deploy.test.js` covers the hosting parts) |
 | Money rules | `docs/MONEY_RULES.md` |
+| Courier prices, in-use days, governorate matches | Couriers & rates page (`src/pages/Couriers.jsx`); rules in `server/couriers.js`, `server/governorates.js` |
+| Production rounds (cost lines, receive, average) | Products → Production (`src/pages/ProductsProduction.jsx`); rules in `server/roundcost.js` |
+| Pack cost switch day | Products → Products → "Pack costs" card (setting `cost_packs_from_pieces_from`) |
 | Full feature list | `PLAN.md` |
 
 ---
@@ -208,7 +211,19 @@ Each group's count is shown on the Shipments tab, above the list. The Overview w
 
 Gifts stay in the **Not shipped** count like any other order, because they still need to be packed.
 
-## 9. Rules that keep the money right
+## 9. Prices, rounds and the pack switch day
+
+- **Courier prices live on the Couriers & rates page** (sidebar). Each change asks from which day it applies, so past
+  months do not move. Until a price is typed, the orders it affects show "fee unknown" and count nowhere.
+- **Settings → order money no longer holds prices.** It keeps only the on/off switch, the InstaPay and courier accounts,
+  and the working days. Do not look for fees there.
+- **The pack switch day** is on Products → Products, "Pack costs", "Change the day". From that day a fixed or
+  build-your-own pack costs the sum of its pieces. The screen shows P&L cost of goods for each affected month before
+  and after; the change is refused if it would touch a closed month. It is set automatically on first run, so check it.
+- **Production rounds** are on Products → Production. A round is received once, in one go. Receiving asks for the good
+  pieces and the pieces already in stock; check the "already in stock" count if the round was also added in Shopify.
+
+## 10. Rules that keep the money right
 
 - Never put sample or test data into the live ledger. The browser test scripts are for local copies only, never the live site.
 - Every expense says where its money came from; partner balances must always add up to 0.00 (Partners → Books check).

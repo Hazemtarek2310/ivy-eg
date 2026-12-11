@@ -63,6 +63,16 @@ Each order's outcome comes from `shipmentGroup` with the latest courier row (sta
 - **Courier overcharge** = statement fee for a delivered order − price-list fee > 1 EGP.
 - **High return rate**: ≥ 10 orders handed over in the last 30 days and a rate ≥ 1.5× the brand's overall rate and ≥ 20%.
 
+## Amended 2026-12-11
+Built on `2026-12-11-production-rounds-and-couriers-design.md` (sections B, C, E). Three changes to the rules above:
+- **Product cost** comes from the pieces: a single from its average cost (production rounds), a pack from the sum of its
+  pieces from the switch day. Example: Black single 123.21 (12,321 piastres); pack of 3 366.42 (36,642).
+- **Delivery and return fees** come from `orderFee` (statement fee, else the courier's dated price plus cash %, else
+  "fee unknown"). The return fee is the courier's own, typed on the Couriers & rates page; until typed, a returned
+  order is "fee unknown" and not counted as 0. The open question below is answered by that return fee.
+- **Shipping profit column** added to the per-order table: shipping paid − delivery fee − cash % (delivered); −return
+  fee (returned). Example: Cairo, paid 105.00, Accurate 75.00 → +30.00.
+
 ## Open question for the owners
 - **What does the courier charge for a parcel that comes back?** (Accurate today, Bosta soon.) Options: the full
   delivery price, part of it, or nothing. This sets the "Returns & failed" line until statements give the real number.
