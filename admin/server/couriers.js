@@ -174,6 +174,21 @@ export function customersPay(rows, aliases, today) {
   return out;
 }
 
+/** The latest courier statement row of an order: its fee and return fee (courier_shipments). Shared by the P&L shipping profit and automatic order money. */
+export const LATEST_STATEMENT_FEE_JOIN = `left join lateral (select cs.fee as sf_fee, cs.return_fee as sf_return_fee from courier_shipments cs join courier_statements st on st.id = cs.statement_id
+      where cs.order_id = o.id order by st.statement_date desc, cs.id desc limit 1) sf on true`;
+
+/**
+ * Pure: the statement fee of an order (spec C2, statement first). row: sf_fee / sf_return_fee from LATEST_STATEMENT_FEE_JOIN.
+ * Delivered: the fee. Returned or lost: fee + return fee (C2.1). null when the statement does not say (a blank cell is
+ * unknown, never 0): the rate decides then.
+ */
+export function statementFeeFor(row, outcome) {
+  if (row.sf_fee == null) return null;
+  if (outcome === 'delivered') return Number(row.sf_fee);
+  return row.sf_return_fee != null ? Number(row.sf_fee) + Number(row.sf_return_fee) : null;
+}
+
 const OVERCHARGE = 100; // piastres: a statement fee more than the rate by over 1.00 EGP is listed
 const GOV_NAME = Object.fromEntries(GOVERNORATES.map((g) => [g.key, g]));
 
@@ -188,15 +203,14 @@ export async function shippingProfitReport({ from, to }) {
   const data = await loadCourierData();
   const rows = await db.rows(`select o.id, o.name, o.local_date, o.governorate, o.province_code, o.payment_method, o.shipping, o.shipping_paid, o.total, o.refunded,
       o.fulfilled_at, o.fulfillment_status, o.delivered_at, o.cancelled_at, o.financial_status, o.shipment_status, o.shipment_status_at, o.created_at,
-      ls.statement_date, ls.status as statement_status, ls.courier_at, pc.parcel_courier, sc.statement_courier, sf.fee as sf_fee, sf.return_fee as sf_return_fee
+      ls.statement_date, ls.status as statement_status, ls.courier_at, pc.parcel_courier, sc.statement_courier, sf.sf_fee, sf.sf_return_fee
     from orders o
     ${LATEST_COURIER_JOIN}
     left join lateral (select p.courier as parcel_courier from courier_parcels p where p.order_id = o.id and p.forward
       order by p.event_at desc, p.id desc limit 1) pc on true
     left join lateral (select st.courier as statement_courier from courier_shipments cs join courier_statements st on st.id = cs.statement_id
       where cs.order_id = o.id order by st.statement_date desc, cs.id desc limit 1) sc on true
-    left join lateral (select cs.fee, cs.return_fee from courier_shipments cs join courier_statements st on st.id = cs.statement_id
-      where cs.order_id = o.id order by st.statement_date desc, cs.id desc limit 1) sf on true
+    ${LATEST_STATEMENT_FEE_JOIN}
     where ${sqlSale('o')} and o.local_date between $1 and $2`, [from, to]);
   const totals = { delivered: 0, returned: 0, paid: 0, cost: 0, profit: 0, unknown_orders: 0, unknown_paid: 0 };
   const byGov = new Map(); const orders = []; const overcharged = [];
@@ -217,11 +231,7 @@ export async function shippingProfitReport({ from, to }) {
       continue;
     }
     if (isLost) lost++;
-    let statementFee = null;
-    if (o.sf_fee != null) {
-      if (outcome === 'delivered') statementFee = Number(o.sf_fee);
-      else if (o.sf_return_fee != null) statementFee = Number(o.sf_fee) + Number(o.sf_return_fee);
-    }
+    const statementFee = statementFeeFor(o, outcome);
     const fr = orderFee({ ...o, statement_fee: statementFee }, data, { outcome });
     const sp = shippingProfit(o, fr, outcome);
     const courier = data.couriers.find((c) => c.id === fr.courier_id)?.name ?? null;

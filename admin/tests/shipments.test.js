@@ -177,12 +177,12 @@ test('setup: sign in and seed orders for every group', async () => {
   await order('s:gift', { local_date: d4, created_at: noonOn(d4), purpose: 'ugc', purpose_source: 'manual', customer_name: 'Creator' });
   await order('s:old', { local_date: addDays(today, -90), created_at: noonOn(addDays(today, -90)) });
   const st = await db.one("insert into courier_statements(courier, statement_date, payout) values ('Accurate', $1, 0) returning id", [addDays(today, -1)]);
-  await db.query("insert into courier_shipments(statement_id, order_name, order_id, tracking, status, date) values ($1, '#s:statement-returned', 's:statement-returned', 'R-1', 'returned', $2)", [st.id, addDays(today, -1)]);
+  await db.query("insert into courier_shipments(statement_id, order_name, order_id, tracking, status, fee, return_fee, date) values ($1, '#s:statement-returned', 's:statement-returned', 'R-1', 'returned', 0, 0, $2)", [st.id, addDays(today, -1)]);
   // Two statement rows for the same order: the newer one (in transit) is the latest, so the older 'delivered' is ignored.
   const older = await db.one("insert into courier_statements(courier, statement_date, payout) values ('Accurate', $1, 0) returning id", [addDays(today, -30)]);
-  await db.query("insert into courier_shipments(statement_id, order_name, order_id, tracking, status, date) values ($1, '#s:courier-stuck', 's:courier-stuck', 'T-6', 'delivered', $2)", [older.id, addDays(today, -30)]);
+  await db.query("insert into courier_shipments(statement_id, order_name, order_id, tracking, status, fee, return_fee, date) values ($1, '#s:courier-stuck', 's:courier-stuck', 'T-6', 'delivered', 0, 0, $2)", [older.id, addDays(today, -30)]);
   const newer = await db.one("insert into courier_statements(courier, statement_date, payout) values ('Accurate', $1, 0) returning id", [addDays(today, -3)]);
-  await db.query("insert into courier_shipments(statement_id, order_name, order_id, tracking, status, date) values ($1, '#s:courier-stuck', 's:courier-stuck', 'T-6', 'in transit', $2)", [newer.id, addDays(today, -3)]);
+  await db.query("insert into courier_shipments(statement_id, order_name, order_id, tracking, status, fee, return_fee, date) values ($1, '#s:courier-stuck', 's:courier-stuck', 'T-6', 'in transit', 0, 0, $2)", [newer.id, addDays(today, -3)]);
 });
 
 test('GET /shipments: counts over the window, rows, stuck flags, gift purpose and the group filter', async () => {

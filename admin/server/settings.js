@@ -17,8 +17,8 @@ export const DEFAULTS = {
   last_backup_at: null,
 };
 
-export async function getSetting(key, fallback = DEFAULTS[key]) {
-  const row = await db.one('select value from settings where key = $1', [key]);
+export async function getSetting(key, fallback = DEFAULTS[key], q = db) {
+  const row = (await q.query('select value from settings where key = $1', [key])).rows[0];
   return row ? row.value : fallback;
 }
 export async function setSetting(key, value) {

@@ -82,6 +82,7 @@ export function Production() {
   const { data, error, loading, reload } = useApi('/batches');
   const { data: prod } = useApi('/products');
   const canWrite = can('products:write');
+  const canCost = can('costs:write'); // cost lines, receiving and un-receiving change product costs
   const canPay = can('expenses:write');
   const { data: look } = useApi(canPay ? '/lookups' : null);
   const { data: cats } = useApi(canPay ? '/categories' : null);
@@ -167,10 +168,10 @@ export function Production() {
       )}
 
       {modal?.type === 'round' && active && (
-        <RoundModal round={active} canWrite={canWrite} canPay={canPay && hasMoney} hasMoney={hasMoney} open={setModal} onClose={closeAll} onChanged={savedAndBack} onDeleted={() => { closeAll(); reload(); notifyChanged(); }} confirm={confirm} />
+        <RoundModal round={active} canWrite={canWrite} canCost={canCost} canPay={canPay && hasMoney} hasMoney={hasMoney} open={setModal} onClose={closeAll} onChanged={savedAndBack} onDeleted={() => { closeAll(); reload(); notifyChanged(); }} confirm={confirm} />
       )}
       {modal?.type === 'form' && (!modal.id || active) && (
-        <RoundForm round={modal.id ? active : null} products={products} hasMoney={hasMoney} onClose={backToRound} onSaved={savedAndBack} />
+        <RoundForm round={modal.id ? active : null} products={products} hasMoney={hasMoney} canCost={canCost} onClose={backToRound} onSaved={savedAndBack} />
       )}
       {modal?.type === 'pay' && active && (
         <PayLine round={active} lineId={modal.lineId} lookups={look} categories={cats?.categories} onClose={backToRound} onSaved={savedAndBack} />
@@ -184,7 +185,7 @@ export function Production() {
 }
 
 /** One round: outputs, cost lines with Pay, and the summary that shows the arithmetic. */
-function RoundModal({ round: r, canWrite, canPay, hasMoney, open, onClose, onChanged, onDeleted, confirm }) {
+function RoundModal({ round: r, canWrite, canCost, canPay, hasMoney, open, onClose, onChanged, onDeleted, confirm }) {
   const toast = useToast();
   const received = r.status === 'received';
   const cancelled = r.status === 'cancelled';
@@ -222,10 +223,10 @@ function RoundModal({ round: r, canWrite, canPay, hasMoney, open, onClose, onCha
         <>
           {canWrite && !counted && !cancelled && <Btn onClick={remove}>Delete round</Btn>}
           <span style={{ flex: 1 }} />
-          {canWrite && counted && <Btn onClick={unreceive}>Un-receive</Btn>}
-          {canWrite && counted && <Btn onClick={() => open({ type: 'date', id: r.id })}>Change received date</Btn>}
-          {canWrite && r.legacy && received && <Btn kind="primary" onClick={() => open({ type: 'receive', id: r.id, legacy: true })}>Use for cost</Btn>}
-          {canWrite && !received && !cancelled && <Btn kind="primary" onClick={() => open({ type: 'receive', id: r.id })}>Receive</Btn>}
+          {canCost && counted && <Btn onClick={unreceive}>Un-receive</Btn>}
+          {canCost && counted && <Btn onClick={() => open({ type: 'date', id: r.id })}>Change received date</Btn>}
+          {canCost && r.legacy && received && <Btn kind="primary" onClick={() => open({ type: 'receive', id: r.id, legacy: true })}>Use for cost</Btn>}
+          {canCost && !received && !cancelled && <Btn kind="primary" onClick={() => open({ type: 'receive', id: r.id })}>Receive</Btn>}
           {canWrite && <Btn onClick={() => open({ type: 'form', id: r.id })}>Edit round</Btn>}
           <Btn onClick={onClose}>Close</Btn>
         </>
@@ -237,6 +238,7 @@ function RoundModal({ round: r, canWrite, canPay, hasMoney, open, onClose, onCha
         {dateLine && <span>{dateLine}</span>}
       </p>
       {r.notes && <p style={{ marginTop: 0 }}>{r.notes}</p>}
+      {canWrite && !canCost && !cancelled && <p className="faint" style={{ marginTop: 0 }}>Receiving a round, un-receiving it or changing its costs needs cost access. An owner can do that.</p>}
       {hasMoney && (
         <p style={{ marginTop: 0 }} className="num">
           Total cost {money(r.total_cost)} · Paid {money(r.paid)} · Owed <span className={r.owed > 0 ? 'bad' : ''}>{money(r.owed)}</span>
@@ -575,7 +577,7 @@ function ChangeDateDialog({ round: r, onClose, onSaved }) {
 }
 
 /** Add or edit a round. Cost lines are only sent to owners (they see the amounts). */
-function RoundForm({ round, products, hasMoney, onClose, onSaved }) {
+function RoundForm({ round, products, hasMoney, canCost, onClose, onSaved }) {
   const toast = useToast();
   const seq = useRef(100);
   const nextK = () => ++seq.current;
@@ -600,8 +602,11 @@ function RoundForm({ round, products, hasMoney, onClose, onSaved }) {
   const productOf = (pid) => products.find((p) => p.id === pid);
   const usedIds = outs.map((o) => o.product_id);
   const outputsOk = outs.length > 0 && outs.every((o) => o.product_id && (sizeSum(o.sizes) > 0 || Number(o.planned) > 0));
-  const linesOk = !hasMoney || lines.every((l) => l.label.trim() && amountOk(l.amount));
-  const ready = !saving && f.name.trim() && outputsOk && linesOk;
+  // Cost lines are edited only with costs:write. A received round changes product costs, so without it the form is read-only.
+  const editLines = hasMoney && canCost;
+  const frozen = received && !round?.legacy && !canCost;
+  const linesOk = !editLines || lines.every((l) => l.label.trim() && amountOk(l.amount));
+  const ready = !saving && f.name.trim() && outputsOk && linesOk && !frozen;
 
   const addOut = () => setOuts((x) => [...x, { k: nextK(), product_id: '', planned: '', sizes: {} }]);
   const setOut = (k, patch) => setOuts((x) => x.map((o) => (o.k === k ? { ...o, ...patch } : o)));
@@ -627,7 +632,7 @@ function RoundForm({ round, products, hasMoney, onClose, onSaved }) {
       }),
     };
     if (!received) body.status = f.status;
-    if (hasMoney) {
+    if (editLines) {
       body.costs = lines.map((l) => ({ ...(l.id != null ? { id: l.id } : {}), label: l.label.trim(), supplier: l.supplier.trim(), amount: l.amount.trim(), product_id: l.product_id || null }));
     }
     try {
@@ -666,6 +671,7 @@ function RoundForm({ round, products, hasMoney, onClose, onSaved }) {
           <Input type="date" value={f.expected_at} onChange={setFld('expected_at')} />
         </Field>
         {received && <p className="full faint" style={{ margin: 0 }}>This round is received. Changing its cost lines or pieces changes the product costs from its received date.</p>}
+        {frozen && <p className="full faint" style={{ margin: 0 }}>Only someone with cost access can change a received round. Ask an owner.</p>}
 
         <div className="full">
           <h3 style={{ margin: '8px 0 6px', fontSize: 15 }}>What it makes</h3>
@@ -704,7 +710,7 @@ function RoundForm({ round, products, hasMoney, onClose, onSaved }) {
           <Btn size="sm" onClick={addOut} style={{ marginTop: 10 }}>Add a product</Btn>
         </div>
 
-        {hasMoney ? (
+        {editLines ? (
           <div className="full">
             <h3 style={{ margin: '8px 0 6px', fontSize: 15 }}>What it costs</h3>
             <p className="faint" style={{ margin: '0 0 8px' }}>One line per part: fabric, straps, sewing, transport. Put a line on one product only when it is for that product alone.</p>
@@ -736,7 +742,7 @@ function RoundForm({ round, products, hasMoney, onClose, onSaved }) {
             <Btn size="sm" onClick={addLine} style={{ marginTop: 10 }}>Add a cost line</Btn>
           </div>
         ) : (
-          <p className="full faint" style={{ margin: 0 }}>Cost lines and amounts are shown to owners only.</p>
+          <p className="full faint" style={{ margin: 0 }}>{hasMoney ? 'Cost lines are changed by someone with cost access. They stay as they are.' : 'Cost lines and amounts are shown to owners only.'}</p>
         )}
         <Field label="Notes" full>
           <Textarea rows={2} value={f.notes} onChange={setFld('notes')} />

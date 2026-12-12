@@ -73,7 +73,7 @@ function PnlTab({ range, setRange }) {
       </PageActions>
       <ErrorBox error={error} onRetry={reload} />
       {loading && !data && <Loading rows={6} />}
-      {data && <PnlStatement from={data.from} to={data.to} p={data.pnl} shipping={canMoney ? shipping.data?.totals : null} />}
+      {data && <PnlStatement from={data.from} to={data.to} p={data.pnl} shipping={canMoney ? { totals: shipping.data?.totals ?? null, error: shipping.error } : null} />}
     </>
   );
 }
@@ -142,13 +142,19 @@ function PnlStatement({ from, to, p, shipping }) {
               <td>= Net profit <span className="faint" style={{ fontWeight: 500, fontSize: 13 }}>{pctSigned(p.net_margin)} margin</span></td>
               <td className={toneOf(p.net_profit)}>{sgn(p.net_profit)}</td>
             </tr>
-            {shipping && (
+            {shipping?.error && !shipping.totals && (
+              <tr className="info">
+                <td className="faint">Shipping profit could not load</td>
+                <td className="faint">—</td>
+              </tr>
+            )}
+            {shipping?.totals && (
               <tr className="info">
                 <td>
                   Shipping profit <span className="faint" style={{ fontSize: 12.5 }}>(from Couriers &amp; rates. For information: it is not added to net profit.)</span>
                   <div style={{ padding: '4px 0 0', fontSize: 13 }}><a className="tap-link" href="#/couriers">See Couriers & rates</a></div>
                 </td>
-                <td className={toneOf(shipping.profit)}>{sgn(shipping.profit)}</td>
+                <td className={toneOf(shipping.totals.profit)}>{sgn(shipping.totals.profit)}</td>
               </tr>
             )}
           </tbody>

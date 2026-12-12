@@ -439,7 +439,7 @@ export function profitAndLoss({ orders, items, costs, transactions, categories, 
   for (const s of shipments) {
     if (!s.order_id || s.statement_id == null || !inRange(s.statement_date)) continue;
     if (!isGiftOrder(ordersById.get(s.order_id) || {})) continue;
-    giftFeesByStatement.set(s.statement_id, (giftFeesByStatement.get(s.statement_id) || 0) + s.fee + s.return_fee);
+    giftFeesByStatement.set(s.statement_id, (giftFeesByStatement.get(s.statement_id) || 0) + (s.fee ?? 0) + (s.return_fee ?? 0)); // an unknown (blank) fee adds nothing
   }
 
   const catBy = new Map(categories.map((c) => [c.id, c]));

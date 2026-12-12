@@ -154,3 +154,43 @@ test('automatic rows cannot be edited or deleted by hand', async () => {
   assert.equal((await call('PATCH', `/transactions/${t.id}`, { amount: '1' })).status, 400);
   assert.equal((await call('DELETE', `/transactions/${t.id}`)).status, 400);
 });
+
+test('two order-money runs at the same time post each order exactly once', async () => {
+  const now = Date.now();
+  const iso = (ms) => new Date(ms).toISOString();
+  await insertOrder(cod({ id: 'race1', name: '#RACE1', created_at: iso(now + 9000), delivered_at: iso(now + 9500), local_date: '2026-11-18' }));
+  await insertOrder(cod({ id: 'race2', name: '#RACE2', created_at: iso(now + 9000), delivered_at: iso(now + 9600), local_date: '2026-11-18' }));
+  await Promise.all([syncOrderMoney({ today: '2099-01-01' }), syncOrderMoney({ today: '2099-01-01' }), syncOrderMoney({ today: '2099-01-01' })]);
+  const dup = await db.rows("select reference, count(*)::int n from transactions where reference like 'auto:race%' and deleted_at is null group by reference");
+  assert.equal(dup.length, 6, 'two orders x (cod, fee, payout)');
+  assert.deepEqual(dup.filter((x) => x.n !== 1), [], 'no reference is posted twice');
+});
+
+test('the courier statement fee is what the automatic rows use (statement first, then the rate)', async () => {
+  const now = Date.now();
+  const iso = (ms) => new Date(ms).toISOString();
+  const day = new Date(now + 86400_000).toISOString().slice(0, 10); // a statement day after switch-on
+  const st = await db.one("insert into courier_statements(courier, statement_date, payout) values ('Accurate', $1, 0) returning id", [day]);
+  // Cairo rate is 75 EGP; the statement says 90 EGP: the statement wins.
+  await insertOrder(cod({ id: 'sf1', name: '#SF1', created_at: iso(now + 9000), delivered_at: iso(now + 9700), local_date: '2026-11-18' }));
+  await db.query("insert into courier_shipments(statement_id, order_name, order_id, status, cod_collected, fee, return_fee, date) values ($1, '#SF1', 'sf1', 'delivered', 110500, 9000, 0, $2)", [st.id, day]);
+  await syncOrderMoney({ today: '2099-01-01' });
+  const rows = await db.rows("select reference, amount from transactions where reference like 'auto:sf1:%' and deleted_at is null order by reference");
+  assert.deepEqual(rows.map((x) => [x.reference, Number(x.amount)]), [['auto:sf1:cod', 110500], ['auto:sf1:cod_fee', 9000], ['auto:sf1:cod_payout', 101500]]);
+});
+
+test('a blank statement fee is unknown: the rate decides; a typed 0 is a known free delivery', async () => {
+  const now = Date.now();
+  const iso = (ms) => new Date(ms).toISOString();
+  const day = new Date(now + 2 * 86400_000).toISOString().slice(0, 10);
+  const st = await db.one("insert into courier_statements(courier, statement_date, payout) values ('Accurate', $1, 0) returning id", [day]);
+  await insertOrder(cod({ id: 'sfb', name: '#SFB', created_at: iso(now + 9000), delivered_at: iso(now + 9800), local_date: '2026-11-18' }));
+  await db.query("insert into courier_shipments(statement_id, order_name, order_id, status, cod_collected, fee, return_fee, date) values ($1, '#SFB', 'sfb', 'delivered', 110500, NULL, NULL, $2)", [st.id, day]);
+  await insertOrder(cod({ id: 'sfz', name: '#SFZ', created_at: iso(now + 9000), delivered_at: iso(now + 9900), local_date: '2026-11-18' }));
+  await db.query("insert into courier_shipments(statement_id, order_name, order_id, status, cod_collected, fee, return_fee, date) values ($1, '#SFZ', 'sfz', 'delivered', 110500, 0, 0, $2)", [st.id, day]);
+  await syncOrderMoney({ today: '2099-01-01' });
+  const rows = await db.rows("select reference, amount from transactions where reference like 'auto:sf%' and reference not like 'auto:sf1:%' and deleted_at is null order by reference");
+  assert.deepEqual(rows.map((x) => [x.reference, Number(x.amount)]), [
+    ['auto:sfb:cod', 110500], ['auto:sfb:cod_fee', 7500], ['auto:sfb:cod_payout', 103000],
+    ['auto:sfz:cod', 110500], ['auto:sfz:cod_payout', 110500]]);
+});

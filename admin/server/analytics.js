@@ -145,7 +145,7 @@ export function salesBreakdown({ orders, items, products, shipments = [], firstO
     discounts: { with_code: { ...withCode, aov: withCode.orders ? Math.round(withCode.revenue / withCode.orders) : 0 }, without_code: { ...noCode, aov: noCode.orders ? Math.round(noCode.revenue / noCode.orders) : 0 } },
     returns: {
       refunded_orders: refundedOrders.length, refund_rate: counted.length ? refundedOrders.length / counted.length : 0, refunded_amount: refundedOrders.reduce((s, o) => s + o.refunded, 0),
-      courier_returned: ret.length, shipping_lost: ret.reduce((s, x) => s + x.fee + x.return_fee, 0),
+      courier_returned: ret.length, shipping_lost: ret.reduce((s, x) => s + (x.fee ?? 0) + (x.return_fee ?? 0), 0),
     },
     cancellations: { count: cancelled.length, rate: inRange.length ? cancelled.length / inRange.length : 0, reasons: [...reasons].map(([key, n]) => ({ key, n })).sort((a, b) => b.n - a.n) },
   };

@@ -282,7 +282,7 @@ test('courier CSV: semicolons, Arabic digits, and unreadable amounts are refused
   assert.deepEqual(parseCsv('Order,Note,COD\n1004,"a; b",100\n')[1], ['1004', 'a; b', '100']);
   assert.deepEqual(parseCsv('Order;COD\n1004;1.155,50\n')[1], ['1004', '1.155,50']);
   assert.equal(cellMoney('١٬١٥٥'), 115500);
-  assert.equal(cellMoney(''), 0);
+  assert.equal(cellMoney(''), null, 'a blank cell is unknown, not 0');
   assert.equal(cellMoney('N/A'), null);
   const courier = accounts.find((a) => a.kind === 'courier');
   const before = (await owner.get('/accounts')).body.accounts.find((a) => a.id === courier.id).balance;
@@ -292,6 +292,21 @@ test('courier CSV: semicolons, Arabic digits, and unreadable amounts are refused
   const r = await owner.post('/courier/import', { csv, mapping: pv.body.mapping, courier: 'X', statement_date: '2026-11-07', courier_account_id: courier.id });
   assert.equal(r.status, 400); assert.match(r.body.error, /Nothing was imported/);
   assert.equal((await owner.get('/accounts')).body.accounts.find((a) => a.id === courier.id).balance, before);
+});
+
+test('courier statement: a blank fee is unknown (NULL), a typed 0 is 0, a blank collected cell stays 0, an unreadable fee is refused', async () => {
+  const { db } = await import('../server/db.js');
+  const courier = accounts.find((a) => a.kind === 'courier');
+  const pv = await owner.post('/courier/preview', { csv: 'Order No,Status,Collected,Fee,Return fee\n1011,Delivered,,,\n1012,Delivered,500,0,\n' });
+  assert.deepEqual(pv.body.problems, [], 'a blank fee is not a problem');
+  const csv = 'Order No,Status,Collected,Fee,Return fee\n#1011,Delivered,,,\n#1012,Delivered,500,0,\n';
+  const r = await owner.post('/courier/import', { csv, mapping: pv.body.mapping, courier: 'Accurate', statement_date: '2026-11-07', courier_account_id: courier.id });
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  const rows = await db.rows("select order_name, cod_collected, fee, return_fee from courier_shipments where statement_id = $1 order by id", [r.body.statement_id]);
+  assert.deepEqual(rows.map((x) => [x.order_name, x.cod_collected, x.fee, x.return_fee]), [['#1011', 0, null, null], ['#1012', 50000, 0, null]]);
+  assert.equal(r.body.fees, 0, 'the statement total counts only the known fees');
+  const bad2 = await owner.post('/courier/preview', { csv: 'Order No,Status,Collected,Fee\n#1013,Delivered,500,N/A\n' });
+  assert.equal(bad2.body.problems.length, 1, 'an unreadable fee is still a problem');
 });
 
 test('recurring expenses are generated once per month only', async () => {

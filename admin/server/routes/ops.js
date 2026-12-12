@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import { db } from '../db.js';
-import { h, need, bad, notFound, v, audit, range } from '../http.js';
+import { h, need, bad, notFound, v, audit, range, HttpError } from '../http.js';
 import { can } from '../auth.js';
 import { cairoDate, toPiastres, costAt } from '../money.js';
 import { sqlValid } from '../purpose.js';
@@ -34,13 +34,14 @@ export function parseCsv(text) {
   if (cell || row.length) { row.push(cell); rows.push(row); }
   return rows.filter((r2) => r2.some((x) => x.trim() !== ''));
 }
-/** Amount cell -> piastres. Accepts Arabic-Indic digits. Empty = 0. Unreadable = null (an error). */
+/** Amount cell -> piastres. Accepts Arabic-Indic digits. Blank = null (unknown; check isBlankCell). Unreadable = null (an error). */
 export function cellMoney(x) {
   let s = String(x ?? '').trim();
-  if (!s) return 0;
+  if (!s) return null;
   s = s.replace(/[٠-٩]/g, (d) => String(d.charCodeAt(0) - 0x660)).replace(/[۰-۹]/g, (d) => String(d.charCodeAt(0) - 0x6f0)).replace(/٫/g, '.').replace(/٬/g, ',');
   try { return Math.abs(toPiastres(s)); } catch { return null; }
 }
+export const isBlankCell = (x) => String(x ?? '').trim() === '';
 const GUESS = {
   order: /order|reference|ref|رقم الطلب/i, tracking: /track|awb|waybill|barcode|بوليصة/i, status: /status|state|الحالة/i,
   cod_collected: /collect|cod|amount|المحصل|المبلغ/i, fee: /^(?!.*return).*(fee|shipping|charge|مصاريف)/i, return_fee: /return.*fee|مرتجع/i, date: /date|التاريخ/i,
@@ -68,7 +69,7 @@ r.post('/courier/preview', need('money:write'), h(async (req) => {
   const problems = [];
   for (const k of ['cod_collected', 'fee', 'return_fee']) {
     const i = headers.indexOf(mapping[k]); if (i < 0) continue;
-    rows.slice(1).forEach((r2, idx) => { if (cellMoney(r2[i]) == null) problems.push(`Row ${idx + 2}: "${r2[i]}" in ${mapping[k]} is not an amount`); });
+    rows.slice(1).forEach((r2, idx) => { if (cellMoney(r2[i]) == null && !isBlankCell(r2[i])) problems.push(`Row ${idx + 2}: "${r2[i]}" in ${mapping[k]} is not an amount`); });
   }
   return { headers, sample: rows.slice(1, 6), count: rows.length - 1, mapping, problems };
 }));
@@ -92,18 +93,20 @@ r.post('/courier/import', need('money:write'), h(async (req) => {
   const errors = [];
   const ship = rows.slice(1).map((r2, idx) => {
     const get = (k) => (col(k) >= 0 ? (r2[col(k)] || '').trim() : '');
-    const money = (k) => { const v2 = cellMoney(get(k)); if (v2 == null) { errors.push(`Row ${idx + 2}: "${get(k)}" in ${m[k]} is not an amount`); return 0; } return v2; };
+    // A blank cost cell is unknown (null) for fee and return fee, and 0 for the collected amount. A typed 0 is 0.
+    const money = (k, blank = 0) => { if (isBlankCell(get(k))) return blank; const v2 = cellMoney(get(k)); if (v2 == null) { errors.push(`Row ${idx + 2}: "${get(k)}" in ${m[k]} is not an amount`); return 0; } return v2; };
     const st = get('status');
     return { order_name: get('order') ? (get('order').startsWith('#') ? get('order') : `#${get('order').replace(/^#/, '')}`) : null, tracking: get('tracking') || null,
       status: returned.test(st) ? 'returned' : delivered.test(st) || (!st && money('cod_collected') > 0) ? 'delivered' : (st || 'unknown').toLowerCase(),
-      cod_collected: money('cod_collected'), fee: money('fee'), return_fee: money('return_fee'), date: /^\d{4}-\d{2}-\d{2}/.test(get('date')) ? get('date').slice(0, 10) : statement_date };
+      cod_collected: money('cod_collected'), fee: money('fee', null), return_fee: money('return_fee', null), date: /^\d{4}-\d{2}-\d{2}/.test(get('date')) ? get('date').slice(0, 10) : statement_date };
   });
   if (errors.length) throw bad(`Nothing was imported. Fix these rows first: ${errors.slice(0, 5).join('; ')}${errors.length > 5 ? ` (+${errors.length - 5} more)` : ''}`);
   // Orders whose money is recorded automatically (Cash & accounts → Automatic order money) only get their status here.
   const autoNames = new Set((await db.rows("select distinct o.name from transactions t join orders o on o.id = t.order_id where t.reference like 'auto:%' and t.subtype in ('cod','courier_fees','courier_payout') and t.deleted_at is null")).map((x) => x.name));
   const withMoney = ship.filter((x) => !x.order_name || !autoNames.has(x.order_name));
   const collected = withMoney.reduce((s, x) => s + x.cod_collected, 0);
-  const fees = withMoney.reduce((s, x) => s + x.fee + x.return_fee, 0);
+  // The statement total of the known fees only: an unknown (blank) fee adds nothing and is not posted as 0.
+  const fees = withMoney.reduce((s, x) => s + (x.fee ?? 0) + (x.return_fee ?? 0), 0);
   const catRow = await db.one("select id from categories where name = 'Courier & delivery'");
   const result = await db.tx(async (t) => {
     const st = (await t.query('insert into courier_statements(courier, statement_date, reference, filename, payout) values ($1,$2,$3,$4,$5) returning id',
@@ -130,7 +133,7 @@ r.post('/courier/import', need('money:write'), h(async (req) => {
 r.get('/courier', need('money:read'), h(async () => {
   const statements = await db.rows(`select s.*, (select count(*)::int from courier_shipments x where x.statement_id = s.id) shipments,
     (select coalesce(sum(cod_collected),0)::bigint from courier_shipments x where x.statement_id = s.id) collected,
-    (select coalesce(sum(fee + return_fee),0)::bigint from courier_shipments x where x.statement_id = s.id) fees from courier_statements s order by statement_date desc, id desc`);
+    (select coalesce(sum(coalesce(fee,0) + coalesce(return_fee,0)),0)::bigint from courier_shipments x where x.statement_id = s.id) fees from courier_statements s order by statement_date desc, id desc`);
   // COD orders shipped but not yet on any courier statement
   const pending = await db.rows(`select o.id, o.name, o.local_date, o.total, o.customer_name, o.governorate, o.fulfillment_status from orders o
     where ${sqlValid('o')} and o.fulfillment_status = 'fulfilled' and coalesce(o.financial_status,'') in ('pending','partially_paid','authorized')
@@ -161,6 +164,9 @@ r.delete('/courier/:id', need('money:write'), h(async (req) => {
 const ROUND_STATUS = ['ordered', 'in_production', 'received', 'cancelled'];
 const DRY_RUN = Symbol('dry-run');
 const RECEIVED_MSG = 'This round is received. Un-receive it first.';
+// Round cost lines, receipts and their averages are money: they need costs:write (products:write alone is not enough).
+const COSTS_MSG = 'Your role cannot change round costs or receipts. An owner or someone with cost access does that.';
+const needCosts = (req) => { if (!can(req.user, 'costs:write')) throw new HttpError(403, COSTS_MSG); };
 
 /** Outputs of a round body: [{ product_id, planned, good?, before?, sizes? }]. sizes is only set when the key is sent. */
 async function readOutputs(list) {
@@ -352,6 +358,7 @@ r.post('/batches', need('products:write'), h(async (req) => {
     outputsIn = [{ product_id: b.product_id, planned: qty, sizes: Array.isArray(b.items) ? b.items : undefined }];
     costsIn = [{ label: 'Factory', supplier: b.supplier, amount: unit * qty, amount_unit: 'piastres' }];
   }
+  if (oldShape || (Array.isArray(costsIn) && costsIn.length)) needCosts(req);
   const outputs = await readOutputs(outputsIn ?? []);
   const costs = readCosts(costsIn ?? [], outputs.map((o) => o.product_id));
   const ordered_at = v.date(b, 'ordered_at'), expected_at = v.date(b, 'expected_at');
@@ -377,6 +384,9 @@ r.patch('/batches/:id', need('products:write'), h(async (req) => {
   const cur = await db.one('select * from batches where id = $1', [req.params.id]);
   if (!cur) throw notFound('Round not found');
   const b = req.body || {};
+  const countedNow = cur.status === 'received' && !cur.legacy;
+  // Cost lines, and outputs of a counted round (they move the product averages), need costs:write.
+  if (Array.isArray(b.costs) || (Array.isArray(b.outputs) && countedNow)) needCosts(req);
   // The old edit form sent quantity / unit cost / supplier / sizes. Those now live in cost lines and outputs, so a
   // request that sends them is refused instead of saved without effect.
   if (!Array.isArray(b.costs) && !Array.isArray(b.outputs) && ['quantity', 'unit_cost', 'supplier', 'items', 'product_id'].some((k) => b[k] !== undefined)) {
@@ -409,6 +419,12 @@ r.delete('/batches/:id', need('products:write'), h(async (req) => {
   const cur = await db.one('select * from batches where id = $1', [req.params.id]);
   if (!cur) throw notFound('Round not found');
   if (cur.status === 'received' && !cur.legacy) throw bad(RECEIVED_MSG);
+  // Payments on the round or its cost lines would be unlinked (the foreign keys set null / cascade): refuse instead.
+  const paid = await db.one(`select count(*)::int n from transactions t where t.deleted_at is null
+    and (t.batch_id = $1 or t.batch_cost_id in (select c.id from batch_costs c where c.batch_id = $1))`, [cur.id]);
+  if (paid.n) throw new HttpError(409, 'This round has payments. Remove or move them first.');
+  // A round that affects a closed month (received or ordered in it) cannot go.
+  await assertOpen(cur.ordered_at, cur.received_at);
   await db.query('delete from batches where id = $1', [cur.id]);
   await audit(req, 'delete', 'batch', cur.id);
   return { ok: true };
@@ -471,6 +487,7 @@ async function applyReceive(t, batch, outs, received_at, legacy) {
 
 /** Receive (real or dry) and use-for-cost. A dry run does the whole change inside a transaction and then rolls it back. */
 async function receiveRound(req, { dry = false, useForCost = false } = {}) {
+  needCosts(req);
   const cur = await db.one('select * from batches where id = $1', [req.params.id]);
   if (!cur) throw notFound('Round not found');
   if (useForCost) {
@@ -482,6 +499,8 @@ async function receiveRound(req, { dry = false, useForCost = false } = {}) {
   const body = req.body || {};
   const roundOuts = await db.rows('select o.product_id, o.good, o.planned, p.title from batch_outputs o left join products p on p.id = o.product_id where o.batch_id = $1 order by o.id', [cur.id]);
   const received_at = useForCost ? cur.received_at : (v.date(body, 'received_at') || cairoDate());
+  // Refused before anything is written, also when every good count is 0 (the averages would not move).
+  await assertOpen(received_at);
   const outs = readReceiveOutputs(body, roundOuts, { keepGood: useForCost });
   const lines = await db.rows('select amount, product_id from batch_costs where batch_id = $1', [cur.id]);
   const { problems } = roundCostFor(lines, outs.map((o) => ({ product_id: o.product_id, good: o.good })));
@@ -507,6 +526,7 @@ r.post('/batches/:id/receive', need('products:write'), h(async (req) => receiveR
 r.post('/batches/:id/use-for-cost', need('products:write'), h(async (req) => receiveRound(req, { useForCost: true, dry: req.body?.dry === true || req.body?.dry === 'true' })));
 
 r.post('/batches/:id/unreceive', need('products:write'), h(async (req) => {
+  needCosts(req);
   const cur = await db.one('select * from batches where id = $1', [req.params.id]);
   if (!cur) throw notFound('Round not found');
   if (cur.status !== 'received') throw bad('This round is not received.');

@@ -201,4 +201,30 @@ describe('cost switch API', () => {
     assert.equal(byo.cost_note, 'from the pieces chosen');
     assert.equal(byo.margin, null);
   });
+
+  test('switch preview: each month equals the real monthly P&L COGS under each switch date (packs across months, a cost change, a gift with its statement in another month)', async (t) => {
+    const { switchPreview, pnl, packContext } = await import('../server/routes/commerce.js');
+    await db.query("insert into products(id, title, status, source) values ('pv-black','PV Black boxer','active','manual'), ('pv-white','PV White boxer','active','manual'), ('pv-pack','Build Your Own Pack (3 Pack)','active','manual')");
+    await db.query("insert into variants(id, product_id, title, price, source) values ('pv-black:m','pv-black','Black / M',80000,'manual'), ('pv-white:m','pv-white','White / M',80000,'manual'), ('pv-pack:d','pv-pack','Default Title',90000,'manual')");
+    await db.query("insert into product_costs(product_id, effective_from, unit_cost, source) values ('pv-black','2026-01-01',12000,'manual'),('pv-black','2026-11-10',13000,'manual'),('pv-white','2026-01-01',11000,'manual'),('pv-pack','2026-01-01',30000,'manual')");
+    const packProps = { 'Item 1': 'PV Black boxer (Black / M)', 'Item 2': 'PV White boxer (White / M)', 'Item 3': 'PV Black boxer (Black / M)' };
+    const order = async (id, name, date, purpose = 'sale') => db.query("insert into orders(id, name, created_at, local_date, subtotal, total, source, purpose) values ($1,$2,$3,$4,90000,90000,'shopify',$5)", [id, name, date + 'T10:00:00Z', date, purpose]);
+    const item = (id, orderId, productId, variantId, title, qty, props) => db.query("insert into order_items(id, order_id, product_id, variant_id, title, variant_title, quantity, price, refunded_quantity, properties) values ($1,$2,$3,$4,$5,null,$6,90000,0,$7::jsonb)", [id, orderId, productId, variantId, title, qty, props ? JSON.stringify(props) : null]);
+    await order('pv-o1', '#pv1', '2026-10-20'); await item('pv-l1', 'pv-o1', 'pv-pack', 'pv-pack:d', 'Build Your Own Pack (3 Pack)', 1, packProps);
+    await order('pv-o2', '#pv2', '2026-11-20'); await item('pv-l2', 'pv-o2', 'pv-pack', 'pv-pack:d', 'Build Your Own Pack (3 Pack)', 1, packProps);
+    await order('pv-o3', '#pv3', '2026-12-05'); await item('pv-l3', 'pv-o3', 'pv-pack', 'pv-pack:d', 'Build Your Own Pack (3 Pack)', 1, packProps);
+    await order('pv-o4', '#pv4', '2026-11-05'); await item('pv-l4', 'pv-o4', 'pv-black', 'pv-black:m', 'PV Black boxer', 2, null);
+    await order('pv-g1', '#pvg', '2026-10-31', 'influencer'); await item('pv-lg', 'pv-g1', 'pv-black', 'pv-black:m', 'PV Black boxer', 1, null);
+    const st = await db.one("insert into courier_statements(courier, statement_date) values ('Accurate', '2026-11-03') returning id");
+    await db.query("insert into courier_shipments(statement_id, order_name, order_id, status, fee, return_fee, date) values ($1, '#pvg', 'pv-g1', 'delivered', 6000, 0, '2026-11-03')", [st.id]);
+    const rows = await switchPreview('2026-10-15', '2026-11-15', '2026-12-11');
+    const pre = await packContext();
+    const lastDay = (m) => { const [y, mo] = m.split('-').map(Number); return new Date(Date.UTC(y, mo, 0)).getUTCDate(); };
+    const real = async (month, switchDate) => (await pnl(`${month}-01`, `${month}-${String(lastDay(month)).padStart(2, '0')}`, { ...pre, switchDate })).cogs;
+    const expected = [];
+    for (const month of ['2026-10', '2026-11', '2026-12']) expected.push({ month, before: await real(month, '2026-10-15'), after: await real(month, '2026-11-15') });
+    t.diagnostic(`switchPreview: ${JSON.stringify(rows)}`);
+    t.diagnostic(`real monthly P&L: ${JSON.stringify(expected)}`);
+    assert.deepEqual(rows, expected);
+  });
 });

@@ -146,7 +146,7 @@ function CourierBody({ d, onChanged }) {
                 { key: 'tracking', label: 'Tracking', render: (s) => (s.tracking ? <span className="mono">{s.tracking}</span> : '—') },
                 { key: 'date', label: 'Date', render: (s) => fmtDate(s.date) },
                 { key: 'total', label: 'Order total', align: 'r', render: (s) => money(s.total) },
-                { key: 'charged', label: 'Fees charged', align: 'r', sort: (s) => s.fee + s.return_fee, render: (s) => money(s.fee + s.return_fee) },
+                { key: 'charged', label: 'Fees charged', align: 'r', sort: (s) => (s.fee == null && s.return_fee == null ? -1 : (s.fee ?? 0) + (s.return_fee ?? 0)), render: (s) => (s.fee == null && s.return_fee == null ? '—' : money((s.fee ?? 0) + (s.return_fee ?? 0))) },
               ]}
             />
           ) : (

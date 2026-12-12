@@ -442,24 +442,29 @@ describe('rounds API', () => {
     assert.match(supplierOnly.body.name, /^Only Shop · \d{4}-\d{2}-\d{2}$/);
   });
 
-  test('staff can receive but get no round money back', async () => {
+  test('staff cannot set or receive costs through a round (costs:write), and the round is unchanged', async () => {
     const created = await owner.post('/users', { email: 'staffrec@test.local', name: 'Staff receiver', role: 'staff', partner_id: null });
     assert.equal(created.status, 200, JSON.stringify(created.body));
     const staff = client();
     assert.equal((await staff.post('/auth/login', { email: 'staffrec@test.local', password: created.body.temporary_password })).status, 200);
     await pair('stf', { manual: { date: '2026-11-01', unit: '110.00' } });
     const id = await round('Staff receive', [{ product_id: 'stf-black', planned: 10 }], [{ label: 'Fabric', amount: '100.00' }]);
-    const pv = (await staff.get(`/batches/${id}/receive-preview`)).body;
-    assert.equal(pv[0].old_cost, undefined);
     const body = { outputs: [{ product_id: 'stf-black', good: 10, before: 0 }] };
     const dry = await staff.post(`/batches/${id}/receive`, { ...body, dry: true });
-    assert.equal(dry.status, 200, JSON.stringify(dry.body));
-    assert.equal(dry.body.rows.length, 1);
-    for (const k of ['round_cost', 'old', 'new_avg']) assert.equal(k in dry.body.rows[0], false, `dry: ${k} hidden`);
-    const real = await staff.post(`/batches/${id}/receive`, body);
-    assert.equal(real.status, 200, JSON.stringify(real.body));
-    for (const k of ['round_cost', 'old', 'new_avg']) assert.equal(k in real.body.rows[0], false, `real: ${k} hidden`);
-    assert.equal((await getRound(id)).status, 'received');
+    assert.equal(dry.status, 403, JSON.stringify(dry.body));
+    assert.equal((await staff.post(`/batches/${id}/receive`, body)).status, 403);
+    assert.equal((await staff.post(`/batches/${id}/unreceive`, {})).status, 403);
+    assert.equal((await staff.post(`/batches/${id}/use-for-cost`, body)).status, 403);
+    assert.equal((await getRound(id)).status, 'in_production');
+    // Cost lines through POST and PATCH are refused; renaming a round is not.
+    const withCost = await staff.post('/batches', { name: 'Staff cost', status: 'in_production', outputs: [{ product_id: 'stf-black', planned: 5 }], costs: [{ label: 'Fabric', amount: '100.00' }] });
+    assert.equal(withCost.status, 403, JSON.stringify(withCost.body));
+    assert.match(withCost.body.error, /Your role cannot/);
+    assert.equal((await staff.patch(`/batches/${id}`, { costs: [{ label: 'Fabric', amount: '999.00' }] })).status, 403);
+    const named = await staff.post('/batches', { name: 'Staff plain', status: 'in_production', outputs: [{ product_id: 'stf-black', planned: 5 }] });
+    assert.equal(named.status, 200, JSON.stringify(named.body));
+    assert.equal((await staff.patch(`/batches/${named.body.id}`, { name: 'Staff plain renamed' })).status, 200);
+    assert.equal((await staff.patch(`/batches/${named.body.id}`, { costs: [] })).status, 403, 'an empty costs list still sets costs');
   });
 
   test('clearing the round of a payment also clears its cost line', async () => {
@@ -531,6 +536,50 @@ describe('rounds API', () => {
     assert.equal((await getRound(id)).costs.length, 5);
     const out = (await db.query("select new_avg from batch_outputs where batch_id = $1 and product_id = 'sh-black'", [id])).rows[0];
     assert.equal(Number(out.new_avg), 12440);
+  });
+
+  test('a round with payments cannot be deleted; the payments are not unlinked', async () => {
+    await pair('del', { manual: { date: '2026-11-01', unit: '110.00' } });
+    const id = await round('Delete guard', [{ product_id: 'del-black', planned: 300 }], restaurant('del'));
+    const fabric = (await getRound(id)).costs.find((c) => c.label === 'Fabric');
+    const pay = await owner.post('/transactions', { kind: 'expense', date: '2026-12-05', amount: '1000.00', category_id: prodCat, account_id: bank, description: 'Fabric deposit', batch_cost_id: fabric.id });
+    assert.equal(pay.status, 200, JSON.stringify(pay.body));
+    const del = await owner.del(`/batches/${id}`);
+    assert.equal(del.status, 409, JSON.stringify(del.body));
+    assert.equal(del.body.error, 'This round has payments. Remove or move them first.');
+    assert.ok(await getRound(id), 'the round is still there');
+    const t = await db.one('select batch_id, batch_cost_id from transactions where id = $1', [pay.body.id]);
+    assert.equal(t.batch_id, id, 'the payment is still linked to its round');
+    assert.equal(t.batch_cost_id, fabric.id);
+  });
+
+  test('a round that affects a closed month cannot be deleted, and an unreceived round in a closed month neither', async () => {
+    await pair('dcl', { manual: { date: '2026-11-01', unit: '110.00' } });
+    const id = await round('Old closed', [{ product_id: 'dcl-black', planned: 10 }], [{ label: 'Fabric', amount: '100.00' }], { ordered_at: '2026-09-05' });
+    await db.query("insert into period_locks(month) values ('2026-09') on conflict do nothing");
+    try {
+      const del = await owner.del(`/batches/${id}`);
+      assert.equal(del.status, 409, JSON.stringify(del.body));
+      assert.match(del.body.error, /September 2026/);
+      assert.ok(await getRound(id));
+    } finally {
+      await db.query("delete from period_locks where month = '2026-09'");
+    }
+    assert.equal((await owner.del(`/batches/${id}`)).status, 200, 'open again: it can be deleted');
+  });
+
+  test('a receive dated in a closed month is refused even when every good count is 0, and nothing changes', async () => {
+    await pair('rcl', { manual: { date: '2026-11-01', unit: '110.00' } });
+    const id = await round('Closed receive', [{ product_id: 'rcl-black', planned: 10 }], [{ label: 'Fabric', amount: '100.00' }]);
+    await db.query("insert into period_locks(month) values ('2026-09') on conflict do nothing");
+    try {
+      const r = await receive(id, '2026-09-20', [{ product_id: 'rcl-black', good: 0, before: 0 }]);
+      assert.equal(r.status, 409, JSON.stringify(r.body));
+      assert.match(r.body.error, /September 2026/);
+      assert.equal((await getRound(id)).status, 'in_production', 'the round stays as it was');
+    } finally {
+      await db.query("delete from period_locks where month = '2026-09'");
+    }
   });
 
   test('CLOSED MONTH (keep last): an edit touching December is refused and nothing changes', async () => {

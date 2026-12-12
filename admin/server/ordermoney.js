@@ -10,7 +10,7 @@ import { getSetting, setSetting } from './settings.js';
 import { cairoDate, monthOf } from './money.js';
 import { lockedMonths } from './locks.js';
 import { shipmentGroup, courierRow, LATEST_COURIER_JOIN } from './shipments.js';
-import { loadCourierData, orderFee, isInstaPay } from './couriers.js';
+import { loadCourierData, orderFee, isInstaPay, LATEST_STATEMENT_FEE_JOIN, statementFeeFor } from './couriers.js';
 import { legacyGovKey } from './governorates.js';
 
 export const DEFAULT_SETTINGS = {
@@ -23,8 +23,8 @@ export const DEFAULT_SETTINGS = {
   bosta: { from: null, fees: {}, other_fee: null, cod_fee_bp: 0 },
 };
 
-export async function orderMoneySettings() {
-  const s = await getSetting('order_money', null);
+export async function orderMoneySettings(q = db) {
+  const s = await getSetting('order_money', null, q);
   return { ...DEFAULT_SETTINGS, ...(s || {}), fees: { ...DEFAULT_SETTINGS.fees, ...(s?.fees || {}) }, bosta: { ...DEFAULT_SETTINGS.bosta, ...(s?.bosta || {}) } };
 }
 export const saveOrderMoneySettings = (s) => setSetting('order_money', s);
@@ -88,7 +88,10 @@ export function plannedRows(o, s, today) {
   const delivered = cairoDate(ship.since);
   const handover = o.fulfilled_at ? cairoDate(o.fulfilled_at) : delivered;
   // The courier price tables when loaded for this run (syncOrderMoney); otherwise the settings fees (pure callers).
-  const fee = s._courierData ? orderFee({ ...o, amount, handover }, s._courierData, { outcome: 'delivered' }).fee : courierFee(o.governorate, s, amount, handover);
+  // The courier statement fee first (spec C2): a blank statement cell is unknown, so the rate decides.
+  const statementFee = statementFeeFor(o, 'delivered');
+  const fee = s._courierData ? orderFee({ ...o, amount, handover, statement_fee: statementFee }, s._courierData, { outcome: 'delivered' }).fee
+    : statementFee ?? courierFee(o.governorate, s, amount, handover);
   out.rows.push({ part: 'cod', kind: 'sale', subtype: 'cod', date: delivered, amount, account_id: s.courier_account_id });
   if (fee) out.rows.push({ part: 'cod_fee', kind: 'expense', subtype: 'courier_fees', date: delivered, amount: Math.min(fee, amount), account_id: s.courier_account_id, category: 'courier' });
   const expected = addWorkingDays(delivered, Number(s.working_days) || 0, s.weekend || []);
@@ -100,19 +103,20 @@ export function plannedRows(o, s, today) {
 }
 
 /** Orders that can have automatic rows: placed or delivered after (switch-on − 60 days), with their latest statement row. */
-async function candidateOrders(s) {
+async function candidateOrders(s, q) {
   const since = new Date(at(s.from) - 60 * 86400_000).toISOString();
-  return db.rows(`select o.id, o.name, o.local_date, o.created_at, o.customer_name, o.governorate, o.total, o.refunded, o.financial_status, o.payment_method,
+  return (await q.query(`select o.id, o.name, o.local_date, o.created_at, o.customer_name, o.governorate, o.total, o.refunded, o.financial_status, o.payment_method,
       o.purpose, o.test, o.excluded, o.cancelled_at, o.fulfillment_status, o.fulfilled_at, o.delivered_at, o.shipment_status, o.shipment_status_at,
-      ls.statement_date, ls.status as statement_status, ls.courier_at, o.province_code, pc.parcel_courier, sc.statement_courier
+      ls.statement_date, ls.status as statement_status, ls.courier_at, o.province_code, pc.parcel_courier, sc.statement_courier, sf.sf_fee, sf.sf_return_fee
     from orders o
     ${LATEST_COURIER_JOIN}
+    ${LATEST_STATEMENT_FEE_JOIN}
     left join lateral (select p.courier as parcel_courier from courier_parcels p where p.order_id = o.id and p.forward
       order by p.event_at desc, p.id desc limit 1) pc on true
     left join lateral (select st.courier as statement_courier from courier_shipments cs join courier_statements st on st.id = cs.statement_id
       where cs.order_id = o.id order by st.statement_date desc, cs.id desc limit 1) sc on true
     where o.created_at >= $1 or o.delivered_at >= $1 or o.shipment_status_at >= $1
-      or exists (select 1 from transactions t where t.order_id = o.id and t.reference like 'auto:%' and t.deleted_at is null)`, [since]);
+      or exists (select 1 from transactions t where t.order_id = o.id and t.reference like 'auto:%' and t.deleted_at is null)`, [since])).rows;
 }
 
 /**
@@ -133,49 +137,61 @@ export async function syncOrderMoney({ today = cairoDate(), dry = false } = {}) 
   }
 }
 
+/** The Postgres advisory lock that serialises order-money runs (manual, courier rate save, Shopify sync, cron). */
+export const ORDER_MONEY_LOCK = 7310006;
+
 async function runOrderMoney({ today, dry }) {
-  const s = await orderMoneySettings();
+  if (dry) return runOrderMoneyIn(db, { today, dry });
+  // A real run takes the lock first, then reads everything it decides from and writes, all in one transaction. Two runs
+  // can never interleave, so the second one sees the rows the first one wrote and records nothing twice.
+  return db.tx(async (q) => {
+    await q.query('select pg_advisory_xact_lock($1)', [ORDER_MONEY_LOCK]);
+    return runOrderMoneyIn(q, { today, dry });
+  });
+}
+
+/** One pass through q (the database or the transaction holding the lock). */
+async function runOrderMoneyIn(q, { today, dry }) {
+  const s = await orderMoneySettings(q);
   const res = { added: 0, changed: 0, removed: 0, skipped_closed: 0, holding: [], flagged: [] };
   if (!s.on) return { ...res, off: true };
-  const accounts = new Set((await db.rows('select id from accounts')).map((a) => a.id));
+  const accounts = new Set((await q.query('select id from accounts')).rows.map((a) => a.id));
   if (!accounts.has(Number(s.instapay_account_id)) || !accounts.has(Number(s.courier_account_id))) throw new Error('Choose the InstaPay and courier accounts in Cash & accounts → Automatic order money');
-  const courierCat = (await db.one("select id from categories where name = 'Courier & delivery'"))?.id ?? null;
-  const locked = await lockedMonths();
+  const courierCat = (await q.query("select id from categories where name = 'Courier & delivery'")).rows[0]?.id ?? null;
+  const locked = await lockedMonths(q);
   const open = (d) => !locked.has(monthOf(String(d).slice(0, 10)));
-  const orders = await candidateOrders(s);
-  const sd = { ...s, _courierData: await loadCourierData() }; // the courier prices, read once for the whole run
-  const existing = new Map((await db.rows("select * from transactions where reference like 'auto:%' and deleted_at is null")).map((t) => [t.reference, t]));
+  const orders = await candidateOrders(s, q);
+  const sd = { ...s, _courierData: await loadCourierData(q) }; // the courier prices, read once for the whole run
+  const existing = new Map((await q.query("select * from transactions where reference like 'auto:%' and deleted_at is null")).rows.map((t) => [t.reference, t]));
   const same = (t, r) => t.kind === r.kind && String(t.date).slice(0, 10) === r.date && Number(t.amount) === r.amount && t.account_id === Number(r.account_id) && (t.to_account_id ?? null) === (r.to_account_id ? Number(r.to_account_id) : null);
-  await db.tx(async (q) => {
-    for (const o of orders) {
-      const plan = plannedRows(o, sd, today);
-      if (plan.holding) res.holding.push({ order_id: o.id, name: o.name, customer_name: o.customer_name, governorate: o.governorate, ...plan.holding });
-      if (plan.flag) res.flagged.push({ order_id: o.id, name: o.name, governorate: o.governorate, reason: plan.flag });
-      const want = new Map(plan.rows.map((r) => [`auto:${o.id}:${r.part}`, r]));
-      for (const [ref, r] of want) {
-        const t = existing.get(ref);
-        if (t && same(t, r)) continue;
-        if (!open(r.date) || (t && !open(t.date))) { res.skipped_closed++; continue; }
-        const category = r.category === 'courier' ? courierCat : null;
-        if (t) {
-          if (!dry) await q.query('update transactions set kind=$1, subtype=$2, date=$3, amount=$4, account_id=$5, to_account_id=$6, category_id=$7, updated_at=now() where id=$8',
-            [r.kind, r.subtype, r.date, r.amount, r.account_id, r.to_account_id ?? null, category, t.id]);
-          res.changed++;
-        } else {
-          if (!dry) await q.query(`insert into transactions(kind, subtype, date, amount, account_id, to_account_id, category_id, description, reference, order_id, status, approved_at)
-            values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,'approved',now())`,
-          [r.kind, r.subtype, r.date, r.amount, r.account_id, r.to_account_id ?? null, category, describe(r, o), ref, o.id]);
-          res.added++;
-        }
-      }
-      for (const [ref, t] of existing) {
-        if (!ref.startsWith(`auto:${o.id}:`) || want.has(ref)) continue;
-        if (!open(t.date)) { res.skipped_closed++; continue; }
-        if (!dry) await q.query('update transactions set deleted_at = now() where id = $1', [t.id]);
-        res.removed++;
+  for (const o of orders) {
+    const plan = plannedRows(o, sd, today);
+    if (plan.holding) res.holding.push({ order_id: o.id, name: o.name, customer_name: o.customer_name, governorate: o.governorate, ...plan.holding });
+    if (plan.flag) res.flagged.push({ order_id: o.id, name: o.name, governorate: o.governorate, reason: plan.flag });
+    const want = new Map(plan.rows.map((r) => [`auto:${o.id}:${r.part}`, r]));
+    for (const [ref, r] of want) {
+      const t = existing.get(ref);
+      if (t && same(t, r)) continue;
+      if (!open(r.date) || (t && !open(t.date))) { res.skipped_closed++; continue; }
+      const category = r.category === 'courier' ? courierCat : null;
+      if (t) {
+        if (!dry) await q.query('update transactions set kind=$1, subtype=$2, date=$3, amount=$4, account_id=$5, to_account_id=$6, category_id=$7, updated_at=now() where id=$8',
+          [r.kind, r.subtype, r.date, r.amount, r.account_id, r.to_account_id ?? null, category, t.id]);
+        res.changed++;
+      } else {
+        if (!dry) await q.query(`insert into transactions(kind, subtype, date, amount, account_id, to_account_id, category_id, description, reference, order_id, status, approved_at)
+          values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,'approved',now())`,
+        [r.kind, r.subtype, r.date, r.amount, r.account_id, r.to_account_id ?? null, category, describe(r, o), ref, o.id]);
+        res.added++;
       }
     }
-  });
+    for (const [ref, t] of existing) {
+      if (!ref.startsWith(`auto:${o.id}:`) || want.has(ref)) continue;
+      if (!open(t.date)) { res.skipped_closed++; continue; }
+      if (!dry) await q.query('update transactions set deleted_at = now() where id = $1', [t.id]);
+      res.removed++;
+    }
+  }
   res.holding.sort((a, b) => a.expected.localeCompare(b.expected));
   return res;
 }

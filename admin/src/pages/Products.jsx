@@ -449,8 +449,9 @@ function RestockCard({ p, lead, windowDays, onDone }) {
       <div className="row between" style={{ flexWrap: 'wrap', gap: 8, marginTop: 14 }}>
         <p style={{ margin: 0 }}>Suggested to order: <strong className="num">{num(p.suggest_total)}</strong> units</p>
         {can('products:write') && (
-          <Btn kind="primary" disabled={!p.suggest_total} onClick={() => setCreating(true)}>Create batch from suggestion</Btn>
+          <Btn kind="primary" disabled={!p.suggest_total || !can('costs:write')} onClick={() => setCreating(true)}>Create batch from suggestion</Btn>
         )}
+        {!can('costs:write') && <p className="faint" style={{ margin: 0, fontSize: 12.5 }}>Only someone with cost access can order a batch with its cost.</p>}
       </div>
       {creating && <CreateBatch p={p} lead={lead} onClose={() => setCreating(false)} onSaved={() => { setCreating(false); onDone(); }} />}
     </Card>
