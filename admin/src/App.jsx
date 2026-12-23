@@ -15,6 +15,7 @@ const PAGES = {
   courier: lazy(() => import('./pages/Courier.jsx')),
   couriers: lazy(() => import('./pages/Couriers.jsx')),
   marketing: lazy(() => import('./pages/Marketing.jsx')),
+  messaging: lazy(() => import('./pages/Messaging.jsx')),
   reports: lazy(() => import('./pages/Reports.jsx')),
   planning: lazy(() => import('./pages/Planning.jsx')),
   settings: lazy(() => import('./pages/Settings.jsx')),
@@ -38,6 +39,7 @@ const NAV = [
   ] },
   { group: 'Grow', items: [
     { id: 'marketing', label: 'Marketing', icon: 'megaphone', perm: 'marketing:read' },
+    { id: 'messaging', label: 'WhatsApp', icon: 'chat', perm: 'orders:read' },
     { id: 'planning', label: 'Planning', icon: 'calendar', perm: 'tasks:read' },
   ] },
   { group: 'Admin', items: [{ id: 'settings', label: 'Settings', icon: 'settings', perm: null }] },
@@ -159,7 +161,9 @@ const SUBPAGES = [
   { id: 'marketing', sub: 'influencers', label: 'Influencers', perm: 'marketing:read' },
   { id: 'settings', sub: 'backup', label: 'Backup & restore', perm: 'backup:manage' },
   { id: 'settings', sub: 'users', label: 'Users & roles', perm: 'users:manage' },
-  { id: 'settings', sub: 'integrations', label: 'Integrations (Shopify, Meta)', perm: 'integrations:manage' },
+  { id: 'settings', sub: 'integrations', label: 'Integrations (Shopify, Meta, WhatsApp)', perm: 'integrations:manage' },
+  { id: 'messaging', sub: 'trees', label: 'WhatsApp message trees', perm: 'orders:read' },
+  { id: 'messaging', sub: 'inbox', label: 'WhatsApp replies', perm: 'orders:read' },
 ];
 
 export default function App() {

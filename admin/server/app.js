@@ -23,6 +23,7 @@ import partnerRoutes from './routes/partners.js';
 import adsRoutes from './routes/ads.js';
 import orderMoneyRoutes from './routes/ordermoney.js';
 import courierRoutes, { bostaWebhook } from './routes/couriers.js';
+import whatsappRoutes from './routes/whatsapp.js';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 
@@ -66,19 +67,25 @@ export function createApp() {
   // Bosta's webhook: a server, not a signed-in browser, so it comes before the session and X-IVY-Admin checks, with
   // its own small body limit. It is checked by its own secret header instead (server/routes/couriers.js).
   app.post('/api/couriers/bosta/webhook', express.json({ limit: '64kb' }), bostaWebhook);
-  app.use(express.json({ limit: '6mb' }));
+  app.use(express.json({
+    limit: '6mb',
+    verify: (req, _res, buf) => { req.rawBody = buf; },
+  }));
   app.use(cookieParser());
 
   // CSRF: browsers only send our SameSite=strict cookie from our own pages, and every
   // state-changing request must also carry this header, which other sites cannot set.
+  // Meta's WhatsApp webhook is the exception: it posts from Facebook, not from our admin.
   app.use('/api', (req, _res, next) => {
+    const path = req.path || '';
+    if (path === '/whatsapp/webhook' || path.endsWith('/whatsapp/webhook')) return next();
     if (['POST', 'PUT', 'PATCH', 'DELETE'].includes(req.method) && req.get('X-IVY-Admin') !== '1') return next(new HttpError(403, 'Missing request header'));
     next();
   });
   app.use('/api', async (req, _res, next) => {
     try { req.user = await userFromToken(req.cookies[SESSION_COOKIE]); next(); } catch (e) { next(e); }
   });
-  app.use('/api', cronRoutes, authRoutes, moneyRoutes, commerceRoutes, opsRoutes, booksRoutes, insightsRoutes, shopifyRoutes, partnerRoutes, adsRoutes, orderMoneyRoutes, courierRoutes);
+  app.use('/api', cronRoutes, authRoutes, moneyRoutes, commerceRoutes, opsRoutes, booksRoutes, insightsRoutes, shopifyRoutes, partnerRoutes, adsRoutes, orderMoneyRoutes, courierRoutes, whatsappRoutes);
   app.use('/api', (_req, _res, next) => next(new HttpError(404, 'Not found')));
 
   const dist = path.join(here, '..', 'dist');

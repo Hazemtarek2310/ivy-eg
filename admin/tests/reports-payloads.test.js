@@ -1,7 +1,7 @@
 // Reports payloads: every endpoint the Reports page reads, on a fixed seeded dataset, must return the same values as
 // before the Phase B UI change (tests/fixtures/reports-payloads.json was recorded before it). New fields may be added
 // next to the old ones; no old value may change. The new direct-cost split must add up to the old combined line.
-import { test, before, after } from 'node:test';
+import { test, before, after, mock } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -45,7 +45,7 @@ before(async () => {
     channels: (await api.get(`/reports/channels?${q}`)).body,
     cashflow: (await api.get('/reports/cashflow?year=2026')).body,
     shipping_profit: (await api.get(`/couriers/shipping-profit?${q}`)).body,
-    forecast: (await api.get('/reports/forecast')).body,
+    forecast: await forecastOn('2026-12-12T12:00:00+02:00'),
     locks: (await api.get('/locks')).body,
     lock_check_june: (await api.get('/locks/2026-06/check')).body,
   };
@@ -53,6 +53,12 @@ before(async () => {
   for (const l of cur.locks.locks) delete l.locked_at;
 });
 after(() => { server.close(); fs.rmSync(tmp, { recursive: true, force: true }); });
+
+// The forecast counts from today, so it is read with the clock set to the day the baseline was recorded.
+async function forecastOn(instant) {
+  mock.timers.enable({ apis: ['Date'], now: new Date(instant) });
+  try { return (await api.get('/reports/forecast')).body; } finally { mock.timers.reset(); }
+}
 
 // Every key in the baseline must be present and equal now; arrays keep their length; new keys are allowed.
 function diffs(a, b, p, out = []) {
