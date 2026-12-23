@@ -1,13 +1,14 @@
 import React, { Suspense, lazy } from 'react'
 import { BrowserRouter as Router, Routes, Route } from 'react-router-dom'
 import { CartProvider } from './context/CartContext'
-import { AdminProvider } from './context/AdminContext'
 import { UserProvider } from './context/UserContext'
 import Header from './components/Header'
 import Footer from './components/Footer'
 import Home from './pages/Home'
 import Products from './pages/Products'
-import ProtectedRoute from './components/admin/ProtectedRoute'
+// Old admin (ivy-eg.vercel.app/admin) — files kept, not wired. Live admin: admin.ivy-wear.com
+// import { AdminProvider } from './context/AdminContext'
+// import ProtectedRoute from './components/admin/ProtectedRoute'
 
 // Page stylesheets share global class names, so they all load up front in this
 // order; only the page JavaScript below is split out.
@@ -17,13 +18,13 @@ import './pages/Contact.css'
 import './pages/CartPage.css'
 import './pages/Checkout.css'
 import './pages/TrackOrders.css'
-import './components/admin/AdminLayout.css'
-import './pages/admin/AdminLogin.css'
-import './pages/admin/Dashboard.css'
-import './pages/admin/Orders.css'
-import './pages/admin/Products.css'
-import './pages/admin/PromoCodes.css'
-import './pages/admin/Settings.css'
+// import './components/admin/AdminLayout.css'
+// import './pages/admin/AdminLogin.css'
+// import './pages/admin/Dashboard.css'
+// import './pages/admin/Orders.css'
+// import './pages/admin/Products.css'
+// import './pages/admin/PromoCodes.css'
+// import './pages/admin/Settings.css'
 
 // Loaded on demand so shoppers don't download checkout or admin code up front
 const ProductDetail = lazy(() => import('./pages/ProductDetail'))
@@ -35,14 +36,14 @@ const LegalPage = lazy(() => import('./pages/LegalPage'))
 const CartPage = lazy(() => import('./pages/CartPage'))
 const Checkout = lazy(() => import('./pages/Checkout'))
 const TrackOrders = lazy(() => import('./pages/TrackOrders'))
-const AdminLayout = lazy(() => import('./components/admin/AdminLayout'))
-const AdminLogin = lazy(() => import('./pages/admin/AdminLogin'))
-const Dashboard = lazy(() => import('./pages/admin/Dashboard'))
-const Orders = lazy(() => import('./pages/admin/Orders'))
-const AdminProducts = lazy(() => import('./pages/admin/Products'))
-const PromoCodes = lazy(() => import('./pages/admin/PromoCodes'))
-const Settings = lazy(() => import('./pages/admin/Settings'))
-const Analytics = lazy(() => import('./pages/admin/Analytics'))
+// const AdminLayout = lazy(() => import('./components/admin/AdminLayout'))
+// const AdminLogin = lazy(() => import('./pages/admin/AdminLogin'))
+// const Dashboard = lazy(() => import('./pages/admin/Dashboard'))
+// const Orders = lazy(() => import('./pages/admin/Orders'))
+// const AdminProducts = lazy(() => import('./pages/admin/Products'))
+// const PromoCodes = lazy(() => import('./pages/admin/PromoCodes'))
+// const Settings = lazy(() => import('./pages/admin/Settings'))
+// const Analytics = lazy(() => import('./pages/admin/Analytics'))
 
 const PageFallback = () => <div className="page-loading" aria-busy="true" />
 const page = (element) => <Suspense fallback={<PageFallback />}>{element}</Suspense>
@@ -52,8 +53,7 @@ import './App.css'
 function App() {
   return (
       <Router>
-        <AdminProvider>
-          <UserProvider>
+        <UserProvider>
             <CartProvider>
           <Routes>
             {/* Public Routes with Header & Footer */}
@@ -175,7 +175,7 @@ function App() {
               </div>
             } />
 
-            {/* Admin Routes (No Header/Footer) */}
+            {/* Old admin routes — kept commented. Use https://admin.ivy-wear.com
             <Route path="/admin/login" element={page(<AdminLogin />)} />
             <Route path="/admin" element={
               <ProtectedRoute>
@@ -189,10 +189,10 @@ function App() {
               <Route path="promocodes" element={page(<PromoCodes />)} />
               <Route path="settings" element={page(<Settings />)} />
             </Route>
+            */}
           </Routes>
             </CartProvider>
           </UserProvider>
-        </AdminProvider>
       </Router>
   )
 }

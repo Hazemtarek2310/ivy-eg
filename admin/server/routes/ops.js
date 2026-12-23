@@ -258,11 +258,14 @@ r.put('/settings', need('settings:manage'), h(async (req) => {
 
 r.get('/integrations', need('integrations:manage'), h(async () => {
   const s = await getSecret('shopify'); const m = await getSecret('meta');
+  const w = await getSecret('whatsapp'); const k = await getSecret('courier_api');
   const runs = await db.rows("select distinct on (integration) integration, started_at, finished_at, ok, stats, error from sync_runs order by integration, started_at desc");
   const by = Object.fromEntries(runs.map((x) => [x.integration, x]));
   return {
     shopify: { connected: !!s, shop: s?.shop || null, mode: s ? (s.access_token ? 'token' : 'client_credentials') : null, last_run: by.shopify || null },
     meta: { connected: !!m, ad_account_id: m?.ad_account_id || null, fx_rate: m?.fx_rate || null, last_run: by.meta || null },
+    whatsapp: { connected: !!w, phone_number_id: w?.phone_number_id || null, display_phone: w?.display_phone || null },
+    courier_api: { connected: !!k, url: k?.url || null },
     sample_loaded: (await db.one("select count(*)::int n from orders where source = 'sample'")).n > 0,
   };
 }));

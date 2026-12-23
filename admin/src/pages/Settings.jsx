@@ -528,6 +528,10 @@ function IntegrationsTab() {
             <ShopifyCard s={data.shopify} onChanged={reload} />
             <MetaCard m={data.meta} onChanged={reload} />
           </div>
+          <div className="grid g2" style={{ marginTop: 16 }}>
+            <WhatsAppCard w={data.whatsapp} onChanged={reload} />
+            <CourierApiCard c={data.courier_api} onChanged={reload} />
+          </div>
           {can('integrations:manage') && (
             <>
               <div style={{ marginTop: 16 }}>
@@ -545,7 +549,7 @@ function IntegrationsTab() {
                 <li>TikTok Ads</li>
                 <li>Instagram insights</li>
                 <li>Google Analytics 4</li>
-                <li>WhatsApp daily summary</li>
+                <li>WhatsApp daily summary to the owners</li>
               </ul>
             </Card>
           </div>
@@ -656,7 +660,7 @@ function ShopifyCard({ s, onChanged }) {
             <ol style={{ paddingLeft: 20, color: 'var(--text-2)', fontSize: 13.5, marginBottom: 6 }}>
               <li>Open the <strong>Shopify Dev Dashboard</strong> (dev.shopify.com) with a store owner or app developer account. Since 2026, new custom apps are made there; an app made earlier under <strong>Settings → Apps → Develop apps</strong> still works.</li>
               <li>Create a custom app named <strong>IVY Admin</strong> for your store.</li>
-              <li>Give it these Admin API scopes: <code>read_orders</code>, <code>read_all_orders</code>, <code>read_products</code>, <code>read_inventory</code>, <code>read_customers</code>. Optional, only if you will use them: <code>write_orders</code> (mark COD orders paid), <code>read_discounts</code> (list every discount code), <code>write_discounts</code> (influencer codes; it also covers listing) and <code>write_inventory</code> (take pack pieces off stock).</li>
+              <li>Give it these Admin API scopes: <code>read_orders</code>, <code>read_all_orders</code>, <code>read_products</code>, <code>read_inventory</code>, <code>read_customers</code>. Optional, only if you will use them: <code>write_orders</code> (mark COD orders paid), <code>write_fulfillments</code> and <code>read_merchant_managed_fulfillment_orders</code> (WhatsApp confirm → mark shipped), <code>read_discounts</code> (list every discount code), <code>write_discounts</code> (influencer codes; it also covers listing) and <code>write_inventory</code> (take pack pieces off stock).</li>
               <li>Install it on your store.</li>
               <li>Paste the client ID and secret here (or an Admin API access token from an older app).</li>
             </ol>
@@ -947,6 +951,157 @@ function MetaCard({ m, onChanged }) {
             </div>
           </form>
         </div>
+      )}
+    </Card>
+  );
+}
+
+function WhatsAppCard({ w, onChanged }) {
+  const { can } = useSession();
+  const toast = useToast();
+  const confirm = useConfirm();
+  const [busy, setBusy] = useState('');
+  const [f, setF] = useState({
+    access_token: '', phone_number_id: '', waba_id: '', app_secret: '', verify_token: '', display_phone: '+20 100 319 6335',
+  });
+  const set = setField(setF);
+  const manage = can('integrations:manage');
+
+  async function connect(e) {
+    e.preventDefault();
+    setBusy('connect');
+    try {
+      await put('/integrations/whatsapp', f);
+      toast('WhatsApp connected');
+      setF((x) => ({ ...x, access_token: '', app_secret: '' }));
+      onChanged();
+    } catch (err) {
+      toast(err.message, 'bad');
+    } finally { setBusy(''); }
+  }
+
+  async function disconnect() {
+    if (!(await confirm('Disconnect WhatsApp? Confirmation messages stop until you connect again.', { confirmLabel: 'Disconnect' }))) return;
+    setBusy('disconnect');
+    try {
+      await put('/integrations/whatsapp', { disconnect: true });
+      toast('WhatsApp disconnected');
+      onChanged();
+    } catch (e) { toast(e.message, 'bad'); } finally { setBusy(''); }
+  }
+
+  return (
+    <Card title="WhatsApp (Cloud API)" actions={<Badge tone={w?.connected ? 'good' : ''}>{w?.connected ? 'Connected' : 'Not connected'}</Badge>}>
+      <p className="faint" style={{ margin: '0 0 8px', fontSize: 13 }}>
+        Number: {w?.display_phone || '+20 100 319 6335'}
+        {w?.phone_number_id ? ` · id ${w.phone_number_id}` : ''}
+      </p>
+      <p style={{ margin: '0 0 12px', fontSize: 13.5 }}>
+        Customers get a short confirm / not this order message. Confirm calls the courier and fulfills the Shopify order.
+      </p>
+      {w?.connected && manage && (
+        <div className="row" style={{ gap: 8, marginBottom: 12 }}>
+          <Btn onClick={() => navigate('messaging')}>Open WhatsApp tool</Btn>
+          <Btn kind="danger" disabled={!!busy} onClick={disconnect}>Disconnect</Btn>
+        </div>
+      )}
+      {manage && (
+        <div style={{ borderTop: '1px solid var(--border)', paddingTop: 16 }}>
+          <h3 style={{ margin: '0 0 10px', fontSize: 14 }}>{w?.connected ? 'Replace connection' : 'Connect'}</h3>
+          <details style={{ marginBottom: 14 }} open={!w?.connected}>
+            <summary className="faint" style={{ cursor: 'pointer' }}>How to connect this number to Meta</summary>
+            <ol style={{ paddingLeft: 20, fontSize: 13.5, marginBottom: 6 }}>
+              <li>In <strong>Meta Business Suite</strong> open <strong>Accounts → WhatsApp accounts</strong> and add a WhatsApp Business Account if you do not have one.</li>
+              <li>Go to <a href="https://developers.facebook.com/apps" target="_blank" rel="noreferrer">developers.facebook.com/apps</a>, create (or open) an app, add the <strong>WhatsApp</strong> product.</li>
+              <li>Under WhatsApp → API setup, pick the business number <strong>+20 100 319 6335</strong> (or register it). Copy <strong>Phone number ID</strong> and a permanent <strong>access token</strong> from a system user with <code>whatsapp_business_messaging</code> and <code>whatsapp_business_management</code>.</li>
+              <li>In the app’s WhatsApp → Configuration, set the webhook URL to <code>https://admin.ivy-wear.com/api/whatsapp/webhook</code>. The verify token is any secret you invent and paste below. Subscribe to <code>messages</code>.</li>
+              <li>Paste the App secret (App settings → Basic) so inbound replies can be checked. Then save here.</li>
+            </ol>
+          </details>
+          <form className="form" onSubmit={connect}>
+            <Field label="Display number">
+              <Input value={f.display_phone} onChange={set('display_phone')} />
+            </Field>
+            <Field label="Phone number ID" hint="From WhatsApp → API setup, not the digits of the number.">
+              <Input required value={f.phone_number_id} onChange={set('phone_number_id')} />
+            </Field>
+            <Field label="WhatsApp account ID (optional)">
+              <Input value={f.waba_id} onChange={set('waba_id')} />
+            </Field>
+            <Field label="Access token">
+              <Input type="password" autoComplete="new-password" required value={f.access_token} onChange={set('access_token')} />
+            </Field>
+            <Field label="Webhook verify token" hint="Invent a long string. Meta will send it back when it checks the webhook.">
+              <Input required value={f.verify_token} onChange={set('verify_token')} />
+            </Field>
+            <Field label="App secret" hint="Used to check that inbound webhooks are really from Meta.">
+              <Input type="password" autoComplete="new-password" value={f.app_secret} onChange={set('app_secret')} />
+            </Field>
+            <div className="row end">
+              <Btn kind="primary" type="submit" disabled={!!busy}>{busy === 'connect' ? 'Connecting…' : 'Connect'}</Btn>
+            </div>
+          </form>
+        </div>
+      )}
+    </Card>
+  );
+}
+
+function CourierApiCard({ c, onChanged }) {
+  const { can } = useSession();
+  const toast = useToast();
+  const confirm = useConfirm();
+  const [busy, setBusy] = useState('');
+  const [f, setF] = useState({ url: '', method: 'POST', auth_header: 'Authorization', auth_token: '' });
+  const set = setField(setF);
+  const manage = can('integrations:manage');
+
+  async function connect(e) {
+    e.preventDefault();
+    setBusy('connect');
+    try {
+      await put('/integrations/courier_api', f);
+      toast('Courier API saved');
+      setF((x) => ({ ...x, auth_token: '' }));
+      onChanged();
+    } catch (err) { toast(err.message, 'bad'); } finally { setBusy(''); }
+  }
+
+  async function disconnect() {
+    if (!(await confirm('Remove the courier API? Confirmed orders will still fulfill in Shopify.', { confirmLabel: 'Disconnect' }))) return;
+    setBusy('disconnect');
+    try {
+      await put('/integrations/courier_api', { disconnect: true });
+      toast('Courier API disconnected');
+      onChanged();
+    } catch (e) { toast(e.message, 'bad'); } finally { setBusy(''); }
+  }
+
+  return (
+    <Card title="Courier API" actions={<Badge tone={c?.connected ? 'good' : ''}>{c?.connected ? 'Connected' : 'Not connected'}</Badge>}>
+      <p style={{ margin: '0 0 12px', fontSize: 13.5 }}>
+        Called automatically when a customer taps Confirm. We POST JSON (order name, phone, city, items, total).
+        {c?.url ? ` Current URL: ${c.url}` : ' Not set yet — Shopify fulfill still runs.'}
+      </p>
+      {c?.connected && manage && <Btn kind="danger" disabled={!!busy} onClick={disconnect} style={{ marginBottom: 12 }}>Disconnect</Btn>}
+      {manage && (
+        <form className="form" onSubmit={connect}>
+          <Field label="HTTPS endpoint">
+            <Input required placeholder="https://api.courier.example/shipments" value={f.url} onChange={set('url')} />
+          </Field>
+          <Field label="Method">
+            <Select value={f.method} onChange={set('method')} options={['POST', 'PUT']} />
+          </Field>
+          <Field label="Auth header" hint="Usually Authorization.">
+            <Input value={f.auth_header} onChange={set('auth_header')} />
+          </Field>
+          <Field label="Auth token">
+            <Input type="password" autoComplete="new-password" value={f.auth_token} onChange={set('auth_token')} />
+          </Field>
+          <div className="row end">
+            <Btn kind="primary" type="submit" disabled={!!busy}>{busy === 'connect' ? 'Saving…' : 'Save courier'}</Btn>
+          </div>
+        </form>
       )}
     </Card>
   );

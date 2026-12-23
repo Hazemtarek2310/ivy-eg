@@ -470,3 +470,55 @@ export async function adjustInventory(c, input, key, fetchImpl = fetch) {
   if (r.userErrors?.length) { const e = new Error(r.userErrors.map((x) => x.message).join('; ')); e.definitive = true; throw e; }
   return r.inventoryAdjustmentGroup;
 }
+
+const FULFILLMENT_ORDERS_Q = `query ($id: ID!) {
+  order(id: $id) {
+    id
+    fulfillmentOrders(first: 20) {
+      nodes {
+        id
+        status
+        lineItems(first: 50) { nodes { id remainingQuantity } }
+      }
+    }
+  }
+}`;
+const FULFILL_M = `mutation ($fulfillment: FulfillmentInput!) {
+  fulfillmentCreate(fulfillment: $fulfillment) {
+    fulfillment { id status }
+    userErrors { field message }
+  }
+}`;
+
+/** Mark remaining items fulfilled on Shopify. Used when a customer confirms on WhatsApp. */
+export async function fulfillOrder(orderId, { trackingCompany, trackingNumber, notifyCustomer = false } = {}, fetchImpl = fetch) {
+  const c = await credentials();
+  if (!c) throw new Error('Shopify is not connected');
+  const data = await gql(c, FULFILLMENT_ORDERS_Q, { id: orderId }, fetchImpl);
+  const open = (data.order?.fulfillmentOrders?.nodes || []).filter((fo) => {
+    const st = String(fo.status || '').toUpperCase();
+    return ['OPEN', 'IN_PROGRESS', 'SCHEDULED'].includes(st);
+  });
+  const lineItemsByFulfillmentOrder = open.map((fo) => ({
+    fulfillmentOrderId: fo.id,
+    fulfillmentOrderLineItems: (fo.lineItems?.nodes || [])
+      .filter((li) => (li.remainingQuantity || 0) > 0)
+      .map((li) => ({ id: li.id, quantity: li.remainingQuantity })),
+  })).filter((x) => x.fulfillmentOrderLineItems.length);
+  if (!lineItemsByFulfillmentOrder.length) {
+    throw new Error('Nothing left to fulfill (already fulfilled, or the Shopify app needs write_fulfillments and read_merchant_managed_fulfillment_orders).');
+  }
+  const trackingInfo = (trackingNumber || trackingCompany)
+    ? { company: trackingCompany || 'Courier', ...(trackingNumber ? { number: String(trackingNumber) } : {}) }
+    : undefined;
+  const out = await gql(c, FULFILL_M, { fulfillment: { lineItemsByFulfillmentOrder, notifyCustomer, trackingInfo } }, fetchImpl);
+  const err = out.fulfillmentCreate?.userErrors;
+  if (err?.length) throw new Error(err.map((e) => e.message).join('; '));
+  await db.query(
+    `update orders set fulfillment_status = 'fulfilled', fulfilled_at = coalesce(fulfilled_at, now()),
+       tracking_company = coalesce($2, tracking_company), tracking_number = coalesce($3, tracking_number), updated_at = now()
+     where id = $1`,
+    [orderId, trackingCompany || null, trackingNumber || null],
+  );
+  return out.fulfillmentCreate.fulfillment;
+}

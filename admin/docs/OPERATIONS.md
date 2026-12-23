@@ -69,6 +69,7 @@ The Neon and Blob settings are also switched on for Preview. That is harmless, b
 | Receipt storage (disk on a computer, private Blob on Vercel) | `server/storage.js` |
 | Screens | `src/pages/*.jsx`, shared pieces in `src/ui.jsx`, API client and photo shrinking in `src/lib.js` |
 | Tests | `tests/` (`deploy.test.js` covers the hosting parts) |
+| WhatsApp confirmation trees (Meta Cloud API webhook) | `server/routes/whatsapp.js`, `docs/WHATSAPP.md`. Public POST `https://admin.ivy-wear.com/api/whatsapp/webhook` |
 | Money rules | `docs/MONEY_RULES.md` |
 | Full feature list | `PLAN.md` |
 
