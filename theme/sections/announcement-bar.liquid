@@ -26,7 +26,7 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Doto:wght@800&display=swap" rel="stylesheet">
   {%- endif -%}
-  <div class="ivy-strap{% if section.settings.digital %} ivy-strap--digital{% endif %}" role="region" aria-label="{{ 'header.announcement' | t }}" style="--strap-text: {{ section.settings.text_color }};">
+  <div class="ivy-strap{% if section.settings.digital %} ivy-strap--digital{% endif %}" role="region" aria-label="{{ 'header.announcement' | t }}" style="--strap-text: {{ section.settings.text_color }}; --strap-bg: {{ section.settings.bg_color | default: '#000000' }};">
     {%- if section.settings.label != blank -%}<span class="ivy-strap__label">{{ section.settings.label | escape }}</span>{%- endif -%}
     {%- if section.settings.link != blank -%}<a class="ivy-strap__msg" href="{{ section.settings.link }}">{%- else -%}<span class="ivy-strap__msg">{%- endif -%}
       <span class="visually-hidden">{{ all_msgs | escape }}</span>
@@ -102,6 +102,12 @@
       "id": "text_color",
       "label": "Message colour",
       "default": "#e8f53a"
+    },
+    {
+      "type": "color",
+      "id": "bg_color",
+      "label": "Strip background",
+      "default": "#000000"
     },
     {
       "type": "text",

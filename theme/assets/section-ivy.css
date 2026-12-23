@@ -988,3 +988,9 @@ input:focus-visible,select:focus-visible,textarea:focus-visible{outline:2px soli
 .ivy-hero__btn--glass{pointer-events:auto;padding:12px 34px;border:1px solid rgba(255,255,255,.75);background:rgba(255,255,255,.16);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);font-size:14px;letter-spacing:.02em;border-radius:999px}
 .ivy-hero__btn--glass:hover{background:#fff;color:#0a0a0a}
 @media (max-width:767px){.ivy-hero__btn--glass{flex:0 0 auto;min-height:46px;padding:0 30px}}
+
+/* Seasonal tag on pack cards (Theme settings → Season). Sits above the saving, same small caps, in the season accent. */
+.pcard-save:has(.pcard-season){flex-direction:column;align-items:flex-start;gap:3px}
+.pcard-season{font-size:10px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;line-height:1.2;color:var(--season-accent,#b08d57)}
+/* Hero snow (hero section → Snow): above the video and shade, under the words and buttons, never catches clicks. */
+.ivy-hero__snow{position:absolute;inset:0;width:100%;height:100%;z-index:1;pointer-events:none}

@@ -63,7 +63,8 @@
       </span>
       {%- comment -%} Sales show "Save X EGP" top right (packs: vs singles; anything else: vs its compare-at price), never a percentage. {%- endcomment -%}
       {%- if save_pairs > 1 and p.available -%}
-        <span class="pcard-save">{% render 'ivy-packs', mode: 'saving', style: 'card', product: p, price: v.price, pairs: 0 %}</span>
+        <span class="pcard-save">{%- if settings.season_pack_tag != blank -%}<span class="pcard-season" style="--season-accent: {{ settings.season_accent | default: '#b08d57' }}">{{ settings.season_pack_tag | escape }}</span>{%- endif -%}
+{%- render 'ivy-packs', mode: 'saving', style: 'card', product: p, price: v.price, pairs: 0 -%}</span>
       {%- elsif on_sale and p.available -%}
         {%- assign sale_save = v.compare_at_price | minus: v.price -%}
         <span class="pcard-save"><span class="pcard-tag pcard-tag--sale ivy-save--card">Save {% render 'ivy-egp', cents: sale_save %}</span></span>

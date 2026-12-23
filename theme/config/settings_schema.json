@@ -157,7 +157,7 @@
       {
         "type": "number",
         "id": "free_shipping_threshold",
-        "label": "Threshold (in store currency, minor units ignored \u2014 enter major units e.g. 1000)",
+        "label": "Threshold (in store currency, minor units ignored — enter major units e.g. 1000)",
         "default": 1500,
         "info": "Compared against cart total in shop currency."
       }
@@ -227,6 +227,28 @@
         "id": "show_language_selector",
         "label": "Show language selector",
         "default": true
+      }
+    ]
+  },
+  {
+    "name": "Season",
+    "settings": [
+      {
+        "type": "paragraph",
+        "content": "Small seasonal touches. Leave empty outside the season."
+      },
+      {
+        "type": "text",
+        "id": "season_pack_tag",
+        "label": "Tag on pack cards",
+        "info": "Shown above the saving on every pack card. Example: GIFT IDEA"
+      },
+      {
+        "type": "color",
+        "id": "season_accent",
+        "label": "Season accent colour",
+        "default": "#b08d57",
+        "info": "Used for the tag on pack cards."
       }
     ]
   }

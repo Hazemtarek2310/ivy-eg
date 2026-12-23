@@ -39,8 +39,25 @@
       endfor
     -%}
     <video class="ivy-hero__video" muted loop playsinline preload="none" aria-hidden="true" tabindex="-1"
-      poster="{{ hero_video.preview_image | image_url: width: 1600 }}"
-      data-hero-video data-hls="{{ hls_url }}" data-mp4="{{ mp4_url }}"></video>
+      {%- liquid
+        # The still shown until the video plays. A video's first frame is often black (fade-in), so it can be swapped
+        # for IVY's built-in still (assets/ivy-hero-poster.jpg, a frame of the hero video) or the hero photo.
+        case section.settings.poster_mode
+          when 'ivy'
+            assign poster_url = 'ivy-hero-poster.jpg' | asset_url
+          when 'photo'
+            if section.settings.image != blank
+              assign poster_url = section.settings.image | image_url: width: 1600
+            else
+              assign poster_url = hero_video.preview_image | image_url: width: 1600
+            endif
+          else
+            assign poster_url = hero_video.preview_image | image_url: width: 1600
+        endcase
+      -%}
+      poster="{{ poster_url }}"
+      data-hero-video data-hls="{{ hls_url }}" data-mp4="{{ mp4_url }}" data-start="{{ section.settings.video_start | default: 0 }}"></video>
+    <link rel="preload" as="image" href="{{ poster_url }}" fetchpriority="high">
     <script>
       (() => {
         const v = document.querySelector('[data-hero-video]');
@@ -48,6 +65,9 @@
         v.dataset.ready = '1';
         if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return; // keep the still frame
         const hls = v.dataset.hls, mp4 = v.dataset.mp4;
+        // Start the first play where the still was taken, so the still turns into the moving video without a jump.
+        const at = Math.max(0, Number(v.dataset.start) || 0);
+        if (at) v.addEventListener('loadedmetadata', () => { if (v.currentTime < at && v.duration > at) v.currentTime = at; }, { once: true });
         const play = () => { const p = v.play(); if (p && p.catch) p.catch(() => {}); };
         const useMp4 = () => { if (mp4) { v.src = mp4; play(); } };
         const start = () => {
@@ -58,7 +78,7 @@
           s.async = true;
           s.onload = () => {
             if (!window.Hls || !window.Hls.isSupported()) return useMp4();
-            const h = new window.Hls({ capLevelToPlayerSize: true, startLevel: 0, maxBufferLength: 12 });
+            const h = new window.Hls({ capLevelToPlayerSize: true, startLevel: 0, maxBufferLength: 12, startPosition: at || -1 });
             h.on(window.Hls.Events.ERROR, (_e, d) => { if (d && d.fatal) { h.destroy(); useMp4(); } });
             h.loadSource(hls);
             h.attachMedia(v);
@@ -72,6 +92,48 @@
     </script>
   {%- endif -%}
   <div class="ivy-hero__shade" aria-hidden="true"></div>
+  {%- if section.settings.snow -%}
+    {%- comment -%} Light falling snow over the hero only: small, slow, see-through flakes. Off for reduced motion; pauses when not on screen. {%- endcomment -%}
+    <canvas class="ivy-hero__snow" data-hero-snow data-amount="{{ section.settings.snow_amount | default: 1 }}" aria-hidden="true"></canvas>
+    <script>
+      (() => {
+        const c = document.querySelector('[data-hero-snow]');
+        if (!c || c.dataset.ready) return;
+        c.dataset.ready = '1';
+        if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) { c.remove(); return; }
+        const x = c.getContext('2d');
+        let w = 0, h = 0, flakes = [], raf = 0, onScreen = true;
+        const amount = Math.min(2, Math.max(0.3, Number(c.dataset.amount) || 1));
+        const flake = (anywhere) => {
+          const r = 0.7 + Math.random() * 2; // radius in px: mostly small
+          return { x: Math.random() * w, y: anywhere ? Math.random() * h : -6, r, v: 0.18 + r * 0.16, a: 0.25 + Math.random() * 0.45, p: Math.random() * 6.28, sway: 0.15 + Math.random() * 0.35 };
+        };
+        const size = () => {
+          const dpr = Math.min(2, window.devicePixelRatio || 1);
+          w = c.clientWidth; h = c.clientHeight;
+          c.width = Math.round(w * dpr); c.height = Math.round(h * dpr);
+          x.setTransform(dpr, 0, 0, dpr, 0, 0);
+          x.fillStyle = '#fff';
+          const n = Math.round((w < 768 ? 22 : 55) * amount);
+          flakes = Array.from({ length: n }, () => flake(true));
+        };
+        const tick = () => {
+          x.clearRect(0, 0, w, h);
+          for (const f of flakes) {
+            f.p += 0.012; f.y += f.v; f.x += Math.sin(f.p) * f.sway;
+            if (f.y > h + 6 || f.x < -10 || f.x > w + 10) Object.assign(f, flake(false));
+            x.globalAlpha = f.a; x.beginPath(); x.arc(f.x, f.y, f.r, 0, 6.283); x.fill();
+          }
+          raf = requestAnimationFrame(tick);
+        };
+        const go = () => { cancelAnimationFrame(raf); if (onScreen && !document.hidden) raf = requestAnimationFrame(tick); };
+        size(); go();
+        let t; window.addEventListener('resize', () => { clearTimeout(t); t = setTimeout(() => { size(); go(); }, 200); });
+        document.addEventListener('visibilitychange', go);
+        if ('IntersectionObserver' in window) new IntersectionObserver((es) => { onScreen = es[0].isIntersecting; go(); }).observe(c);
+      })();
+    </script>
+  {%- endif -%}
   {%- if section.settings.hero_link != blank -%}
     {%- comment -%} The whole hero is a link (the button stays the visible, keyboard-reachable one). {%- endcomment -%}
     <a class="ivy-hero__link" href="{{ section.settings.hero_link }}" tabindex="-1" aria-hidden="true"></a>
@@ -154,7 +216,18 @@
     { "type": "range", "id": "focus_x_mobile", "label": "Phone focus, left to right", "min": 0, "max": 100, "step": 5, "unit": "%", "default": 75, "info": "Which part of a wide photo stays visible. 0 = left edge, 100 = right edge." },
     { "type": "range", "id": "focus_y_mobile", "label": "Phone focus, top to bottom", "min": 0, "max": 100, "step": 5, "unit": "%", "default": 50 },
     { "type": "header", "content": "Video" },
-    { "type": "video", "id": "video", "label": "Hero video", "info": "Plays muted on a loop over the photo. Upload it here; Shopify serves it in the right size for each screen. The photo shows until the video starts." },
+    { "type": "video", "id": "video", "label": "Hero video", "info": "Plays muted on a loop over the photo. Upload it here; Shopify serves it in the right size for each screen." },
+    { "type": "select", "id": "poster_mode", "label": "Still image while the video loads", "default": "first_frame", "options": [
+      { "value": "first_frame", "label": "The video's first frame" },
+      { "value": "ivy", "label": "IVY still (waistband close-up from the hero video)" },
+      { "value": "photo", "label": "The hero photo above" }
+    ], "info": "If the video starts on a black frame, choose the IVY still so visitors never see a black box." },
+    { "type": "range", "id": "video_start", "label": "First play starts at", "min": 0, "max": 10, "step": 0.5, "unit": "s", "default": 0, "info": "Skip a dark opening on the first play (loops still play the whole video). With the IVY still, use 2 s so the still turns straight into the video." },
+    { "type": "header", "content": "Snow" },
+    { "type": "checkbox", "id": "snow", "label": "Falling snow over the hero", "default": false, "info": "Small, slow, see-through flakes. Turned off for visitors who ask their device for less motion." },
+    { "type": "select", "id": "snow_amount", "label": "How much snow", "default": "1", "options": [
+      { "value": "0.6", "label": "A little" }, { "value": "1", "label": "Normal" }, { "value": "1.6", "label": "More" }
+    ] },
     { "type": "header", "content": "Big text in the middle" },
     { "type": "text", "id": "rotating", "label": "Rotating words", "info": "Separate with | . Each one fades down and out while the next fades up and in. Example: BLACK FRIDAY | NOW LIVE | EVERYTHING ON SALE" },
     { "type": "text", "id": "headline", "label": "Offer line (under the words)", "info": "Example: UP TO 50% OFF" },
