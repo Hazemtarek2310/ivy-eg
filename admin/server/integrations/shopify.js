@@ -522,3 +522,25 @@ export async function fulfillOrder(orderId, { trackingCompany, trackingNumber, n
   );
   return out.fulfillmentCreate.fulfillment;
 }
+
+const CANCEL_M = `mutation ($orderId: ID!) {
+  orderCancel(orderId: $orderId, reason: CUSTOMER, refund: true, restock: true, notifyCustomer: false) {
+    job { id }
+    orderCancelUserErrors { field message }
+  }
+}`;
+
+/** Cancel a Shopify order when the customer refuses confirmation on WhatsApp. */
+export async function cancelOrder(orderId, fetchImpl = fetch) {
+  const c = await credentials();
+  if (!c) throw new Error('Shopify is not connected');
+  const out = await gql(c, CANCEL_M, { orderId }, fetchImpl);
+  const r = out.orderCancel || {};
+  const err = r.orderCancelUserErrors || [];
+  if (err.length) throw new Error(err.map((e) => e.message).join('; '));
+  await db.query(
+    `update orders set cancelled_at = coalesce(cancelled_at, now()), cancel_reason = coalesce(cancel_reason, 'customer'), updated_at = now() where id = $1`,
+    [orderId],
+  );
+  return r.job || { ok: true };
+}

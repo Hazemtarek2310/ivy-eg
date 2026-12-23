@@ -85,6 +85,9 @@ test('login and WhatsApp page seeds a confirmation tree', async () => {
   assert.equal(r.body.display_phone, '+20 100 319 6335');
   assert.equal(r.body.connected, false);
   assert.ok(r.body.trees.some((t) => t.kind === 'confirmation'));
+  const vip = r.body.trees.find((t) => t.name === 'New drop — VIP');
+  assert.ok(vip);
+  assert.equal(vip.kind, 'marketing');
 });
 
 test('save a marketing tree and list it', async () => {
@@ -197,6 +200,9 @@ test('confirm button creates a courier shipment and fulfills Shopify', async () 
   assert.equal(order.fulfillment_status, 'fulfilled');
   assert.equal(order.tracking_number, 'ACC-1');
   assert.ok(calls.some((c) => String(c.url).includes('courier.test')));
+  const thanks = await db.one("select body from wa_messages where conversation_id = $1 and direction = 'out' order by created_at desc limit 1", [conv.id]);
+  assert.match(thanks.body, /Thank you/);
+  assert.match(thanks.body, /4 working days/);
 });
 
 test('decline records the conversation and does not fulfill', async () => {
@@ -204,11 +210,17 @@ test('decline records the conversation and does not fulfill', async () => {
     `insert into orders(id, name, created_at, local_date, fulfillment_status, total, customer_id, customer_name, source, purpose)
      values ('gid://shopify/Order/8','#1008', now(), current_date, 'unfulfilled', 10000, 'gid://shopify/Customer/1', 'Sara', 'shopify', 'sale')`,
   );
-  const fetchImpl = async (url) => {
+  const fetchImpl = async (url, opts = {}) => {
     if (String(url).includes('graph.facebook.com')) {
       return { ok: true, status: 200, json: async () => ({ messages: [{ id: 'wamid.out2' }] }), text: async () => '{}' };
     }
-    throw new Error(`unexpected ${url}`);
+    if (String(url).includes('myshopify.com')) {
+      return {
+        ok: true, status: 200,
+        json: async () => ({ data: { orderCancel: { job: { id: 'gid://shopify/Job/1' }, userErrors: [], orderCancelUserErrors: [] } } }),
+      };
+    }
+    throw new Error(`unexpected ${url} ${opts.method || ''}`);
   };
   const trees = (await owner.get('/whatsapp/trees')).body.trees;
   const treeId = trees.find((t) => t.kind === 'confirmation').id;
@@ -221,8 +233,13 @@ test('decline records the conversation and does not fulfill', async () => {
     }] } }] }],
   }, fetchImpl);
   assert.equal(results[0].status, 'declined');
-  const order = await db.one('select fulfillment_status from orders where id = $1', ['gid://shopify/Order/8']);
+  const order = await db.one('select fulfillment_status, cancelled_at, cancel_reason from orders where id = $1', ['gid://shopify/Order/8']);
   assert.equal(order.fulfillment_status, 'unfulfilled');
+  assert.ok(order.cancelled_at);
+  assert.equal(order.cancel_reason, 'customer');
+  const thanks = await db.one("select body from wa_messages where conversation_id = $1 and direction = 'out' order by created_at desc limit 1", [conv.id]);
+  assert.match(thanks.body, /Thank you/);
+  assert.match(thanks.body, /cancelled/);
 });
 
 test('courier payload uses EGP not piastres', () => {

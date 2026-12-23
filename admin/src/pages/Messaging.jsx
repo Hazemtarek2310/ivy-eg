@@ -19,15 +19,29 @@ const nid = () => (crypto.randomUUID ? crypto.randomUUID() : `n${Math.random().t
 
 function blankTree(kind) {
   const root = nid();
+  const yes = nid();
+  const no = nid();
   const nodes = kind === 'confirmation'
-    ? [{
-      id: root, is_root: true,
-      body: 'Hi {{customer_name}}, this is IVY. Please confirm order {{order_name}} ({{total}}) for {{items}}.',
-      choices: [
-        { id: nid(), label: 'Confirm order', action: 'confirm', next_node_id: '' },
-        { id: nid(), label: 'Not this order', action: 'decline', next_node_id: '' },
-      ],
-    }]
+    ? [
+      {
+        id: root, is_root: true,
+        body: 'Hi {{customer_name}}, this is IVY. Please confirm order {{order_name}} ({{total}}) for {{items}}. Delivery to {{governorate}}.',
+        choices: [
+          { id: nid(), label: 'Confirm order', action: 'confirm', next_node_id: yes },
+          { id: nid(), label: 'Not this order', action: 'decline', next_node_id: no },
+        ],
+      },
+      {
+        id: yes, is_root: false,
+        body: 'Thank you. Your order {{order_name}} is confirmed and will arrive in 4 working days.',
+        choices: [],
+      },
+      {
+        id: no, is_root: false,
+        body: 'Thank you. Your order {{order_name}} will be cancelled.',
+        choices: [],
+      },
+    ]
     : [{
       id: root, is_root: true,
       body: 'Hi {{customer_name}}, IVY has an offer for you.',
@@ -172,7 +186,7 @@ function TreesTab() {
       {loading && !data && <Loading rows={4} />}
       <Banner tone="info">
         Use {'{{customer_name}}'}, {'{{order_name}}'}, {'{{total}}'}, {'{{items}}'}, {'{{governorate}}'} in the text.
-        WhatsApp allows three buttons, 20 characters each. Confirm calls the courier API and fulfills the Shopify order.
+        WhatsApp allows three buttons, 20 characters each. Confirm ships and fulfills; decline cancels. Point each button at a thank-you message.
       </Banner>
       {can('orders:write') && (
         <div className="row" style={{ gap: 8, margin: '12px 0', flexWrap: 'wrap' }}>
@@ -301,8 +315,8 @@ function TreeEditor({ tree, canWrite, onClose, onSaved }) {
               <Field label="When they tap it">
                 <Select value={c.action} onChange={(e) => setChoice(n.id, c.id, { action: e.target.value })} disabled={!canWrite} options={ACTION_OPTS} />
               </Field>
-              {c.action === 'next' && (
-                <Field label="Then show" full>
+              {['next', 'confirm', 'decline'].includes(c.action) && (
+                <Field label="Then show (thank-you message)" full>
                   <Select
                     value={c.next_node_id}
                     onChange={(e) => setChoice(n.id, c.id, { next_node_id: e.target.value })}

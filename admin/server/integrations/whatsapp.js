@@ -17,19 +17,63 @@ import * as courier from './courier.js';
 export const GRAPH = 'https://graph.facebook.com/v21.0';
 export const DISPLAY_PHONE = '+20 100 319 6335';
 
+export const thanksConfirm = (order) => `Thank you. Your order${order?.name ? ` ${order.name}` : ''} is confirmed and will arrive in 4 working days.`;
+export const thanksDecline = (order) => `Thank you. Your order${order?.name ? ` ${order.name}` : ''} will be cancelled.`;
+
+export const VIP_CODE = 'IVYVIP';
+
 export const DEFAULT_CONFIRM = {
   name: 'Order confirmation',
   kind: 'confirmation',
   active: true,
-  nodes: [{
-    id: 'root',
-    is_root: true,
-    body: 'Hi {{customer_name}}, this is IVY. Please confirm order {{order_name}} ({{total}}) for {{items}}. Delivery to {{governorate}}.',
-    choices: [
-      { label: 'Confirm order', action: 'confirm' },
-      { label: 'Not this order', action: 'decline' },
-    ],
-  }],
+  nodes: [
+    {
+      id: 'root',
+      is_root: true,
+      body: 'Hi {{customer_name}}, this is IVY. Please confirm order {{order_name}} ({{total}}) for {{items}}. Delivery to {{governorate}}.',
+      choices: [
+        { label: 'Confirm order', action: 'confirm', next_node_id: 'thanks_yes' },
+        { label: 'Not this order', action: 'decline', next_node_id: 'thanks_no' },
+      ],
+    },
+    {
+      id: 'thanks_yes',
+      is_root: false,
+      body: 'Thank you. Your order {{order_name}} is confirmed and will arrive in 4 working days.',
+      choices: [],
+    },
+    {
+      id: 'thanks_no',
+      is_root: false,
+      body: 'Thank you. Your order {{order_name}} will be cancelled.',
+      choices: [],
+    },
+  ],
+};
+
+export const DEFAULT_VIP_DROP = {
+  name: 'New drop — VIP',
+  kind: 'marketing',
+  active: true,
+  nodes: [
+    {
+      id: 'root',
+      is_root: true,
+      body: 'Hi {{customer_name}}, IVY’s new drop is live. You’re on the VIP list — tap below for your exclusive discount code.',
+      choices: [
+        { label: 'Get my code', action: 'next', next_node_id: 'code' },
+        { label: 'Not now', action: 'end' },
+      ],
+    },
+    {
+      id: 'code',
+      is_root: false,
+      body: `Your VIP code is ${VIP_CODE}. Use it at checkout on ivy-wear.com. Thank you for being with IVY.`,
+      choices: [
+        { label: 'Thanks', action: 'end' },
+      ],
+    },
+  ],
 };
 
 export async function credentials() {
@@ -93,6 +137,9 @@ export function validateTree(tree) {
       if (!['next', 'confirm', 'decline', 'end'].includes(ch.action)) throw new Error(`Unknown button action: ${ch.action}`);
       if (ch.action === 'confirm') hasConfirm = true;
       if (ch.action === 'next' && (!ch.next_node_id || !ids.has(ch.next_node_id))) throw new Error(`Button "${label}" must point to another message`);
+      if ((ch.action === 'confirm' || ch.action === 'decline') && ch.next_node_id && !ids.has(ch.next_node_id)) {
+        throw new Error(`Button "${label}" points to a message that is not in this tree`);
+      }
     }
   }
   if (tree.kind === 'confirmation' && !hasConfirm) throw new Error('A confirmation tree needs a Confirm order button');
@@ -136,7 +183,9 @@ export async function saveTree(id, tree) {
     }
     for (const n of nodes) {
       for (const ch of n.choices) {
-        const next = ch.action === 'next' ? (idMap[ch.next_node_id] || ch.next_node_id) : null;
+        const next = (ch.next_node_id && ['next', 'confirm', 'decline'].includes(ch.action))
+          ? (idMap[ch.next_node_id] || ch.next_node_id)
+          : null;
         await t.query('insert into wa_choices(id, node_id, label, action, next_node_id, sort) values ($1,$2,$3,$4,$5,$6)',
           [ch.id, n.id, String(ch.label).trim().slice(0, 20), ch.action, next, ch.sort]);
       }
@@ -145,20 +194,36 @@ export async function saveTree(id, tree) {
   return loadTree(id);
 }
 
-export async function ensureDefaultTree() {
-  const n = await db.one('select count(*)::int n from wa_trees');
-  if (n.n) return;
-  const id = crypto.randomUUID();
-  const root = crypto.randomUUID();
-  const tree = {
-    ...DEFAULT_CONFIRM,
-    nodes: [{
-      ...DEFAULT_CONFIRM.nodes[0],
-      id: root,
-      choices: DEFAULT_CONFIRM.nodes[0].choices.map((ch) => ({ ...ch, id: crypto.randomUUID() })),
-    }],
+function withFreshIds(def) {
+  const idMap = Object.fromEntries((def.nodes || []).map((n) => [n.id, crypto.randomUUID()]));
+  return {
+    ...def,
+    nodes: def.nodes.map((n) => ({
+      ...n,
+      id: idMap[n.id],
+      choices: (n.choices || []).map((ch) => ({
+        ...ch,
+        id: crypto.randomUUID(),
+        next_node_id: ch.next_node_id ? idMap[ch.next_node_id] : '',
+      })),
+    })),
   };
-  await saveTree(id, tree);
+}
+
+export async function ensureDefaultTree() {
+  for (const def of [DEFAULT_CONFIRM, DEFAULT_VIP_DROP]) {
+    const exists = await db.one('select id from wa_trees where name = $1', [def.name]);
+    if (!exists) {
+      await saveTree(crypto.randomUUID(), withFreshIds(def));
+      continue;
+    }
+    if (def.name !== DEFAULT_CONFIRM.name) continue;
+    const tree = await loadTree(exists.id);
+    const bodies = (tree.nodes || []).map((n) => n.body || '').join('\n');
+    if (!/4 working days/i.test(bodies) || !/will be cancelled/i.test(bodies)) {
+      await saveTree(exists.id, withFreshIds(def));
+    }
+  }
 }
 
 export async function orderContext(orderId) {
@@ -280,21 +345,53 @@ export async function confirmOrder(conv, fetchImpl = fetch) {
   const status = shopifyOk || courierOk ? 'confirmed' : 'error';
   const err = [courierError, shopifyError].filter(Boolean).join(' · ') || null;
   await db.query("update wa_conversations set status=$2, error=$3, updated_at=now() where id=$1", [conv.id, status, err]);
-  try {
-    const thanks = shopifyOk
-      ? `Confirmed. Order ${order.name} is on its way.`
-      : `We received your confirmation for ${order.name}. Our team will finish the shipping step.`;
-    await sendText(conv.phone, thanks, conv.id, fetchImpl);
-  } catch { /* inbound already recorded */ }
   return { status, courier_ok: courierOk, courier_ref: courierRef, courier_error: courierError, shopify_ok: shopifyOk, shopify_error: shopifyError };
 }
 
 export async function declineOrder(conv, fetchImpl = fetch) {
-  await db.query("update wa_conversations set status='declined', updated_at=now() where id=$1", [conv.id]);
+  const order = conv.order_id ? await orderContext(conv.order_id) : null;
+  let cancelError = null;
+  if (order) {
+    if (await shopify.credentials()) {
+      try {
+        await shopify.cancelOrder(order.id, fetchImpl);
+      } catch (e) {
+        cancelError = e.message;
+        await db.query(
+          `update orders set cancelled_at = coalesce(cancelled_at, now()), cancel_reason = coalesce(cancel_reason, 'customer'), updated_at = now() where id = $1`,
+          [order.id],
+        );
+      }
+    } else {
+      await db.query(
+        `update orders set cancelled_at = coalesce(cancelled_at, now()), cancel_reason = coalesce(cancel_reason, 'customer'), updated_at = now() where id = $1`,
+        [order.id],
+      );
+    }
+  }
+  await db.query("update wa_conversations set status='declined', error=$2, updated_at=now() where id=$1", [conv.id, cancelError]);
+  return { status: 'declined', cancel_error: cancelError };
+}
+
+async function sendChoiceFollowUp(conv, choice, fetchImpl, fallback) {
+  const order = conv.order_id ? await orderContext(conv.order_id) : null;
   try {
-    await sendText(conv.phone, 'Okay, we will not ship this order. Message us if you still want it.', conv.id, fetchImpl);
-  } catch { /* ignore */ }
-  return { status: 'declined' };
+    if (choice.next_node_id) {
+      const nodeRow = await db.one('select * from wa_nodes where id = $1', [choice.next_node_id]);
+      if (nodeRow) {
+        const nextChoices = await db.rows('select * from wa_choices where node_id = $1 order by sort', [choice.next_node_id]);
+        await sendNode({
+          conversationId: conv.id,
+          node: { ...nodeRow, choices: nextChoices },
+          order,
+          phone: conv.phone,
+          fetchImpl,
+        });
+        return;
+      }
+    }
+    await sendText(conv.phone, fallback(order), conv.id, fetchImpl);
+  } catch { /* inbound already recorded */ }
 }
 
 function incomingFromPayload(body) {
@@ -351,9 +448,13 @@ export async function processWebhook(body, fetchImpl = fetch) {
     const choice = (msg.choiceId && choices.find((c) => c.id === msg.choiceId)) || matchTextAction(msg.text, choices);
     if (!choice) { results.push({ conversation_id: conv.id, unmatched: true }); continue; }
     if (choice.action === 'confirm') {
-      results.push({ conversation_id: conv.id, ...(await confirmOrder(conv, fetchImpl)) });
+      const out = await confirmOrder(conv, fetchImpl);
+      await sendChoiceFollowUp(conv, choice, fetchImpl, thanksConfirm);
+      results.push({ conversation_id: conv.id, ...out });
     } else if (choice.action === 'decline') {
-      results.push({ conversation_id: conv.id, ...(await declineOrder(conv, fetchImpl)) });
+      const out = await declineOrder(conv, fetchImpl);
+      await sendChoiceFollowUp(conv, choice, fetchImpl, thanksDecline);
+      results.push({ conversation_id: conv.id, ...out });
     } else if (choice.action === 'end') {
       await db.query("update wa_conversations set status='closed', updated_at=now() where id=$1", [conv.id]);
       results.push({ conversation_id: conv.id, status: 'closed' });
